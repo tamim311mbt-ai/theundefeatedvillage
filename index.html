@@ -260,6 +260,33 @@
       color: #f0c9bf;
     }
 
+    .icon-btn.active {
+      background: rgba(176, 124, 48, 0.36);
+      border-color: rgba(229, 184, 86, 0.72);
+      color: #ffe8aa;
+    }
+
+    #fullscreenBtn {
+      min-width: 30px;
+      padding: 0 7px;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    /* CSS Pseudo-Fullscreen fallback for mobile browsers/WebViews that block Fullscreen API */
+    html.pseudo-fullscreen,
+    body.pseudo-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      width: 100vw;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #14110f !important;
+    }
+
     /* Seed, Turret, Worker, Gun Dock at Bottom */
     #bottomBar {
       position: fixed;
@@ -2143,6 +2170,12 @@
         padding: 0 7px;
       }
 
+      #fullscreenBtn {
+        min-width: 27px;
+        padding: 0 6px;
+        font-size: 13px;
+      }
+
       #bottomBar {
         bottom: max(6px, var(--safe-bottom));
         padding: 4px 5px;
@@ -2386,6 +2419,14 @@
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
         <span class="btn-text">সেটিংস</span>
+      </button>
+      <button class="icon-btn" id="fullscreenBtn" type="button" title="পূর্ণস্ক্রিন (⛶)" aria-label="পূর্ণস্ক্রিন চালু বা বন্ধ" aria-pressed="false">
+        <svg id="fullscreenIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9V5a1 1 0 0 1 1-1h4"/>
+          <path d="M15 4h4a1 1 0 0 1 1 1v4"/>
+          <path d="M20 15v4a1 1 0 0 1-1 1h-4"/>
+          <path d="M9 20H5a1 1 0 0 1-1-1v-4"/>
+        </svg>
       </button>
       <button class="icon-btn" id="pauseBtn" type="button" title="বিরতি (P)" aria-label="বিরতি">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -8184,6 +8225,150 @@
             ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
             : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
         });
+
+        // Permanent Fullscreen Toggle (native Fullscreen API + safe CSS pseudo-fullscreen fallback)
+        var fullscreenBtn = document.getElementById('fullscreenBtn');
+        var fullscreenIcon = document.getElementById('fullscreenIcon');
+
+        function getNativeFullscreenEl() {
+          return document.fullscreenElement ||
+            document.webkitFullscreenElement ||
+            document.mozFullScreenElement ||
+            document.msFullscreenElement ||
+            null;
+        }
+
+        function isPseudoFullscreenActive() {
+          return !!(document.body && document.body.classList && document.body.classList.contains('pseudo-fullscreen'));
+        }
+
+        function isAnyFullscreenActive() {
+          return !!getNativeFullscreenEl() || isPseudoFullscreenActive();
+        }
+
+        function syncFullscreenBtnUi() {
+          var active = isAnyFullscreenActive();
+          if (fullscreenBtn) {
+            fullscreenBtn.classList.toggle('active', active);
+            fullscreenBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            fullscreenBtn.title = active ? 'পূর্ণস্ক্রিন থেকে বের হন (⛶)' : 'পূর্ণস্ক্রিন চালু করুন (⛶)';
+          }
+          if (fullscreenIcon) {
+            fullscreenIcon.innerHTML = active
+              ? '<path d="M9 4v4a1 1 0 0 1-1 1H4"/><path d="M15 4v4a1 1 0 0 0 1 1h4"/><path d="M20 15h-4a1 1 0 0 0-1 1v4"/><path d="M4 15h4a1 1 0 0 1 1 1v4"/>'
+              : '<path d="M4 9V5a1 1 0 0 1 1-1h4"/><path d="M15 4h4a1 1 0 0 1 1 1v4"/><path d="M20 15v4a1 1 0 0 1-1 1h-4"/><path d="M9 20H5a1 1 0 0 1-1-1v-4"/>';
+          }
+        }
+
+        function enablePseudoFullscreen(msg) {
+          if (document.documentElement && document.documentElement.classList) {
+            document.documentElement.classList.add('pseudo-fullscreen');
+          }
+          if (document.body && document.body.classList) {
+            document.body.classList.add('pseudo-fullscreen');
+          }
+          try { window.scrollTo(0, 0); } catch (scErr) {}
+          syncFullscreenBtnUi();
+          resizeCanvas();
+          if (msg) showAlert(msg, '', 2.8);
+        }
+
+        function disablePseudoFullscreen() {
+          if (document.documentElement && document.documentElement.classList) {
+            document.documentElement.classList.remove('pseudo-fullscreen');
+          }
+          if (document.body && document.body.classList) {
+            document.body.classList.remove('pseudo-fullscreen');
+          }
+          syncFullscreenBtnUi();
+          resizeCanvas();
+        }
+
+        function toggleFullscreen() {
+          var nativeEl = getNativeFullscreenEl();
+          if (nativeEl) {
+            var exitFn = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+            disablePseudoFullscreen();
+            if (typeof exitFn === 'function') {
+              try {
+                var exitRes = exitFn.call(document);
+                if (exitRes && typeof exitRes.then === 'function') {
+                  exitRes.then(function () {
+                    syncFullscreenBtnUi();
+                    setTimeout(resizeCanvas, 80);
+                  }).catch(function () {
+                    syncFullscreenBtnUi();
+                    showAlert('পূর্ণস্ক্রিন থেকে বের হতে সমস্যা হয়েছে', '', 2.6);
+                  });
+                } else {
+                  setTimeout(function () { syncFullscreenBtnUi(); resizeCanvas(); }, 80);
+                }
+              } catch (exitErr) {
+                syncFullscreenBtnUi();
+                showAlert('পূর্ণস্ক্রিন থেকে বের হতে সমস্যা হয়েছে', '', 2.6);
+              }
+            }
+            return;
+          }
+
+          if (isPseudoFullscreenActive()) {
+            disablePseudoFullscreen();
+            showAlert('পূর্ণস্ক্রিন বন্ধ করা হয়েছে', '', 2.1);
+            return;
+          }
+
+          var docEl = document.documentElement;
+          var reqFn = docEl && (docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen);
+          if (typeof reqFn !== 'function') {
+            enablePseudoFullscreen('ব্রাউজার ফুলস্ক্রিন দেয়নি — ছদ্ম ফুলস্ক্রিন চালু হয়েছে');
+            return;
+          }
+
+          try {
+            var reqRes = reqFn.call(docEl);
+            if (reqRes && typeof reqRes.then === 'function') {
+              reqRes.then(function () {
+                if (document.body && document.body.classList) document.body.classList.remove('pseudo-fullscreen');
+                if (document.documentElement && document.documentElement.classList) document.documentElement.classList.remove('pseudo-fullscreen');
+                syncFullscreenBtnUi();
+                setTimeout(resizeCanvas, 80);
+              }).catch(function () {
+                enablePseudoFullscreen('ফুলস্ক্রিন ব্লক হয়েছে — ছদ্ম ফুলস্ক্রিন চালু হয়েছে');
+              });
+            } else {
+              setTimeout(function () {
+                if (!getNativeFullscreenEl()) {
+                  enablePseudoFullscreen('ফুলস্ক্রিন চালু হয়নি — ছদ্ম ফুলস্ক্রিন চালু হয়েছে');
+                } else {
+                  syncFullscreenBtnUi();
+                  resizeCanvas();
+                }
+              }, 220);
+            }
+          } catch (reqErr) {
+            enablePseudoFullscreen('ফুলস্ক্রিন ব্লক হয়েছে — ছদ্ম ফুলস্ক্রিন চালু হয়েছে');
+          }
+        }
+
+        if (fullscreenBtn) {
+          fullscreenBtn.addEventListener('click', function (e) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            toggleFullscreen();
+          });
+        }
+
+        ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (evName) {
+          document.addEventListener(evName, function () {
+            if (getNativeFullscreenEl()) {
+              if (document.body && document.body.classList) document.body.classList.remove('pseudo-fullscreen');
+              if (document.documentElement && document.documentElement.classList) document.documentElement.classList.remove('pseudo-fullscreen');
+            }
+            syncFullscreenBtnUi();
+            setTimeout(resizeCanvas, 80);
+          });
+        });
+
+        syncFullscreenBtnUi();
 
         continueBtn.addEventListener('click', function () {
           ensureAudio();
