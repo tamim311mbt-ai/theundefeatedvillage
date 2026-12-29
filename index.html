@@ -461,16 +461,52 @@
     }
 
     #touchRight {
+      display: none !important;
+    }
+
+    #rotateHintBanner {
       position: fixed;
-      right: max(10px, var(--safe-right));
-      bottom: calc(var(--bottom-h) + 12px);
-      max-height: calc(100dvh - var(--hud-h) - var(--bottom-h) - 56px);
-      display: grid;
-      grid-template-columns: auto auto;
-      align-items: end;
-      justify-items: end;
+      top: calc(var(--hud-h) + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 45;
+      display: none;
+      align-items: center;
       gap: 8px;
-      pointer-events: none;
+      max-width: calc(100vw - 16px);
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(232, 188, 92, 0.72);
+      background: rgba(20, 22, 16, 0.94);
+      color: #f8e8be;
+      font-size: 11.5px;
+      line-height: 1.3;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
+      pointer-events: auto;
+    }
+
+    #rotateHintBanner.show {
+      display: flex;
+    }
+
+    #rotateHintBanner button {
+      flex-shrink: 0;
+      padding: 3px 8px;
+      border-radius: 5px;
+      border: 1px solid rgba(232, 188, 92, 0.65);
+      background: rgba(182, 134, 52, 0.34);
+      color: #fff6df;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #rotateHintBanner .rot-dismiss {
+      border-color: rgba(235, 222, 196, 0.25);
+      background: transparent;
+      color: #cfc6b2;
+      padding: 2px 6px;
     }
 
     .touch-btn {
@@ -1054,6 +1090,73 @@
       background: #ff8c72;
       margin-left: 4px;
       vertical-align: middle;
+    }
+
+    .diary-log-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin: 6px 0 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(235, 222, 196, 0.16);
+      background: rgba(22, 26, 20, 0.78);
+      max-height: 112px;
+      overflow-y: auto;
+    }
+
+    .diary-log-item {
+      font-size: 11px;
+      line-height: 1.38;
+      color: #dfd6be;
+      border-bottom: 1px dashed rgba(235, 222, 196, 0.12);
+      padding-bottom: 3px;
+    }
+
+    .diary-log-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .diary-log-item.econ {
+      color: #ffe29a;
+    }
+
+    .diary-log-item.trade {
+      color: #b8ecc4;
+    }
+
+    .foreign-chat-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 190px;
+      overflow-y: auto;
+      padding: 7px;
+      border-radius: 6px;
+      background: rgba(16, 20, 15, 0.72);
+      border: 1px solid rgba(235, 222, 196, 0.16);
+      margin-bottom: 7px;
+    }
+
+    .foreign-offer-card {
+      padding: 8px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(232, 188, 92, 0.58);
+      background: rgba(48, 39, 20, 0.64);
+      margin-bottom: 7px;
+    }
+
+    .foreign-order-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      background: rgba(28, 34, 26, 0.85);
+      border: 1px solid rgba(235, 222, 196, 0.14);
+      font-size: 11.5px;
     }
 
     /* Settings & Citizen Dialogue UI */
@@ -2121,27 +2224,25 @@
       }
 
       #touchRight {
-        gap: 7px;
-        right: max(8px, var(--safe-right));
+        display: none !important;
       }
 
-      #fishBtn,
-      #mountBtn {
-        width: 46px;
-        height: 46px;
-        font-size: 9.5px;
+      #hud {
+        max-width: 100vw;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        gap: 6px 8px;
       }
 
-      #interactBtn {
-        width: 50px;
-        height: 50px;
-        font-size: 9.5px;
+      #hud::-webkit-scrollbar {
+        display: none;
       }
 
-      #fireBtn {
-        width: 62px;
-        height: 62px;
-        font-size: 11.5px;
+      #bottomBar {
+        max-width: calc(100vw - 12px);
+        overflow-x: auto;
+        overflow-y: hidden;
       }
 
       #joystickBase {
@@ -2489,6 +2590,7 @@
     <div class="drawer-tabs">
       <button class="drawer-tab active" data-ctab="plots" type="button">জমি ও দোকান</button>
       <button class="drawer-tab" data-ctab="economy" type="button">রাজস্ব</button>
+      <button class="drawer-tab" data-ctab="import" type="button">বিদেশি আমদানি</button>
       <button class="drawer-tab" data-ctab="hospital" type="button">হাসপাতাল</button>
       <button class="drawer-tab" data-ctab="citizens" type="button">নাগরিক</button>
     </div>
@@ -2545,6 +2647,7 @@
       </div>
     </div>
     <div class="diary-alerts-box" id="diaryAlertsBox" style="display:none;"></div>
+    <div class="diary-log-box" id="diaryLogsBox" style="display:none;"></div>
     <div class="diary-filters" id="diaryFilters">
       <button class="diary-filter-btn active" data-dfilter="all" type="button">সবাই</button>
       <button class="diary-filter-btn" data-dfilter="farmer" type="button">কৃষক</button>
@@ -2605,12 +2708,19 @@
     <div class="chat-voice-status" id="chatVoiceStatus"></div>
   </div>
 
-  <!-- Mobile Touch Controls -->
+  <!-- Mobile Landscape Hint Banner (non-blocking) -->
+  <div id="rotateHintBanner" role="status" aria-live="polite">
+    <span>ভালোভাবে খেলতে ফোনটি আড়াআড়ি (Landscape) করুন</span>
+    <button id="rotateLockBtn" type="button">ফুলস্ক্রিন</button>
+    <button id="rotateDismissBtn" class="rot-dismiss" type="button" aria-label="বন্ধ করুন">&times;</button>
+  </div>
+
+  <!-- Mobile Touch Controls (joystick only — direct tap interacts with the world) -->
   <div id="touchControls">
     <div id="joystickZone">
       <div id="joystickBase"><div id="joystickKnob"></div></div>
     </div>
-    <div id="touchRight">
+    <div id="touchRight" style="display:none;" aria-hidden="true">
       <button id="fishBtn" class="touch-btn" type="button">মাছ</button>
       <button id="mountBtn" class="touch-btn" type="button">ঘোড়া</button>
       <button id="interactBtn" class="touch-btn" type="button">কাজ</button>
@@ -4327,6 +4437,92 @@
         var payrollDue = 0;
         var payrollMissed = 0;
         var nextPayrollDay = 7;
+        var lastEconomyCycleDay = 0;
+        var diaryLogs = [];
+        var FOREIGN_IMPORT_CATALOG = [
+          { key: 'medicine', name: 'ওষুধ', unit: 'টি', baseUnitPrice: 28, defaultQty: 3, kind: 'medicine' },
+          { key: 'wood', name: 'কাঠ', unit: 'টি', baseUnitPrice: 6, defaultQty: 12, kind: 'wood' },
+          { key: 'cloth', name: 'কাপড়', unit: 'টি', baseUnitPrice: 24, defaultQty: 4, kind: 'cloth' },
+          { key: 'wheat', name: 'গম', unit: 'টি', baseUnitPrice: 12, defaultQty: 8, kind: 'crop', cropIdx: 0 },
+          { key: 'carrot', name: 'গাজর', unit: 'টি', baseUnitPrice: 18, defaultQty: 6, kind: 'crop', cropIdx: 1 },
+          { key: 'corn', name: 'ভুট্টা', unit: 'টি', baseUnitPrice: 28, defaultQty: 5, kind: 'crop', cropIdx: 2 },
+          { key: 'pumpkin', name: 'কুমড়া', unit: 'টি', baseUnitPrice: 44, defaultQty: 4, kind: 'crop', cropIdx: 3 },
+          { key: 'fish', name: 'রুই মাছ', unit: 'টি', baseUnitPrice: 16, defaultQty: 5, kind: 'fish', fishIdx: 1 },
+          { key: 'meat', name: 'শিকারের মাংস', unit: 'টি', baseUnitPrice: 22, defaultQty: 4, kind: 'meat' },
+          { key: 'warm_gear', name: 'শীতের বুট ও চাদর', unit: 'সেট', baseUnitPrice: 60, defaultQty: 1, kind: 'upgrade' },
+          { key: 'repair_kit', name: 'মেরামত কিট', unit: 'টি', baseUnitPrice: 42, defaultQty: 1, kind: 'upgrade' },
+          { key: 'defense_relic', name: 'প্রতিরক্ষা স্মারক', unit: 'টি', baseUnitPrice: 130, defaultQty: 1, kind: 'upgrade' }
+        ];
+        var foreignOrders = [];
+        var foreignTradeHistory = [];
+        var foreignChatHistory = [];
+        var foreignTradeOffer = null;
+        var foreignOrderSeq = 1;
+        var foreignChatBusy = false;
+        var rotateHintBannerEl = document.getElementById('rotateHintBanner');
+        var rotateLockBtn = document.getElementById('rotateLockBtn');
+        var rotateDismissBtn = document.getElementById('rotateDismissBtn');
+        var rotateHintDismissed = false;
+        var diaryLogsBoxEl = document.getElementById('diaryLogsBox');
+
+        function addDiaryLog(category, text) {
+          if (!text) return;
+          diaryLogs.unshift({
+            day: dayNum,
+            cat: category || 'info',
+            text: String(text)
+          });
+          if (diaryLogs.length > 18) diaryLogs.length = 18;
+          if (diaryPanelOpen && typeof renderDiaryPanel === 'function') renderDiaryPanel();
+        }
+
+        function countMedicCitizens() {
+          var c = 0;
+          for (var i = 0; i < settlers.length; i++) {
+            if (settlers[i] && settlers[i].role === 'medic') c++;
+          }
+          return c;
+        }
+
+        function tryLockLandscape(requestFs) {
+          try {
+            var isMob = isTouchDevice || window.innerWidth <= 920;
+            if (requestFs && document.documentElement && typeof document.documentElement.requestFullscreen === 'function' && !document.fullscreenElement) {
+              var fsP = document.documentElement.requestFullscreen();
+              if (fsP && typeof fsP.catch === 'function') fsP.catch(function () {});
+            }
+            if (isMob && screen && screen.orientation && typeof screen.orientation.lock === 'function') {
+              var lP = screen.orientation.lock('landscape');
+              if (lP && typeof lP.catch === 'function') lP.catch(function () {});
+            }
+          } catch (oriErr) {}
+        }
+
+        function syncRotateHintBanner() {
+          if (!rotateHintBannerEl) return;
+          var vw = window.innerWidth || 1280;
+          var vh = window.innerHeight || 800;
+          var isPortraitMobile = vh > vw && (isTouchDevice || vw <= 820);
+          var show = state === 'PLAYING' && isPortraitMobile && !rotateHintDismissed;
+          rotateHintBannerEl.classList.toggle('show', show);
+        }
+
+        if (rotateLockBtn) {
+          rotateLockBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ensureAudio();
+            tryLockLandscape(true);
+            rotateHintDismissed = true;
+            syncRotateHintBanner();
+          });
+        }
+        if (rotateDismissBtn) {
+          rotateDismissBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            rotateHintDismissed = true;
+            syncRotateHintBanner();
+          });
+        }
         var letters = [];
         var letterSeq = 1;
         var mailPanelOpen = false;
@@ -5132,6 +5328,19 @@
               diaryAlertsBoxEl.style.display = 'flex';
             } else {
               diaryAlertsBoxEl.style.display = 'none';
+            }
+          }
+          if (diaryLogsBoxEl) {
+            if (diaryLogs.length > 0) {
+              var logHtml = '<div style="font-size:10.5px;color:#e8c87a;font-weight:700;margin-bottom:2px;">সাপ্তাহিক হিসাব ও বিদেশি বাণিজ্যের লগ</div>';
+              for (var lgi = 0; lgi < Math.min(8, diaryLogs.length); lgi++) {
+                var lg = diaryLogs[lgi];
+                logHtml += '<div class="diary-log-item ' + escapeHtml(lg.cat || '') + '">দিন ' + lg.day + ' · ' + escapeHtml(lg.text) + '</div>';
+              }
+              diaryLogsBoxEl.innerHTML = logHtml;
+              diaryLogsBoxEl.style.display = 'flex';
+            } else {
+              diaryLogsBoxEl.style.display = 'none';
             }
           }
           if (diaryListBodyEl) {
@@ -5951,9 +6160,26 @@
           return affectedCount;
         }
 
+        var VALID_AI_TASKS = {
+          farm: true, plow: true, chop_wood: true, fish: true, weave: true, repair: true,
+          guard: true, patrol: true, heal_citizens: true, store_goods: true, sell_stall: true,
+          drain_canal: true, dig_canal: true, gather_office: true, follow_chief: true, rest: true, custom: true
+        };
+        var VALID_AI_CMD_TYPES = {
+          work: true, move: true, patrol: true, gather: true, follow: true, rest: true, custom: true
+        };
+
+        function stripMarkdownFences(rawText) {
+          var s = String(rawText || '').trim();
+          var fenceMatch = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+          if (fenceMatch && fenceMatch[1]) {
+            s = fenceMatch[1].trim();
+          }
+          return s.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+        }
+
         function parseAiCommandJson(rawText, speakerFallback, defaultCid) {
-          var clean = String(rawText || '').trim();
-          clean = clean.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+          var clean = stripMarkdownFences(rawText);
           var firstBrace = clean.indexOf('{');
           var lastBrace = clean.lastIndexOf('}');
           if (firstBrace !== -1 && lastBrace > firstBrace) {
@@ -5961,15 +6187,39 @@
           }
           var obj = JSON.parse(clean);
           if (!obj || typeof obj !== 'object') throw new Error('Invalid AI JSON');
-          var replyBn = typeof obj.reply_bn === 'string' && obj.reply_bn.trim() ? obj.reply_bn.trim() : 'জি সর্দার, নির্দেশ বুঝে নিয়েছি।';
-          var adviceBn = typeof obj.advice_bn === 'string' && obj.advice_bn.trim() ? obj.advice_bn.trim() : computeProactiveAdviceBn();
+          var replyBn = typeof obj.reply_bn === 'string' && obj.reply_bn.trim() ? obj.reply_bn.trim() : '';
+          if (!replyBn) throw new Error('Empty reply_bn');
+          var adviceBn = typeof obj.advice_bn === 'string' && obj.advice_bn.trim() ? obj.advice_bn.trim() : '';
           var speaker = typeof obj.speaker === 'string' && obj.speaker.trim() ? obj.speaker.trim() : (speakerFallback || 'গ্রামসভা');
-          var actions = Array.isArray(obj.actions) ? obj.actions : [];
+          var rawActions = Array.isArray(obj.actions) ? obj.actions : [];
+          var validActions = [];
+          for (var i = 0; i < Math.min(8, rawActions.length); i++) {
+            var a = rawActions[i];
+            if (!a || typeof a !== 'object') continue;
+            var tKey = typeof a.task === 'string' ? a.task.trim().toLowerCase() : 'custom';
+            if (!VALID_AI_TASKS[tKey]) continue;
+            var cType = typeof a.commandType === 'string' ? a.commandType.trim().toLowerCase() : 'work';
+            if (!VALID_AI_CMD_TYPES[cType]) cType = 'work';
+            var norm = {
+              target: typeof a.target === 'string' ? a.target.trim().slice(0, 80) : '',
+              houseName: typeof a.houseName === 'string' ? a.houseName.trim().slice(0, 60) : '',
+              commandType: cType,
+              task: tKey,
+              note_bn: typeof a.note_bn === 'string' ? a.note_bn.trim().slice(0, 32) : ''
+            };
+            if (a.targetPos && isFiniteNum(a.targetPos.x) && isFiniteNum(a.targetPos.y)) {
+              norm.targetPos = {
+                x: clamp(a.targetPos.x, 60, WORLD_W - 60),
+                y: clamp(a.targetPos.y, 60, WORLD_H - 60)
+              };
+            }
+            validActions.push(norm);
+          }
           return {
             speaker: speaker,
             reply_bn: replyBn,
             advice_bn: adviceBn,
-            actions: actions,
+            actions: validActions,
             defaultCid: defaultCid
           };
         }
@@ -6223,13 +6473,25 @@
 
         function buildGeminiCommandSystemPrompt(targetCid) {
           var ctxObj = buildSettlementContextObject(targetCid);
+          ctxObj.economySummary = {
+            lastEconomyCycleDay: lastEconomyCycleDay,
+            nextEconomyCycleDay: (Math.floor(dayNum / 7) + 1) * 7,
+            activeRentedHouses: chiefPlots.filter(function (p) { return p && p.buildingType && !p.ruined; }).length,
+            guardCount: countWorkers('guard'),
+            medicCount: countMedicCitizens()
+          };
+          ctxObj.pendingForeignOrders = foreignOrders.filter(function (o) { return o.status === 'shipping'; }).map(function (o) {
+            return { item: o.itemLabel, qty: o.qty, price: o.agreedPrice, secLeft: Math.ceil(o.deliverInSec || 0) };
+          });
+          ctxObj.recentLedger = diaryLogs.slice(0, 4).map(function (l) { return 'দিন ' + l.day + ': ' + l.text; });
           var focusText = targetCid === '__ASSEMBLY__'
             ? 'The Village Chief (সর্দার) is addressing the Town Hall Assembly in the Office with multiple citizens present.'
             : ('The Village Chief (সর্দার) is speaking directly to citizen id "' + targetCid + '".');
           return focusText +
-            ' You MUST respond ONLY with a valid JSON object matching this exact schema (no markdown fences): ' +
-            '{"speaker":"<Bangla name or গ্রামসভা>","reply_bn":"<1-2 short natural Bangla sentences responding in character, strictly using exact numbers and real houseName values from context.houses>","advice_bn":"<1 concise realistic Bangla suggestion based on current deficits/threats/season/weather/damagedBuildings>","actions":[{"target":"<citizen id, citizen name, houseId, houseName, ALL, FAMILIES, GUARDS, FARMERS, WEAVERS, MEDICS, SHOPKEEPERS, VILLAGERS, or comma-separated names>","houseName":"<optional exact tenant-chosen houseName from context.houses to dispatch that whole house>","commandType":"<work|move|patrol|gather|follow|rest|custom>","task":"<farm|plow|chop_wood|fish|weave|repair|guard|patrol|heal_citizens|store_goods|sell_stall|drain_canal|dig_canal|gather_office|follow_chief|rest|custom>","targetPos":{"x":1200,"y":600},"note_bn":"<short Bangla label under 24 chars>"}]}. ' +
-            'Strictly quote real numbers, resident counts, and tenant-chosen houseName values from context.houses, exact itemized counts from context.warehouseItemized (wheat/carrot/corn/pumpkin, puti/rui/katla, meat, wood, cloth, medicine), live context.activeAlerts, context.hungryCitizens (zombieDmgMult), and context.hospitalPatientsDetail (remainingSec). When the chief asks what is in the warehouse or how much meat/fish/crops exist, report exact itemized numbers. When the chief commands a house by name, include houseName or target matching context.houses so all members of that home obey. If purely a question or greeting, set actions to []. targetPos is optional—omit or set realistic world coords within 60..' + (WORLD_W - 60) + ' x 60..' + (WORLD_H - 60) + '. Live settlement HUD context: ' +
+            ' Answer the EXACT latest question or command directly in natural Bangla using ONLY real facts and exact numbers from the live JSON context below. NEVER give generic template greetings, NEVER ignore what the user specifically asked, and NEVER invent counts or house names. ' +
+            'You MUST respond ONLY with a valid JSON object matching this exact schema (no markdown fences, no prose outside JSON): ' +
+            '{"speaker":"<Bangla name or গ্রামসভা>","reply_bn":"<1-3 direct, specific Bangla sentences answering the exact user prompt using live numbers/names>","advice_bn":"<1 concise realistic Bangla suggestion tied to current deficits/season/alerts/economyCycle, or empty string if unnecessary>","actions":[{"target":"<citizen id, citizen name, houseId, houseName, ALL, FAMILIES, GUARDS, FARMERS, WEAVERS, MEDICS, SHOPKEEPERS, VILLAGERS, or comma-separated names>","houseName":"<optional exact tenant-chosen houseName from context.houses>","commandType":"<work|move|patrol|gather|follow|rest|custom>","task":"<farm|plow|chop_wood|fish|weave|repair|guard|patrol|heal_citizens|store_goods|sell_stall|drain_canal|dig_canal|gather_office|follow_chief|rest|custom>","targetPos":{"x":1200,"y":600},"note_bn":"<short Bangla label under 24 chars>"}]}. ' +
+            'Rules: report exact itemized counts from context.warehouseItemized (গম/গাজর/ভুট্টা/কুমড়া, পুঁটি/রুই/কাতলা, মাংস, কাঠ, কাপড়, ওষুধ), exact coins, season, day/night phase, activeAlerts, hungryCitizens, hospitalPatientsDetail, economySummary, pendingForeignOrders, and real context.houses names. If the user only asks a question (no order given), set actions to []. Clamp any targetPos within 60..' + (WORLD_W - 60) + ' x 60..' + (WORLD_H - 60) + '. Live settlement HUD context: ' +
             JSON.stringify(ctxObj);
         }
 
@@ -7168,13 +7430,14 @@
             ay = minY + Math.random() * Math.max(40, maxY - minY);
             tries++;
           } while (
-            tries < 28 &&
+            tries < 36 &&
             (isInsidePond(ax, ay, 28) ||
+             isPointInsideAnyBuilding(ax, ay, 28) ||
              dist(ax, ay, HOUSE.doorX, HOUSE.doorY) < 330 ||
              dist(ax, ay, WAREHOUSE.cx, WAREHOUSE.cy) < 220 ||
              (ax > 640 && ax < 1120 && ay > 660 && ay < 1010))
           );
-          if (tries >= 28) return;
+          if (tries >= 36) return;
           var isBoar = kind === 'boar';
           var isFowl = kind === 'fowl';
           animals.push({
@@ -7548,6 +7811,14 @@
           payrollDue = 0;
           payrollMissed = 0;
           nextPayrollDay = 7;
+          lastEconomyCycleDay = 0;
+          diaryLogs = [];
+          foreignOrders = [];
+          foreignTradeHistory = [];
+          foreignChatHistory = [];
+          foreignTradeOffer = null;
+          foreignOrderSeq = 1;
+          foreignChatBusy = false;
           letters = [];
           letterSeq = 1;
           damageLetterDay = 0;
@@ -7655,6 +7926,11 @@
             payrollDue: payrollDue,
             payrollMissed: payrollMissed,
             nextPayrollDay: nextPayrollDay,
+            lastEconomyCycleDay: lastEconomyCycleDay,
+            diaryLogs: diaryLogs.slice(0, 18),
+            foreignOrderSeq: foreignOrderSeq,
+            foreignOrders: foreignOrders.slice(0, 12),
+            foreignTradeHistory: foreignTradeHistory.slice(0, 12),
             letterSeq: letterSeq,
             letters: letters.slice(0, 24),
             tenantRequests: tenantRequests.slice(0, 4),
@@ -7916,6 +8192,13 @@
             payrollDue = Math.max(0, Math.floor(isFiniteNum(d.payrollDue) ? d.payrollDue : 0));
             payrollMissed = Math.max(0, Math.floor(isFiniteNum(d.payrollMissed) ? d.payrollMissed : 0));
             nextPayrollDay = Math.max(dayNum + 1, Math.floor(isFiniteNum(d.nextPayrollDay) ? d.nextPayrollDay : (Math.ceil(dayNum / 7) * 7 || 7)));
+            lastEconomyCycleDay = Math.max(0, Math.floor(isFiniteNum(d.lastEconomyCycleDay) ? d.lastEconomyCycleDay : 0));
+            diaryLogs = Array.isArray(d.diaryLogs) ? d.diaryLogs.slice(0, 18).filter(function (l) { return l && typeof l.text === 'string'; }) : [];
+            foreignOrderSeq = Math.max(1, Math.floor(isFiniteNum(d.foreignOrderSeq) ? d.foreignOrderSeq : 1));
+            foreignOrders = Array.isArray(d.foreignOrders) ? d.foreignOrders.slice(0, 12).filter(function (o) { return o && typeof o.itemKey === 'string'; }) : [];
+            foreignTradeHistory = Array.isArray(d.foreignTradeHistory) ? d.foreignTradeHistory.slice(0, 12).filter(function (h) { return h && typeof h.text === 'string'; }) : [];
+            foreignTradeOffer = null;
+            foreignChatBusy = false;
             letterSeq = Math.max(1, Math.floor(isFiniteNum(d.letterSeq) ? d.letterSeq : 1));
             letters = [];
             if (Array.isArray(d.letters)) {
@@ -8191,6 +8474,21 @@
               view.panX = 0;
               view.panY = 0;
             }
+            // Ensure loaded outdoor entities never overlap any building footprint
+            if (scene === 'OUTDOOR' && typeof pushOutOfAllBuildings === 'function') {
+              pushOutOfAllBuildings(player, 2);
+            }
+            if (typeof pushOutOfAllBuildings === 'function') {
+              var hPushTmp = { x: horse.x, y: horse.y, r: 16 };
+              pushOutOfAllBuildings(hPushTmp, 4);
+              pushOutOfPond(hPushTmp);
+              horse.x = hPushTmp.x;
+              horse.y = hPushTmp.y;
+              for (var aiFix = 0; aiFix < animals.length; aiFix++) {
+                pushOutOfAllBuildings(animals[aiFix], 4);
+                pushOutOfPond(animals[aiFix]);
+              }
+            }
             syncZoomReadout();
             syncHud();
             return true;
@@ -8289,8 +8587,63 @@
 
         window.addEventListener('beforeunload', saveProgress);
         window.addEventListener('pagehide', saveProgress);
+        var canvasContextLost = false;
+        function ensureCanvasValid() {
+          var vw = Math.max(1, Math.floor(window.innerWidth || document.documentElement.clientWidth || 1280));
+          var vh = Math.max(1, Math.floor(window.innerHeight || document.documentElement.clientHeight || 800));
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          var needW = Math.max(1, Math.floor(vw * dpr));
+          var needH = Math.max(1, Math.floor(vh * dpr));
+          if (canvas.width !== needW || canvas.height !== needH || view.w !== vw || view.h !== vh || view.dpr !== dpr) {
+            canvas.width = needW;
+            canvas.height = needH;
+            view.w = vw;
+            view.h = vh;
+            view.dpr = dpr;
+          }
+          try { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); } catch (trErr) {}
+        }
+
+        function forceCanvasRedraw() {
+          lastTime = performance.now();
+          ensureCanvasValid();
+          syncRotateHintBanner();
+          try { draw(); } catch (rdErr) { console.error('[Render recover]', rdErr); }
+        }
+
         document.addEventListener('visibilitychange', function () {
-          if (document.visibilityState === 'hidden') saveProgress();
+          if (document.visibilityState === 'hidden') {
+            saveProgress();
+          } else if (document.visibilityState === 'visible') {
+            canvasContextLost = false;
+            forceCanvasRedraw();
+          }
+        });
+        window.addEventListener('pageshow', function () {
+          canvasContextLost = false;
+          forceCanvasRedraw();
+        });
+        window.addEventListener('orientationchange', function () {
+          setTimeout(function () {
+            resizeCanvas();
+            forceCanvasRedraw();
+          }, 180);
+        });
+        canvas.addEventListener('contextlost', function (e) {
+          if (e && e.preventDefault) e.preventDefault();
+          canvasContextLost = true;
+        });
+        canvas.addEventListener('contextrestored', function () {
+          canvasContextLost = false;
+          forceCanvasRedraw();
+        });
+        canvas.addEventListener('webglcontextlost', function (e) {
+          if (e && e.preventDefault) e.preventDefault();
+          canvasContextLost = true;
+        });
+        canvas.addEventListener('webglcontextrestored', function () {
+          canvasContextLost = false;
+          forceCanvasRedraw();
         });
 
         // ---- INPUT ----
@@ -8307,6 +8660,7 @@
           } else {
             touchControlsEl.classList.remove('visible');
           }
+          syncRotateHintBanner();
         }
 
         // Keep dynamic HUD & bottom dock height synced into CSS variables so nothing ever overlaps
@@ -8326,17 +8680,19 @@
         }
 
         function resizeCanvas() {
-          var vw = window.innerWidth || 1280;
-          var vh = window.innerHeight || 800;
+          var vw = Math.max(1, Math.floor(window.innerWidth || 1280));
+          var vh = Math.max(1, Math.floor(window.innerHeight || 800));
           var dpr = Math.min(window.devicePixelRatio || 1, 2);
           canvas.width = Math.max(1, Math.floor(vw * dpr));
           canvas.height = Math.max(1, Math.floor(vh * dpr));
           view.w = vw;
           view.h = vh;
           view.dpr = dpr;
+          try { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); } catch (tErr) {}
           if (vw <= 820 && isTouchDevice) touchActive = true;
           setTouchVisibility();
           syncHudLayoutOffsets();
+          syncRotateHintBanner();
         }
 
         function syncZoomReadout() {
@@ -8575,6 +8931,7 @@
         canvas.addEventListener('touchstart', function (e) {
           if (state !== 'PLAYING') return;
           ensureAudio();
+          tryLockLandscape(false);
           if (e.touches.length === 2) {
             e.preventDefault();
             pinchStartDist = Math.hypot(
@@ -8602,7 +8959,12 @@
           var hitTarget = findInteractableAtPoint(wp.x, wp.y);
           if (hitTarget) {
             e.preventDefault();
-            if (dist(player.x, player.y, hitTarget.x, hitTarget.y) < 130) {
+            var instantKinds = {
+              enter_warehouse: true, warehouse: true, loom: true, caravan: true,
+              chief_plot: true, lease_board: true, mailbox: true, talk_citizen: true,
+              horse: true, hospital: true
+            };
+            if (instantKinds[hitTarget.kind] || dist(player.x, player.y, hitTarget.x, hitTarget.y) < 155) {
               interactWithTarget(hitTarget);
             } else {
               autoWalkTarget = { x: hitTarget.x, y: hitTarget.y, interact: hitTarget };
@@ -8751,10 +9113,12 @@
         // UI Buttons
         document.getElementById('playBtn').addEventListener('click', function () {
           ensureAudio();
+          tryLockLandscape(false);
           startGame();
         });
         document.getElementById('playAgainBtn').addEventListener('click', function () {
           ensureAudio();
+          tryLockLandscape(false);
           startGame();
         });
         document.getElementById('resumeBtn').addEventListener('click', function () {
@@ -8782,6 +9146,7 @@
 
         continueBtn.addEventListener('click', function () {
           ensureAudio();
+          tryLockLandscape(false);
           var saved = readSavedProgress();
           if (saved && applySavedProgress(saved)) {
             state = 'PLAYING';
@@ -10702,6 +11067,10 @@
           }
           hiBodyEl.innerHTML =
             '<div class="wc-desc" style="margin-bottom:6px;">জমি: <strong>' + escapeHtml(cp.name) + '</strong> · আইডি: <span class="tabular">' + escapeHtml(cp.houseId) + '</span> · মজবুতি: ' + Math.ceil(cp.hp) + '/' + cp.maxHp + ' (' + hpPct + '%)<br>বর্তমান কাজ: <strong>' + escapeHtml(headTask) + '</strong> · স্থায়ী ভাড়াটিয়া (+' + cp.rentAmt + '/দিন)</div>' +
+            '<div style="display:flex;gap:5px;margin-bottom:7px;">' +
+              '<input id="hiRenameInput" class="bangla-input" type="text" maxlength="28" value="' + escapeHtml(cp.houseName) + '" placeholder="নতুন বাড়ির নাম..." style="min-height:30px;padding:4px 8px;font-size:12px;" />' +
+              '<button class="tp-action-btn" id="hiRenameSaveBtn" type="button" style="white-space:nowrap;">নাম বদলান</button>' +
+            '</div>' +
             '<div class="house-member-list">' + (famChips || '<span class="int-row-meta">পরিবারের সদস্য তথ্য প্রস্তুত হচ্ছে।</span>') + '</div>' +
             '<div class="int-row-meta" style="margin-bottom:4px;">এই বাড়ির সবাইকে সরাসরি কাজ দিন:</div>' +
             '<div class="house-cmd-grid">' + cmdHtml + '</div>' +
@@ -10709,6 +11078,26 @@
               (head ? '<button class="tp-action-btn primary" id="hiChatBtn" type="button">কথা / AI আদেশ</button>' : '') +
               '<button class="tp-action-btn" id="hiManageBtn" type="button">জমি ও দোকান</button>' +
             '</div>';
+          var rnBtn = document.getElementById('hiRenameSaveBtn');
+          var rnInp = document.getElementById('hiRenameInput');
+          if (rnBtn && rnInp) {
+            rnBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              ensureAudio();
+              var nextNm = (rnInp.value || '').trim().slice(0, 28);
+              if (!nextNm) return;
+              cp.houseName = nextNm;
+              for (var rni = 0; rni < residents.length; rni++) {
+                residents[rni].ref.houseName = nextNm;
+                residents[rni].ref.householdName = nextNm;
+              }
+              lastHouseInspectKey = '';
+              lastChiefKey = '';
+              showAlert('🏠 বাড়ির নতুন নাম সংরক্ষিত: "' + nextNm + '"', 'good', 2.4);
+              saveProgress();
+              renderHouseInspectCard();
+            });
+          }
           var cBtnEls = hiBodyEl.querySelectorAll('.hi-cmd-btn');
           for (var ci = 0; ci < cBtnEls.length; ci++) {
             cBtnEls[ci].addEventListener('click', function (e) {
@@ -10826,6 +11215,341 @@
           })(chiefTabBtns[ctb]);
         }
 
+        function findForeignCatalogItem(query) {
+          var q = String(query || '').toLowerCase();
+          if (!q) return FOREIGN_IMPORT_CATALOG[0];
+          var aliases = [
+            { key: 'medicine', words: ['ওষুধ', 'ঔষধ', 'medicine', 'med'] },
+            { key: 'wood', words: ['কাঠ', 'wood', 'timber'] },
+            { key: 'cloth', words: ['কাপড়', 'কাপড়', 'বস্ত্র', 'cloth', 'fabric'] },
+            { key: 'wheat', words: ['গম', 'wheat', 'বীজ', 'seed'] },
+            { key: 'carrot', words: ['গাজর', 'carrot'] },
+            { key: 'corn', words: ['ভুট্টা', 'corn'] },
+            { key: 'pumpkin', words: ['কুমড়া', 'কুমড়া', 'pumpkin'] },
+            { key: 'fish', words: ['মাছ', 'রুই', 'fish'] },
+            { key: 'meat', words: ['মাংস', 'meat', 'খাবার', 'food'] },
+            { key: 'warm_gear', words: ['বুট', 'চাদর', 'শীত', 'warm', 'coat'] },
+            { key: 'repair_kit', words: ['মেরামত', 'কিট', 'repair', 'tool', 'যন্ত্র'] },
+            { key: 'defense_relic', words: ['স্মারক', 'উন্নয়ন', 'প্রতিরক্ষা', 'relic', 'upgrade'] }
+          ];
+          for (var i = 0; i < aliases.length; i++) {
+            var al = aliases[i];
+            for (var w = 0; w < al.words.length; w++) {
+              if (q.indexOf(al.words[w]) !== -1) {
+                for (var c = 0; c < FOREIGN_IMPORT_CATALOG.length; c++) {
+                  if (FOREIGN_IMPORT_CATALOG[c].key === al.key) return FOREIGN_IMPORT_CATALOG[c];
+                }
+              }
+            }
+          }
+          for (var j = 0; j < FOREIGN_IMPORT_CATALOG.length; j++) {
+            if (FOREIGN_IMPORT_CATALOG[j].key === q) return FOREIGN_IMPORT_CATALOG[j];
+          }
+          return null;
+        }
+
+        function deliverForeignOrderToWarehouse(ord) {
+          if (!ord || ord.status === 'delivered') return;
+          ord.status = 'delivered';
+          ord.deliverInSec = 0;
+          syncWarehouseTotals();
+          var cat = findForeignCatalogItem(ord.itemKey);
+          var qty = Math.max(1, Math.floor(ord.qty || 1));
+          if (cat && cat.kind === 'medicine') {
+            medicine += qty;
+          } else if (cat && cat.kind === 'wood') {
+            warehouse.wood += qty;
+          } else if (cat && cat.kind === 'cloth') {
+            warehouse.cloth += qty;
+          } else if (cat && cat.kind === 'crop') {
+            warehouse.cropItems[cat.cropIdx] += qty;
+          } else if (cat && cat.kind === 'fish') {
+            warehouse.fishItems[cat.fishIdx] += qty;
+          } else if (cat && cat.kind === 'meat') {
+            warehouse.meat += qty;
+          } else if (ord.itemKey === 'warm_gear') {
+            warmGearOwned = true;
+          } else if (ord.itemKey === 'repair_kit') {
+            houseHp = MAX_HOUSE_HP;
+            houseRuined = false;
+            for (var cpi = 0; cpi < chiefPlots.length; cpi++) {
+              if (chiefPlots[cpi].buildingType) {
+                chiefPlots[cpi].hp = chiefPlots[cpi].maxHp;
+                chiefPlots[cpi].ruined = false;
+              }
+            }
+          } else if (ord.itemKey === 'defense_relic') {
+            rareRelics += qty;
+            villageDefenseBonus += qty;
+          } else {
+            warehouse.cropItems[0] += qty;
+          }
+          syncWarehouseTotals();
+          var msg = 'বিদেশি অর্ডার পৌঁছেছে: ' + ord.qty + '× ' + ord.itemLabel + ' (গুদামে জমা)';
+          addDiaryLog('trade', msg + ' — মূল্য: ' + ord.agreedPrice + ' কয়েন।');
+          showAlert('🚢 ' + msg, 'good', 3.4);
+          sfx.coin();
+          lastTradeKey = '';
+          lastChiefKey = '';
+          saveProgress();
+          syncHud();
+        }
+
+        function tickForeignOrders(dt) {
+          if (!foreignOrders.length) return;
+          for (var i = 0; i < foreignOrders.length; i++) {
+            var ord = foreignOrders[i];
+            if (ord.status !== 'shipping') continue;
+            ord.deliverInSec = Math.max(0, (ord.deliverInSec || 0) - dt);
+            if (ord.deliverInSec <= 0) {
+              deliverForeignOrderToWarehouse(ord);
+            }
+          }
+        }
+
+        function confirmForeignOrder() {
+          if (!foreignTradeOffer) return;
+          var of = foreignTradeOffer;
+          if (coins < of.currentPrice) {
+            showAlert('এই অর্ডারের জন্য ' + of.currentPrice + ' কয়েন প্রয়োজন।', 'danger', 2.6);
+            return;
+          }
+          coins -= of.currentPrice;
+          var ord = {
+            id: 'fo_' + (foreignOrderSeq++),
+            itemKey: of.itemKey,
+            itemLabel: of.itemLabel,
+            qty: of.qty,
+            agreedPrice: of.currentPrice,
+            status: 'shipping',
+            dayOrdered: dayNum,
+            deliverInSec: of.kind === 'upgrade' ? 10 : 20
+          };
+          foreignOrders.unshift(ord);
+          if (foreignOrders.length > 12) foreignOrders.length = 12;
+          var dealText = 'আমদানি চুক্তি: ' + ord.qty + '× ' + ord.itemLabel + ' (' + ord.agreedPrice + ' কয়েন)';
+          foreignTradeHistory.unshift({ day: dayNum, text: dealText });
+          if (foreignTradeHistory.length > 12) foreignTradeHistory.length = 12;
+          addDiaryLog('trade', dealText + ' — সরবরাহ পথে আছে।');
+          foreignChatHistory.push({
+            who: 'agent',
+            text: 'চুক্তি পাকা হয়েছে! ' + ord.qty + '× ' + ord.itemLabel + ' মাত্র ' + ord.agreedPrice + ' কয়েনে পাঠানো হচ্ছে (' + Math.ceil(ord.deliverInSec) + ' সেকেন্ডে গুদামে পৌঁছাবে)।'
+          });
+          foreignTradeOffer = null;
+          sfx.sell();
+          showAlert('🚢 ' + dealText + '!', 'good', 3.0);
+          lastChiefKey = '';
+          saveProgress();
+          if (chiefPanelOpen && chiefTab === 'import') renderChiefPanel();
+          syncHud();
+        }
+
+        function parseOfflineForeignNegotiation(userText) {
+          var t = String(userText || '').trim();
+          var low = t.toLowerCase();
+          var nums = t.match(/\d+/g);
+          var firstNum = nums && nums.length > 0 ? parseInt(nums[0], 10) : 0;
+          var isBargain = /কম|ছাড়|ছাড়|দাম|কমান|discount|less|lower|reduce|বার্গেইন|সস্তা/i.test(t);
+          var foundItem = findForeignCatalogItem(t);
+          if (foundItem) {
+            var qty = (firstNum >= 1 && firstNum <= 40 && !isBargain) ? firstNum : foundItem.defaultQty;
+            if (foundItem.kind === 'upgrade' && foundItem.key === 'warm_gear') qty = 1;
+            var basePrice = Math.max(10, Math.round(foundItem.baseUnitPrice * qty));
+            var initPrice = Math.round(basePrice * (getCurrentSeason().id === 'sharad' ? 0.92 : 1.0));
+            foreignTradeOffer = {
+              itemKey: foundItem.key,
+              itemLabel: foundItem.name,
+              kind: foundItem.kind,
+              qty: qty,
+              basePrice: basePrice,
+              currentPrice: initPrice,
+              round: 1
+            };
+            return 'চমৎকার পছন্দ সর্দার! ' + qty + '× ' + foundItem.name + '-এর জন্য আমাদের দাম ' + initPrice + ' কয়েন। চাইলে দামাদামি করতে পারেন অথবা এখনই অর্ডার নিশ্চিত করুন।';
+          }
+          if (foreignTradeOffer && (isBargain || firstNum > 0)) {
+            var floor = Math.max(8, Math.round(foreignTradeOffer.basePrice * 0.72));
+            var round = (foreignTradeOffer.round || 1) + 1;
+            var proposed = firstNum >= 8 ? firstNum : Math.round(foreignTradeOffer.currentPrice * 0.88);
+            var agreed = Math.max(floor, Math.min(foreignTradeOffer.currentPrice, Math.round((foreignTradeOffer.currentPrice + proposed) * 0.5)));
+            if (agreed <= floor) {
+              foreignTradeOffer.currentPrice = floor;
+              foreignTradeOffer.round = round;
+              return 'এর নিচে আমাদের লাভ থাকবে না সর্দার। শেষ ছাড় দিচ্ছি: ' + foreignTradeOffer.qty + '× ' + foreignTradeOffer.itemLabel + ' মাত্র ' + floor + ' কয়েনে!';
+            }
+            foreignTradeOffer.currentPrice = agreed;
+            foreignTradeOffer.round = round;
+            return 'আপনার সম্মানে কিছুটা কমিয়ে ' + agreed + ' কয়েন করলাম (' + foreignTradeOffer.qty + '× ' + foreignTradeOffer.itemLabel + ')। ঠিক আছে?';
+          }
+          return 'সর্দার, কী আমদানি করতে চান বলুন—যেমন: "৩টি ওষুধ অর্ডার করব", "১৫ কাঠ চাই", "৫ গম দাও" অথবা "দাম একটু কমান"।';
+        }
+
+        function sendForeignTradeMessage(rawText) {
+          var clean = String(rawText || '').trim();
+          if (!clean || foreignChatBusy) return;
+          foreignChatHistory.push({ who: 'user', text: clean });
+          if (foreignChatHistory.length > 16) foreignChatHistory = foreignChatHistory.slice(-16);
+
+          var canGemini = !!(aiSettings.useAi && aiSettings.apiKey);
+          if (!canGemini) {
+            var offRep = parseOfflineForeignNegotiation(clean);
+            foreignChatHistory.push({ who: 'agent', text: offRep });
+            lastChiefKey = '';
+            renderChiefPanel();
+            return;
+          }
+
+          foreignChatBusy = true;
+          lastChiefKey = '';
+          renderChiefPanel();
+          var catSummary = FOREIGN_IMPORT_CATALOG.map(function (c) { return c.key + ':' + c.name + '(' + c.baseUnitPrice + 'ক/' + c.unit + ')'; }).join(', ');
+          var sysPrompt = 'You are an experienced foreign caravan trader negotiating in Bangla with the Village Chief (সর্দার) of "পরাজয়হীন গ্রাম". ' +
+            'Live coins: ' + coins + ', day: ' + dayNum + ', season: ' + getCurrentSeason().name + '. ' +
+            'Catalog: ' + catSummary + '. ' +
+            'Current active offer: ' + JSON.stringify(foreignTradeOffer) + '. ' +
+            'Negotiate fairly (never go below 70% of baseUnitPrice*qty). Respond ONLY with valid JSON (no markdown fences): ' +
+            '{"reply_bn":"<1-2 short natural Bangla sentences directly responding and negotiating>","offer":{"itemKey":"<catalog key>","itemLabel":"<Bangla name>","qty":3,"priceCoins":78,"canConfirm":true}}. ' +
+            'If no specific item is selected yet and there is no active offer, set "offer":null.';
+          var turns = foreignChatHistory.slice(-6).map(function (m) {
+            return { role: m.who === 'user' ? 'user' : 'model', parts: [{ text: m.text }] };
+          });
+          requestGeminiApi(aiSettings.apiKey, turns, sysPrompt, 360, function (res) {
+            foreignChatBusy = false;
+            if (res.ok && res.text) {
+              try {
+                var cleanJ = stripMarkdownFences(res.text);
+                var fb = cleanJ.indexOf('{'), lb = cleanJ.lastIndexOf('}');
+                if (fb !== -1 && lb > fb) cleanJ = cleanJ.slice(fb, lb + 1);
+                var parsed = JSON.parse(cleanJ);
+                var rep = (parsed && typeof parsed.reply_bn === 'string' && parsed.reply_bn.trim()) ? parsed.reply_bn.trim() : parseOfflineForeignNegotiation(clean);
+                if (parsed && parsed.offer && parsed.offer.itemKey) {
+                  var cat = findForeignCatalogItem(parsed.offer.itemKey);
+                  if (cat) {
+                    var q = clamp(Math.floor(isFiniteNum(parsed.offer.qty) ? parsed.offer.qty : cat.defaultQty), 1, 40);
+                    if (cat.key === 'warm_gear') q = 1;
+                    var baseP = Math.round(cat.baseUnitPrice * q);
+                    var minP = Math.max(8, Math.round(baseP * 0.7));
+                    var maxP = Math.round(baseP * 1.25);
+                    var pCoins = clamp(Math.round(isFiniteNum(parsed.offer.priceCoins) ? parsed.offer.priceCoins : baseP), minP, maxP);
+                    foreignTradeOffer = {
+                      itemKey: cat.key,
+                      itemLabel: cat.name,
+                      kind: cat.kind,
+                      qty: q,
+                      basePrice: baseP,
+                      currentPrice: pCoins,
+                      round: (foreignTradeOffer ? (foreignTradeOffer.round || 1) + 1 : 1)
+                    };
+                  }
+                }
+                foreignChatHistory.push({ who: 'agent', text: rep });
+              } catch (pe) {
+                foreignChatHistory.push({ who: 'agent', text: parseOfflineForeignNegotiation(clean) });
+              }
+            } else {
+              foreignChatHistory.push({ who: 'agent', text: parseOfflineForeignNegotiation(clean) });
+            }
+            lastChiefKey = '';
+            if (chiefPanelOpen && chiefTab === 'import') renderChiefPanel();
+          }, { useJson: true });
+        }
+
+        function renderForeignImportTab() {
+          if (foreignChatHistory.length === 0) {
+            foreignChatHistory.push({
+              who: 'agent',
+              text: 'সালাম সর্দার! আমি বিদেশি বাণিজ্য প্রতিনিধি। ওষুধ, কাঠ, কাপড়, ফসল, মাছ, মাংস, মেরামত কিট বা শীতের পোশাক অর্ডার ও দামাদামি করতে পারেন।'
+            });
+          }
+          var chatHtml = '';
+          for (var i = 0; i < foreignChatHistory.length; i++) {
+            var m = foreignChatHistory[i];
+            chatHtml += '<div class="chat-bubble ' + (m.who === 'user' ? 'user' : 'npc') + '">' +
+              (m.who === 'agent' ? '<div style="font-size:10px;color:#e6c278;font-weight:700;margin-bottom:2px">বিদেশি ব্যবসায়ী</div>' : '') +
+              '<div>' + escapeHtml(m.text) + '</div></div>';
+          }
+          if (foreignChatBusy) {
+            chatHtml += '<div class="chat-bubble npc"><div>দাম যাচাই হচ্ছে...</div></div>';
+          }
+          var offerHtml = '';
+          if (foreignTradeOffer) {
+            var canPay = coins >= foreignTradeOffer.currentPrice;
+            offerHtml =
+              '<div class="foreign-offer-card">' +
+                '<div class="wc-head"><span>চুক্তির প্রস্তাব: ' + foreignTradeOffer.qty + '× ' + escapeHtml(foreignTradeOffer.itemLabel) + '</span><span class="chief-badge leased">' + foreignTradeOffer.currentPrice + ' কয়েন</span></div>' +
+                '<div class="int-row-meta" style="margin-bottom:6px;">মূল দাম: ' + foreignTradeOffer.basePrice + ' কয়েন · আপনার কয়েন: ' + coins + '</div>' +
+                '<div class="wc-btns">' +
+                  '<button class="tp-action-btn primary" id="ftConfirmOrderBtn" type="button"' + (!canPay ? ' disabled' : '') + '>অর্ডার নিশ্চিত করুন (-' + foreignTradeOffer.currentPrice + ')</button>' +
+                  '<button class="tp-action-btn" id="ftBargainBtn" type="button">আরও কমান</button>' +
+                '</div>' +
+              '</div>';
+          }
+          var pendHtml = '';
+          var activeShip = foreignOrders.filter(function (o) { return o.status === 'shipping'; });
+          if (activeShip.length > 0) {
+            pendHtml += '<div class="inv-cat-head"><span>পথে থাকা অর্ডার (' + activeShip.length + ')</span></div>';
+            for (var si = 0; si < activeShip.length; si++) {
+              var so = activeShip[si];
+              pendHtml += '<div class="foreign-order-row"><span>🚢 ' + so.qty + '× ' + escapeHtml(so.itemLabel) + ' (' + so.agreedPrice + 'ক)</span><span class="chief-badge leased">' + Math.ceil(so.deliverInSec || 0) + 'সে</span></div>';
+            }
+          }
+          var chips = [
+            { p: '৩টি ওষুধ অর্ডার করব', t: 'ওষুধ ×৩' },
+            { p: '১৫ কাঠ চাই', t: 'কাঠ ×১৫' },
+            { p: '৪ কাপড় অর্ডার করব', t: 'কাপড় ×৪' },
+            { p: '৫ মাংস অর্ডার করব', t: 'মাংস ×৫' },
+            { p: 'দাম একটু কমান', t: 'দাম কমান' }
+          ];
+          var chipHtml = '';
+          for (var ch = 0; ch < chips.length; ch++) {
+            chipHtml += '<button class="chat-chip ft-chip" data-prompt="' + escapeHtml(chips[ch].p) + '" type="button">' + escapeHtml(chips[ch].t) + '</button>';
+          }
+          var histHtml = '';
+          if (foreignTradeHistory.length > 0) {
+            histHtml += '<div class="inv-cat-head"><span>সাম্প্রতিক বিদেশি লেনদেন</span></div>';
+            for (var hi = 0; hi < Math.min(4, foreignTradeHistory.length); hi++) {
+              histHtml += '<div class="int-row-meta" style="padding:2px 4px;">দিন ' + foreignTradeHistory[hi].day + ': ' + escapeHtml(foreignTradeHistory[hi].text) + '</div>';
+            }
+          }
+          cpBody.innerHTML =
+            '<div class="int-row-meta" style="margin-bottom:5px;">' + (aiSettings.useAi && aiSettings.apiKey ? 'Gemini AI দরদাম সক্রিয়' : 'অফলাইন দরদাম সক্রিয়') + ' · ডেলিভারি সরাসরি গুদামে জমা হয়।</div>' +
+            '<div class="foreign-chat-box" id="ftChatBox">' + chatHtml + '</div>' +
+            offerHtml +
+            '<div class="chat-chips">' + chipHtml + '</div>' +
+            '<div class="chat-input-row">' +
+              '<input id="ftInput" class="bangla-input" type="text" placeholder="যেমন: ৫টি ওষুধ চাই / দাম কমান..." maxlength="140" />' +
+              '<button class="tp-action-btn primary" id="ftSendBtn" type="button"' + (foreignChatBusy ? ' disabled' : '') + '>পাঠান</button>' +
+            '</div>' +
+            pendHtml + histHtml;
+          var ftBox = document.getElementById('ftChatBox');
+          if (ftBox) ftBox.scrollTop = ftBox.scrollHeight;
+          var ftInput = document.getElementById('ftInput');
+          var ftSend = document.getElementById('ftSendBtn');
+          if (ftSend && ftInput) {
+            ftSend.addEventListener('click', function () {
+              ensureAudio();
+              sendForeignTradeMessage(ftInput.value);
+            });
+            ftInput.addEventListener('keydown', function (e) {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                sendForeignTradeMessage(ftInput.value);
+              }
+            });
+          }
+          var ftChips = cpBody.querySelectorAll('.ft-chip');
+          for (var fc = 0; fc < ftChips.length; fc++) {
+            ftChips[fc].addEventListener('click', function () {
+              ensureAudio();
+              sendForeignTradeMessage(this.getAttribute('data-prompt'));
+            });
+          }
+          var ftConf = document.getElementById('ftConfirmOrderBtn');
+          if (ftConf) ftConf.addEventListener('click', function () { ensureAudio(); confirmForeignOrder(); });
+          var ftBarg = document.getElementById('ftBargainBtn');
+          if (ftBarg) ftBarg.addEventListener('click', function () { ensureAudio(); sendForeignTradeMessage('দাম একটু কমান'); });
+        }
+
         function renderChiefPanel() {
           if (!chiefPanelOpen) return;
           for (var ti = 0; ti < chiefTabBtns.length; ti++) {
@@ -10834,7 +11558,9 @@
           var pCount = getHospitalPatientCount();
           var key = [
             chiefTab, coins, wood, medicine, settlers.length, getTotalPopulation(), getHouseholdCount(), mapTier, pCount, villageAlerts.length,
-            taxRate, Math.round(citizenMood), Math.round(unrest), unpaidDues, payrollDue, nextPayrollDay, guardStrike, Math.round(guardMorale),
+            taxRate, Math.round(citizenMood), Math.round(unrest), unpaidDues, payrollDue, nextPayrollDay, lastEconomyCycleDay, guardStrike, Math.round(guardMorale),
+            foreignChatHistory.length, foreignChatBusy ? 1 : 0, foreignTradeOffer ? (foreignTradeOffer.itemKey + ':' + foreignTradeOffer.currentPrice) : '',
+            foreignOrders.map(function (o) { return o.id + ':' + o.status + ':' + Math.ceil(o.deliverInSec || 0); }).join(','),
             tenantRequests.map(function (r) { return r.id + ':' + r.plotId; }).join(','),
             chiefPlots.map(function (p) { return p.status + (p.buildingType || '') + (p.houseName || '') + Math.ceil(p.hp) + (p.ruined ? 'R' : ''); }).join(','),
             settlers.map(function (s) { return s.id + ':' + Math.ceil(s.hp) + ':' + Math.round(isFiniteNum(s.hunger) ? s.hunger : 100) + (s.inHospital ? ('H' + Math.ceil((s.hospitalStayRemainingMs || 0) / 1000)) : ''); }).join(','),
@@ -10981,27 +11707,32 @@
             }
           } else if (chiefTab === 'economy') {
             var gcNow = countWorkers('guard');
+            var medNow = countMedicCitizens();
             var gWage = getGuardWeeklyWage();
+            var nextCycleDay = Math.max(7, (Math.floor(dayNum / 7) + 1) * 7);
             var econHtml =
               '<div class="econ-stats">' +
                 '<div class="econ-stat"><div class="lbl">মনোভাব</div><div class="val tabular">' + Math.round(citizenMood) + '%</div></div>' +
                 '<div class="econ-stat"><div class="lbl">অসন্তোষ</div><div class="val tabular" style="color:' + (unrest >= 55 ? '#ff9f90' : '#f6eedb') + '">' + Math.round(unrest) + '%</div></div>' +
                 '<div class="econ-stat"><div class="lbl">বকেয়া ভাড়া</div><div class="val tabular" style="color:' + (unpaidDues > 0 ? '#f5ce78' : '#b4f0c2') + '">' + unpaidDues + '</div></div>' +
               '</div>' +
-              '<div class="wc-desc" style="margin-bottom:4px">করের হার (প্রতিদিন বাসিন্দাদের কাছ থেকে সংগ্রহ হয়):</div>' +
+              '<div class="wc-desc" style="margin-bottom:4px">করের হার (প্রতিদিন ও প্রতি ৭ম দিনে অটো হিসাব হয়):</div>' +
               '<div class="tax-row">' +
                 '<button class="tax-btn' + (taxRate === 'low' ? ' active' : '') + '" data-tax="low" type="button">কম (৫%)</button>' +
                 '<button class="tax-btn' + (taxRate === 'normal' ? ' active' : '') + '" data-tax="normal" type="button">স্বাভাবিক (১০%)</button>' +
                 '<button class="tax-btn' + (taxRate === 'high' ? ' active' : '') + '" data-tax="high" type="button">বেশি (১৮%)</button>' +
               '</div>' +
               '<div class="int-row">' +
-                '<div><div>দৈনিক ভাড়া ও কর</div><div class="int-row-meta">' + (lastRentSummary || 'প্রতি ভোরে ভাড়া ও কর হিসাব হয়।') + '</div></div>' +
+                '<div><div>অটো ৭-দিনের অর্থচক্র</div><div class="int-row-meta">সর্বশেষ হিসাব: দিন ' + lastEconomyCycleDay + ' · পরবর্তী: দিন ' + nextCycleDay + '<br>সিপাহি: ' + gcNow + ' · ডাক্তার: ' + medNow + '</div></div>' +
                 '<button class="tp-action-btn" id="cpCollectDuesBtn" type="button"' + (unpaidDues <= 0 ? ' disabled' : '') + '>বকেয়া আদায়</button>' +
               '</div>' +
+              '<div class="int-row">' +
+                '<div><div>সর্বশেষ আয়-ব্যয়</div><div class="int-row-meta">' + escapeHtml(lastRentSummary || 'প্রতি ভোরে ভাড়া ও কর এবং প্রতি ৭ম দিনে অটো বেতন সমন্বয় হয়।') + '</div></div>' +
+              '</div>' +
               '<div class="payroll-card' + (guardStrike ? ' strike' : '') + '">' +
-                '<div class="wc-head"><span>রক্ষীদের সাপ্তাহিক বেতন</span><span class="chief-badge ' + (guardStrike ? 'hosp' : 'leased') + '">' + (guardStrike ? 'ধর্মঘট' : ('মনোবল ' + Math.round(guardMorale) + '%')) + '</span></div>' +
-                '<div class="wc-desc">সক্রিয় রক্ষী: ' + gcNow + ' জন · মজুরি: ' + gWage + ' কয়েন/সপ্তাহ · ' + (payrollDue > 0 ? ('বকেয়া: ' + payrollDue + ' কয়েন') : ('পরবর্তী বেতন দিন ' + nextPayrollDay)) + '</div>' +
-                (payrollDue > 0 ? '<div class="wc-btns"><button class="tp-action-btn primary" id="cpPayPayrollBtn" type="button"' + (coins < payrollDue ? ' disabled' : '') + '>বেতন দিন (' + payrollDue + ' কয়েন)</button></div>' : '') +
+                '<div class="wc-head"><span>সাপ্তাহিক বেতন (সিপাহি ও ডাক্তার)</span><span class="chief-badge ' + (guardStrike ? 'hosp' : 'leased') + '">' + (guardStrike ? 'ধর্মঘট' : ('মনোবল ' + Math.round(guardMorale) + '%')) + '</span></div>' +
+                '<div class="wc-desc">সক্রিয় রক্ষী: ' + gcNow + ' জন (' + gWage + '/জন) · ডাক্তার: ' + medNow + ' জন (২৫/জন) · ' + (payrollDue > 0 ? ('বকেয়া: ' + payrollDue + ' কয়েন') : ('অটো পরিশোধ: দিন ' + nextCycleDay)) + '</div>' +
+                (payrollDue > 0 ? '<div class="wc-btns"><button class="tp-action-btn primary" id="cpPayPayrollBtn" type="button"' + (coins < payrollDue ? ' disabled' : '') + '>বকেয়া বেতন দিন (' + payrollDue + ' কয়েন)</button></div>' : '') +
               '</div>';
             cpBody.innerHTML = econHtml;
             var txBtns = cpBody.querySelectorAll('.tax-btn');
@@ -11015,6 +11746,8 @@
             if (cdBtn) cdBtn.addEventListener('click', function () { ensureAudio(); collectUnpaidDues(); });
             var ppBtn = document.getElementById('cpPayPayrollBtn');
             if (ppBtn) ppBtn.addEventListener('click', function () { ensureAudio(); payGuardPayroll(); });
+          } else if (chiefTab === 'import') {
+            renderForeignImportTab();
           } else {
             var allCitizens = getTalkableCitizens();
             var cRows = '';
@@ -12292,6 +13025,13 @@
             return null;
           }
 
+          // Check horse first so tapping horse mounts (or dismounts while mounted) effortlessly
+          if (horse.mounted && dist(wx, wy, player.x, player.y) <= 34) {
+            return { kind: 'horse', x: player.x, y: player.y };
+          }
+          if (!horse.mounted && dist(wx, wy, horse.x, horse.y) <= 38) {
+            return { kind: 'horse', x: horse.x, y: horse.y };
+          }
           for (var i = 0; i < plots.length; i++) {
             var p = plots[i];
             if (wx >= p.x - 10 && wx <= p.x + p.w + 10 && wy >= p.y - 10 && wy <= p.y + p.h + 10) {
@@ -12304,27 +13044,34 @@
               if (p.growth >= 1) {
                 return { kind: 'plot_harvest', plot: p, x: p.x + p.w / 2, y: p.y + p.h / 2 };
               }
+              if ((p.waterlog || 0) >= 40) {
+                return { kind: 'plot_drain', plot: p, x: p.x + p.w / 2, y: p.y + p.h / 2 };
+              }
+              if ((p.moisture === undefined ? 80 : p.moisture) < 55) {
+                return { kind: 'plot_water', plot: p, x: p.x + p.w / 2, y: p.y + p.h / 2 };
+              }
+              return { kind: 'plot_water', plot: p, x: p.x + p.w / 2, y: p.y + p.h / 2 };
             }
           }
           var talkTap = getTalkableCitizens();
           for (var tti = 0; tti < talkTap.length; tti++) {
             var tc = talkTap[tti].ref;
             if (tc.inHospital || tc.curfewIndoors) continue;
-            if (dist(wx, wy, tc.x, tc.y) <= 22) {
+            if (dist(wx, wy, tc.x, tc.y) <= 28) {
               return { kind: 'talk_citizen', cid: talkTap[tti].cid, x: tc.x, y: tc.y };
             }
           }
           for (var tri = 0; tri < trees.length; tri++) {
             var tr = trees[tri];
             if (tr.felled) continue;
-            if (dist(wx, wy, tr.x, tr.y) <= tr.r + 12) {
+            if (dist(wx, wy, tr.x, tr.y) <= tr.r + 22) {
               return { kind: 'tree_chop', tree: tr, x: tr.x, y: tr.y };
             }
           }
-          if (dist(wx, wy, MAILBOX_POS.x, MAILBOX_POS.y) <= 28) {
+          if (dist(wx, wy, MAILBOX_POS.x, MAILBOX_POS.y) <= 32) {
             return { kind: 'mailbox', x: MAILBOX_POS.x, y: MAILBOX_POS.y + 10 };
           }
-          if (dist(wx, wy, LEASE_BOARD.x, LEASE_BOARD.y) <= 28) {
+          if (dist(wx, wy, LEASE_BOARD.x, LEASE_BOARD.y) <= 32) {
             return { kind: 'lease_board', x: LEASE_BOARD.x, y: LEASE_BOARD.y + 10 };
           }
           if (wx >= OFFICE.x && wx <= OFFICE.x + OFFICE.w && wy >= OFFICE.y && wy <= OFFICE.y + OFFICE.h + 16) {
@@ -12337,14 +13084,14 @@
             return { kind: 'loom', x: LOOM.doorX, y: LOOM.doorY + 12 };
           }
           if (wx >= WAREHOUSE.x && wx <= WAREHOUSE.x + WAREHOUSE.w && wy >= WAREHOUSE.y && wy <= WAREHOUSE.y + WAREHOUSE.h + 16) {
-            return { kind: 'enter_warehouse', x: WAREHOUSE.doorX, y: WAREHOUSE.doorY + 12 };
+            return { kind: 'warehouse', x: WAREHOUSE.doorX, y: WAREHOUSE.doorY + 12 };
           }
           if (caravan.phase === 'parked' && dist(wx, wy, CARAVAN_POST.x, CARAVAN_POST.y) <= 68) {
             return { kind: 'caravan', x: CARAVAN_POST.x, y: CARAVAN_POST.y + 12 };
           }
           for (var cpi = 0; cpi < chiefPlots.length; cpi++) {
             var cp = chiefPlots[cpi];
-            if (wx >= cp.x && wx <= cp.x + cp.w && wy >= cp.y && wy <= cp.y + cp.h + 10) {
+            if (wx >= cp.x && wx <= cp.x + cp.w && wy >= cp.y && wy <= cp.y + cp.h + 12) {
               return { kind: 'chief_plot', plotId: cp.id, x: cp.x + cp.w * 0.5, y: cp.y + cp.h + 8 };
             }
           }
@@ -12353,7 +13100,7 @@
             return { kind: 'upgrade', x: STALL.cx, y: STALL.y + STALL.h + 14 };
           }
           // House front doorway
-          if (Math.abs(wx - HOUSE.doorX) <= 32 && wy >= HOUSE.y + HOUSE.h - 28 && wy <= HOUSE.porchY + HOUSE.porchH + 22) {
+          if (Math.abs(wx - HOUSE.doorX) <= 36 && wy >= HOUSE.y + HOUSE.h - 28 && wy <= HOUSE.porchY + HOUSE.porchH + 26) {
             return { kind: 'enter_house', x: HOUSE.doorX, y: HOUSE.porchY + 26 };
           }
           // Left porch repair/heal
@@ -12361,17 +13108,23 @@
             if (houseHp < MAX_HOUSE_HP) return { kind: 'repair_house', x: HOUSE.porchX + 26, y: HOUSE.porchY + 26 };
             if (player.hp < MAX_PLAYER_HP) return { kind: 'heal_player', x: HOUSE.porchX + 26, y: HOUSE.porchY + 26 };
           }
-          // Tapping inside pond when near shore fishes!
-          if (isInsidePond(wx, wy, 4)) {
+          // Tapping inside main pond or outer ponds fishes!
+          if (isInsidePond(wx, wy, 10)) {
             var pAng = Math.atan2(wy - POND.cy, wx - POND.cx);
+            var hitOuter = null;
+            for (var opf = 0; opf < outerPonds.length; opf++) {
+              var opd = outerPonds[opf];
+              if (Math.hypot((wx - opd.cx) / (opd.rx + 10), (wy - opd.cy) / (opd.ry + 10)) < 1) { hitOuter = opd; break; }
+            }
+            if (hitOuter) {
+              var oAng = Math.atan2(wy - hitOuter.cy, wx - hitOuter.cx);
+              return { kind: 'fish', x: hitOuter.cx + Math.cos(oAng) * (hitOuter.rx + 26), y: hitOuter.cy + Math.sin(oAng) * (hitOuter.ry + 24) };
+            }
             return {
               kind: 'fish',
               x: POND.cx + Math.cos(pAng) * (POND.rx + 26),
               y: POND.cy + Math.sin(pAng) * (POND.ry + 24)
             };
-          }
-          if (!horse.mounted && dist(wx, wy, horse.x, horse.y) <= 28) {
-            return { kind: 'horse', x: horse.x, y: horse.y };
           }
           return null;
         }
@@ -12862,36 +13615,50 @@
             }
           }
 
-          // Weekly Guard Payroll (every 7 days)
-          var guardCnt = countWorkers('guard');
-          if (guardCnt > 0 && dayNum >= nextPayrollDay) {
-            var newWage = guardCnt * getGuardWeeklyWage();
+          // Automated 7-Day Economy Cycle (Tax, Rent & Guard/Doctor Salaries)
+          if (dayNum >= 7 && (dayNum - lastEconomyCycleDay) >= 7) {
+            lastEconomyCycleDay = dayNum;
             nextPayrollDay = dayNum + 7;
-            if (payrollDue > 0) {
-              payrollMissed += 1;
-              guardMorale = clamp(guardMorale - 35, 0, 100);
-              guardStrike = true;
-              if (payrollMissed >= 2 || guardMorale <= 0) {
-                for (var gw = workers.length - 1; gw >= 0; gw--) {
-                  if (workers[gw].kind === 'guard') {
-                    workers.splice(gw, 1);
-                    break;
-                  }
-                }
-                guardMorale = Math.max(25, guardMorale);
-                showAlert('⚠ টানা বকেয়া বেতনের কারণে ১ জন রক্ষী চাকরি ছেড়ে চলে গেছেন!', 'danger', 4.0);
-              } else {
-                showAlert('⚠ রক্ষীদের বেতন বকেয়া! তারা ধর্মঘটে গেছে — বেতন পরিশোধ করুন।', 'danger', 4.0);
+            var cycTaxDef = TAX_RATES[taxRate] || TAX_RATES.normal;
+            var cycRent = 0;
+            for (var cyi = 0; cyi < chiefPlots.length; cyi++) {
+              var cyp = chiefPlots[cyi];
+              if (cyp && cyp.buildingType && !cyp.ruined && cyp.hp > 0) {
+                cycRent += (cyp.buildingType === 'shop' ? (cyp.rentAmt + 12) : cyp.rentAmt) * 2;
               }
             }
-            payrollDue += newWage;
-            addLetter(
-              'payroll',
-              'রক্ষীদলের সর্দার',
-              payrollMissed > 0 ? 'বকেয়া বেতন ও ধর্মঘট' : 'সাপ্তাহিক বেতন প্রদানের সময়',
-              'সর্দার, ' + guardCnt + ' জন রক্ষীর সাপ্তাহিক বেতন ' + payrollDue + ' কয়েন পাওনা হয়েছে। বেতন না পেলে মনোবল কমবে এবং তারা টহল বন্ধ রাখবে।',
-              payrollDue
-            );
+            var cycTax = Math.round(getTaxableSettlerCount() * cycTaxDef.perSettler * 2);
+            var cycIncome = cycRent + cycTax;
+            var guardCnt = countWorkers('guard');
+            var medicCnt = countMedicCitizens();
+            var guardSalary = guardCnt * getGuardWeeklyWage();
+            var medicSalary = medicCnt * 25;
+            var cycSalary = guardSalary + medicSalary;
+            coins += cycIncome;
+            totalCoinsEarned += cycIncome;
+            if (cycSalary > 0) {
+              var totalPayNeed = cycSalary + payrollDue;
+              var paidNow = Math.min(coins, totalPayNeed);
+              coins -= paidNow;
+              payrollDue = Math.max(0, totalPayNeed - paidNow);
+              if (payrollDue === 0) {
+                payrollMissed = 0;
+                guardStrike = false;
+                guardMorale = clamp(guardMorale + 18, 0, 100);
+              } else {
+                payrollMissed += 1;
+                guardMorale = clamp(guardMorale - 22, 0, 100);
+                if (guardCnt > 0 && payrollMissed >= 1) guardStrike = true;
+              }
+            }
+            var cycSummary = dayNum + 'ম দিনের হিসাব: কর ও ভাড়া +' + cycIncome + ', বেতন -' + cycSalary + ' (সিপাহি ' + guardSalary + ', ডাক্তার ' + medicSalary + ')' + (payrollDue > 0 ? (' · বকেয়া ' + payrollDue) : '');
+            lastRentSummary = cycSummary;
+            addDiaryLog('econ', cycSummary);
+            recordCitizenMemory(cycSummary);
+            showAlert('💰 ' + cycSummary, payrollDue > 0 ? 'danger' : 'good', 4.6);
+            if (payrollDue > 0) {
+              addLetter('payroll', 'হিসাব রক্ষক', 'সাপ্তাহিক বেতন আংশিক বকেয়া', cycSummary + '। দ্রুত বাকি বেতন পরিশোধ করুন।', payrollDue);
+            }
           }
 
           // Regrow one felled tree each dawn
@@ -12999,6 +13766,27 @@
               entity.y = opd.cy + ody * of * (opd.ry + entity.r * 0.45);
             }
           }
+        }
+
+        function isPointInsideAnyBuilding(px, py, pad) {
+          var rects = getNpcObstacleRects(pad || 0);
+          for (var i = 0; i < rects.length; i++) {
+            var rc = rects[i];
+            if (px >= rc.x && px <= rc.x + rc.w && py >= rc.y && py <= rc.y + rc.h) return true;
+          }
+          return false;
+        }
+
+        function pushOutOfAllBuildings(entity, pad) {
+          if (!entity) return false;
+          if (!isFiniteNum(entity.r)) entity.r = 14;
+          var hit = false;
+          var rects = getNpcObstacleRects(pad || 0);
+          for (var i = 0; i < rects.length; i++) {
+            var rc = rects[i];
+            if (pushOutOfRect(entity, rc.x, rc.y, rc.w, rc.h)) hit = true;
+          }
+          return hit;
         }
 
         function getCitizenHomeBuilding(cit) {
@@ -14320,7 +15108,21 @@
               sellSurplusGoods(true);
             }
           }
+          // Foreign import order delivery ticks
+          tickForeignOrders(dt);
           checkMapExpansionMilestone();
+
+          // Keep dismounted horse outside all building footprints
+          if (!horse.mounted) {
+            var hObj = { x: horse.x, y: horse.y, r: 16 };
+            if (pushOutOfAllBuildings(hObj, 3)) {
+              horse.x = hObj.x;
+              horse.y = hObj.y;
+            }
+            pushOutOfPond(hObj);
+            horse.x = clamp(hObj.x, 44, WORLD_W - 44);
+            horse.y = clamp(hObj.y, 50, WORLD_H - 44);
+          }
 
           // Wild Animals spawning & AI (deer, boar & fowl day and night across hunting grounds)
           animalSpawnTimer -= dt;
@@ -14336,11 +15138,12 @@
             if (an.kind === 'deer' && dToP < 120) {
               an.fleeTimer = 2.0;
             }
+            var anMoveAng = an.angle;
+            var anMoveSpd = an.speed * 0.42;
             if (an.fleeTimer > 0) {
-              var away = Math.atan2(an.y - player.y, an.x - player.x);
-              an.angle = away;
-              an.x += Math.cos(away) * an.speed * 1.45 * dt;
-              an.y += Math.sin(away) * an.speed * 1.45 * dt;
+              anMoveAng = Math.atan2(an.y - player.y, an.x - player.x);
+              an.angle = anMoveAng;
+              anMoveSpd = an.speed * 1.45;
               an.walkPhase += dt * 14;
             } else {
               an.wanderTimer -= dt;
@@ -14348,10 +15151,15 @@
                 an.wanderTimer = 1.6 + Math.random() * 3.0;
                 an.angle += (Math.random() - 0.5) * 2.4;
               }
-              an.x += Math.cos(an.angle) * an.speed * 0.42 * dt;
-              an.y += Math.sin(an.angle) * an.speed * 0.42 * dt;
+              anMoveAng = an.angle;
               an.walkPhase += dt * 6;
             }
+            // Separate X then Y sliding so animals glide cleanly around building walls
+            var prevAX = an.x, prevAY = an.y;
+            an.x += Math.cos(anMoveAng) * anMoveSpd * dt;
+            if (pushOutOfAllBuildings(an, 4)) an.angle = Math.atan2(an.y - prevAY, an.x - prevAX) + 0.6;
+            an.y += Math.sin(anMoveAng) * anMoveSpd * dt;
+            if (pushOutOfAllBuildings(an, 4)) an.angle += Math.PI * 0.55;
             // Keep animals roaming away from house & pond
             if (dist(an.x, an.y, HOUSE.doorX, HOUSE.doorY) < 200) {
               var ah = Math.atan2(an.y - HOUSE.doorY, an.x - HOUSE.doorX);
@@ -14362,7 +15170,7 @@
             an.x = clamp(an.x, 52, WORLD_W - 52);
             an.y = clamp(an.y, 64, WORLD_H - 52);
             pushOutOfPond(an);
-            pushOutOfRect(an, HOUSE.x, HOUSE.y, HOUSE.w, HOUSE.h);
+            pushOutOfAllBuildings(an, 4);
           }
 
           // Hireable Workers AI (Farmer & Guard) — daytime work, night curfew shelter & extended guard patrol
@@ -15338,15 +16146,7 @@
             }
 
             var touchedHouse = pushOutOfRect(zm, HOUSE.x, HOUSE.y, HOUSE.w, HOUSE.h);
-            pushOutOfRect(zm, STALL.x, STALL.y, STALL.w, STALL.h - 14);
-            pushOutOfRect(zm, HOSPITAL.x, HOSPITAL.y, HOSPITAL.w, HOSPITAL.h - 10);
-            pushOutOfRect(zm, LOOM.x, LOOM.y, LOOM.w, LOOM.h - 10);
-            pushOutOfRect(zm, WAREHOUSE.x, WAREHOUSE.y, WAREHOUSE.w, WAREHOUSE.h - 10);
-            for (var zcp2 = 0; zcp2 < chiefPlots.length; zcp2++) {
-              if (chiefPlots[zcp2].buildingType) {
-                pushOutOfRect(zm, chiefPlots[zcp2].x + 12, chiefPlots[zcp2].y + 8, chiefPlots[zcp2].w - 24, chiefPlots[zcp2].h - 28);
-              }
-            }
+            pushOutOfAllBuildings(zm, 1);
             // Smooth tangent steering if zombie skirts the pond edge
             var pondDist = Math.hypot((zm.x - POND.cx) / (POND.rx + zm.r), (zm.y - POND.cy) / (POND.ry + zm.r));
             if (pondDist < 1.06) {
@@ -19197,6 +19997,8 @@
         }
 
         function draw() {
+          if (canvasContextLost) return;
+          ensureCanvasValid();
           var nightF = getNightFactor();
           var nearInt = state === 'PLAYING' ? findNearestInteractable() : null;
 
@@ -19522,19 +20324,28 @@
           drawMinimap();
         }
 
-        // ---- MAIN LOOP WRAPPED IN TRY/CATCH ----
+        // ---- MAIN LOOP WRAPPED IN RESILIENT TRY/CATCH ----
         var lastTime = performance.now();
+        var frameErrCount = 0;
         function frame(now) {
           if (fatalError) return;
           try {
-            var dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+            var rawDt = (now - lastTime) / 1000;
+            var dt = isFiniteNum(rawDt) ? Math.min(0.05, Math.max(0.001, rawDt)) : 0.016;
             lastTime = now;
             update(dt);
             draw();
-            requestAnimationFrame(frame);
+            frameErrCount = 0;
           } catch (err) {
-            drawFatalError(err);
+            frameErrCount++;
+            console.error('[Game Loop Error #' + frameErrCount + ']', err);
+            if (frameErrCount >= 8) {
+              drawFatalError(err);
+              return;
+            }
+            try { ensureCanvasValid(); } catch (recErr) {}
           }
+          requestAnimationFrame(frame);
         }
 
         requestAnimationFrame(frame);
