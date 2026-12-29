@@ -1246,6 +1246,8 @@
       border: 1px solid rgba(235, 222, 196, 0.14);
       color: #cfc6af;
       line-height: 1.45;
+      word-break: break-word;
+      overflow-wrap: anywhere;
     }
 
     .settings-status.ok {
@@ -2988,20 +2990,25 @@
       <div class="int-row-meta">AI সংযোগ না থাকলে, কোটা শেষ হলে বা কী না দিলে গেম স্বয়ংক্রিয়ভাবে অফলাইন বাংলা সংলাপে চলে যাবে।</div>
     </div>
     <div class="settings-section">
-      <div class="wc-desc">ব্যক্তিগত Gemini API Key (শুধুমাত্র আপনার ব্রাউজারে সংরক্ষিত):</div>
+      <div class="wc-desc">ব্যক্তিগত Gemini API / Auth Key (শুধুমাত্র আপনার ব্রাউজারে সংরক্ষিত, রিসেটে মুছবে না):</div>
       <div class="settings-input-row">
-        <input id="geminiKeyInput" class="bangla-input" type="password" placeholder="AIza... Gemini API Key দিন" autocomplete="off" spellcheck="false" />
+        <input id="geminiKeyInput" class="bangla-input" type="password" placeholder="AIza... বা AQ.... Gemini Key দিন" autocomplete="off" spellcheck="false" />
         <button class="tp-action-btn" id="geminiKeyToggleBtn" type="button">দেখুন</button>
         <button class="tp-action-btn" id="geminiKeyClearBtn" type="button">মুছুন</button>
       </div>
-      <div class="wc-desc" style="margin-top:4px;">Gemini মডেল নির্বাচন (v1beta এন্ডপয়েন্ট):</div>
+      <div class="wc-desc" style="margin-top:4px;">Gemini মডেল নির্বাচন (Interactions API):</div>
       <div class="settings-input-row">
         <select id="geminiModelSelect" class="bangla-input" aria-label="Gemini মডেল নির্বাচন">
-          <option value="gemini-2.5-flash">gemini-2.5-flash (প্রস্তাবিত · দ্রুত)</option>
-          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (হালকা ও সাশ্রয়ী)</option>
-          <option value="gemini-2.0-flash">gemini-2.0-flash (বিকল্প ফ্ল্যাশ)</option>
-          <option value="gemini-2.5-pro">gemini-2.5-pro (উন্নত বিশ্লেষণ)</option>
+          <option value="gemini-4-hydrogen">gemini-4-hydrogen (ডিফল্ট · Interactions API)</option>
+          <option value="gemini-helium">gemini-helium (দ্রুত · Flash)</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (হালকা ও দ্রুত)</option>
+          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+          <option value="gemini-2.0-flash">gemini-2.0-flash</option>
         </select>
+      </div>
+      <div class="settings-input-row" style="margin-top:2px;">
+        <input id="geminiCustomModelInput" class="bangla-input" type="text" placeholder="ঐচ্ছিক ম্যানুয়াল মডেল (যেমন: gemini-4-hydrogen)" autocomplete="off" spellcheck="false" />
       </div>
       <div class="wc-btns">
         <button class="tp-action-btn primary" id="geminiTestBtn" type="button">সংযোগ যাচাই</button>
@@ -3155,8 +3162,8 @@
 
       function wipeAllSavedStorage() {
         var keys = [
-          'porajoyhin_gram_save_v1', 'porajoyhin_gram_armory_v1', 'porajoyhin_gram_best_v1', 'porajoyhin_gram_ai_settings_v1',
-          'hollowstead_save_v1', 'hollowstead_armory_v1', 'hollowstead_best_v1', 'hollowstead_ai_settings_v1'
+          'porajoyhin_gram_save_v1', 'porajoyhin_gram_armory_v1', 'porajoyhin_gram_best_v1',
+          'hollowstead_save_v1', 'hollowstead_armory_v1', 'hollowstead_best_v1'
         ];
         for (var k = 0; k < keys.length; k++) {
           try { localStorage.removeItem(keys[k]); } catch (e) {}
@@ -4443,6 +4450,12 @@
         function createEmptyUpgradeGoods() {
           return { iron_fence: 0, stone_brick: 0, lantern_oil: 0, watchtower_kit: 0, masonry_kit: 0 };
         }
+        var foodTableRendering = false;
+        function refreshOpenFoodTable() {
+          if (typeof interiorPanelOpen !== 'undefined' && interiorPanelOpen && interiorPanelMode === 'table' && !foodTableRendering && typeof renderInteriorPanel === 'function') {
+            renderInteriorPanel();
+          }
+        }
         function createEmptyWarehouse() {
           return {
             crops: 0, wood: 0, fish: 0, cloth: 0, meat: 0,
@@ -4460,6 +4473,31 @@
             var oldF = Math.max(0, Math.floor(isFiniteNum(warehouse.fish) ? warehouse.fish : 0));
             warehouse.fishItems = [oldF, 0, 0];
           }
+          // Reconcile any legacy/alias food counters without losing items
+          if (isFiniteNum(warehouse.grain) && warehouse.grain > 0) {
+            warehouse.cropItems[0] += Math.floor(warehouse.grain);
+            delete warehouse.grain;
+          }
+          if (isFiniteNum(warehouse.rice) && warehouse.rice > 0) {
+            warehouse.cropItems[0] += Math.floor(warehouse.rice);
+            delete warehouse.rice;
+          }
+          if (isFiniteNum(warehouse.vegetables) && warehouse.vegetables > 0) {
+            warehouse.cropItems[1] += Math.floor(warehouse.vegetables);
+            delete warehouse.vegetables;
+          }
+          if (isFiniteNum(warehouse.game) && warehouse.game > 0) {
+            warehouse.meat = (isFiniteNum(warehouse.meat) ? warehouse.meat : 0) + Math.floor(warehouse.game);
+            delete warehouse.game;
+          }
+          if (isFiniteNum(warehouse.huntedMeat) && warehouse.huntedMeat > 0) {
+            warehouse.meat = (isFiniteNum(warehouse.meat) ? warehouse.meat : 0) + Math.floor(warehouse.huntedMeat);
+            delete warehouse.huntedMeat;
+          }
+          if (isFiniteNum(warehouse.food) && warehouse.food > 0) {
+            warehouse.cropItems[0] += Math.floor(warehouse.food);
+            delete warehouse.food;
+          }
           if (!warehouse.upgradeGoods || typeof warehouse.upgradeGoods !== 'object') {
             warehouse.upgradeGoods = createEmptyUpgradeGoods();
           }
@@ -4473,16 +4511,27 @@
             warehouse.cropItems[ci] = Math.max(0, Math.floor(isFiniteNum(warehouse.cropItems[ci]) ? warehouse.cropItems[ci] : 0));
             ct += warehouse.cropItems[ci];
           }
+          if (isFiniteNum(warehouse.crops) && Math.floor(warehouse.crops) > ct) {
+            var cropDelta = Math.floor(warehouse.crops) - ct;
+            warehouse.cropItems[0] += cropDelta;
+            ct += cropDelta;
+          }
           var ft = 0;
           for (var fi = 0; fi < 3; fi++) {
             warehouse.fishItems[fi] = Math.max(0, Math.floor(isFiniteNum(warehouse.fishItems[fi]) ? warehouse.fishItems[fi] : 0));
             ft += warehouse.fishItems[fi];
+          }
+          if (isFiniteNum(warehouse.fish) && Math.floor(warehouse.fish) > ft) {
+            var fishDelta = Math.floor(warehouse.fish) - ft;
+            warehouse.fishItems[0] += fishDelta;
+            ft += fishDelta;
           }
           warehouse.crops = ct;
           warehouse.fish = ft;
           warehouse.wood = Math.max(0, Math.floor(isFiniteNum(warehouse.wood) ? warehouse.wood : 0));
           warehouse.cloth = Math.max(0, Math.floor(isFiniteNum(warehouse.cloth) ? warehouse.cloth : 0));
           warehouse.meat = Math.max(0, Math.floor(isFiniteNum(warehouse.meat) ? warehouse.meat : 0));
+          refreshOpenFoodTable();
         }
         function normalizeWarehouse(raw) {
           var w = createEmptyWarehouse();
@@ -4490,11 +4539,17 @@
           w.wood = Math.max(0, Math.floor(isFiniteNum(raw.wood) ? raw.wood : 0));
           w.cloth = Math.max(0, Math.floor(isFiniteNum(raw.cloth) ? raw.cloth : 0));
           w.meat = Math.max(0, Math.floor(isFiniteNum(raw.meat) ? raw.meat : 0));
+          if (isFiniteNum(raw.game) && raw.game > 0) w.meat += Math.floor(raw.game);
+          if (isFiniteNum(raw.huntedMeat) && raw.huntedMeat > 0) w.meat += Math.floor(raw.huntedMeat);
           if (Array.isArray(raw.cropItems) && raw.cropItems.length === 4) {
             for (var i = 0; i < 4; i++) w.cropItems[i] = Math.max(0, Math.floor(isFiniteNum(raw.cropItems[i]) ? raw.cropItems[i] : 0));
           } else {
             w.cropItems[0] = Math.max(0, Math.floor(isFiniteNum(raw.crops) ? raw.crops : 0));
           }
+          if (isFiniteNum(raw.grain) && raw.grain > 0) w.cropItems[0] += Math.floor(raw.grain);
+          if (isFiniteNum(raw.rice) && raw.rice > 0) w.cropItems[0] += Math.floor(raw.rice);
+          if (isFiniteNum(raw.vegetables) && raw.vegetables > 0) w.cropItems[1] += Math.floor(raw.vegetables);
+          if (isFiniteNum(raw.food) && raw.food > 0) w.cropItems[0] += Math.floor(raw.food);
           if (Array.isArray(raw.fishItems) && raw.fishItems.length === 3) {
             for (var j = 0; j < 3; j++) w.fishItems[j] = Math.max(0, Math.floor(isFiniteNum(raw.fishItems[j]) ? raw.fishItems[j] : 0));
           } else {
@@ -4607,6 +4662,68 @@
         function getWarehouseFoodTotal() {
           syncWarehouseTotals();
           return warehouse.crops + warehouse.fish + warehouse.meat;
+        }
+        function getFoodTableInventory() {
+          syncWarehouseTotals();
+          var fishList = [];
+          var fishTotal = 0;
+          for (var fi = 0; fi < FISH_TYPES.length; fi++) {
+            var hFish = Math.max(0, Math.floor(isFiniteNum(fishBag[fi]) ? fishBag[fi] : 0));
+            var cFish = Math.max(0, Math.floor((chest && Array.isArray(chest.fish) && isFiniteNum(chest.fish[fi])) ? chest.fish[fi] : 0));
+            var wFish = Math.max(0, Math.floor((warehouse && Array.isArray(warehouse.fishItems) && isFiniteNum(warehouse.fishItems[fi])) ? warehouse.fishItems[fi] : 0));
+            var fSum = hFish + cFish + wFish;
+            fishTotal += fSum;
+            fishList.push({
+              idx: fi,
+              name: FISH_TYPES[fi].name,
+              heal: FISH_TYPES[fi].heal,
+              energy: FISH_TYPES[fi].energy,
+              bag: hFish,
+              chest: cFish,
+              warehouse: wFish,
+              total: fSum
+            });
+          }
+          var hMeat = Math.max(0, Math.floor(isFiniteNum(meat) ? meat : 0));
+          var cMeat = Math.max(0, Math.floor((chest && isFiniteNum(chest.meat)) ? chest.meat : 0));
+          var wMeat = Math.max(0, Math.floor((warehouse && isFiniteNum(warehouse.meat)) ? warehouse.meat : 0));
+          var meatTotal = hMeat + cMeat + wMeat;
+          var cropList = [];
+          var cropTotal = 0;
+          for (var ci = 0; ci < CROPS.length; ci++) {
+            var hCrop = Math.max(0, Math.floor(isFiniteNum(bag[ci]) ? bag[ci] : 0));
+            var cCrop = Math.max(0, Math.floor((chest && Array.isArray(chest.bag) && isFiniteNum(chest.bag[ci])) ? chest.bag[ci] : 0));
+            var wCrop = Math.max(0, Math.floor((warehouse && Array.isArray(warehouse.cropItems) && isFiniteNum(warehouse.cropItems[ci])) ? warehouse.cropItems[ci] : 0));
+            var cSum = hCrop + cCrop + wCrop;
+            cropTotal += cSum;
+            cropList.push({
+              idx: ci,
+              name: CROPS[ci].name,
+              heal: CROPS[ci].heal,
+              energy: CROPS[ci].energy,
+              bag: hCrop,
+              chest: cCrop,
+              warehouse: wCrop,
+              total: cSum
+            });
+          }
+          return {
+            fish: fishList,
+            meat: {
+              name: 'শিকারের মাংস',
+              heal: MEAT_HEAL_AMOUNT,
+              energy: MEAT_ENERGY_AMOUNT,
+              bag: hMeat,
+              chest: cMeat,
+              warehouse: wMeat,
+              total: meatTotal
+            },
+            crops: cropList,
+            fishTotal: fishTotal,
+            meatTotal: meatTotal,
+            cropTotal: cropTotal,
+            grandTotal: fishTotal + meatTotal + cropTotal
+          };
         }
         function getItemizedWarehouseSnapshot() {
           syncWarehouseTotals();
@@ -5133,6 +5250,7 @@
         // ---- AI SETTINGS, CITIZEN PROFILES, DIARY, ASSEMBLY, VOICE & COMMAND ENGINE ----
         var AI_SETTINGS_KEY = 'porajoyhin_gram_ai_settings_v1';
         var LEGACY_AI_SETTINGS_KEY = 'hollowstead_ai_settings_v1';
+        var GEMINI_API_KEY_STORAGE = 'geminiApiKey';
         var ROLE_LABELS_BN = {
           farmer: 'কৃষক',
           weaver: 'তাঁতি',
@@ -5384,43 +5502,50 @@
         }
         var MAX_ASSEMBLY_CITIZENS = 14;
         var WORKER_NAMES = ['হালিম', 'জাহিদ', 'রফিক', 'সাজ্জাদ'];
-        var VALID_GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-pro'];
+        var DEFAULT_GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-helium', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
         function sanitizeGeminiModel(rawModel) {
           var m = String(rawModel || '').trim().replace(/^models\//i, '');
-          if (VALID_GEMINI_MODELS.indexOf(m) !== -1) return m;
-          return 'gemini-2.5-flash';
+          if (!m || m.toLowerCase() === 'auto') return 'gemini-4-hydrogen';
+          return m;
         }
         var aiSettings = {
           apiKey: '',
           useAi: true,
-          model: 'gemini-2.5-flash',
+          model: 'gemini-4-hydrogen',
+          customModel: '',
           testStatus: 'স্থিতি: অফলাইন বা কী দেওয়া হয়নি।',
           testState: 'idle'
         };
         function loadAiSettings() {
           try {
+            var dedicatedKey = '';
+            try { dedicatedKey = String(localStorage.getItem(GEMINI_API_KEY_STORAGE) || '').trim(); } catch (dkErr) {}
             var raw = localStorage.getItem(AI_SETTINGS_KEY);
             if (!raw) {
               raw = localStorage.getItem(LEGACY_AI_SETTINGS_KEY);
               if (raw) { try { localStorage.setItem(AI_SETTINGS_KEY, raw); } catch (migErr) {} }
             }
-            if (!raw) return;
-            var obj = JSON.parse(raw);
-            if (obj && typeof obj === 'object') {
-              if (typeof obj.apiKey === 'string') aiSettings.apiKey = obj.apiKey.trim();
-              if (typeof obj.useAi === 'boolean') aiSettings.useAi = obj.useAi;
-              aiSettings.model = sanitizeGeminiModel(obj.model);
-              if (typeof obj.testStatus === 'string' && obj.testStatus) {
-                if (/gemini-helium|gemini-4-hydrogen/i.test(obj.testStatus)) {
-                  aiSettings.testStatus = 'স্থিতি: মডেল আপডেট হয়েছে (gemini-2.5-flash) — সংযোগ যাচাই করুন।';
-                  aiSettings.testState = 'idle';
-                } else {
+            if (raw) {
+              var obj = JSON.parse(raw);
+              if (obj && typeof obj === 'object') {
+                if (typeof obj.apiKey === 'string' && obj.apiKey.trim()) aiSettings.apiKey = obj.apiKey.trim();
+                if (typeof obj.useAi === 'boolean') aiSettings.useAi = obj.useAi;
+                aiSettings.model = sanitizeGeminiModel(obj.model);
+                aiSettings.customModel = typeof obj.customModel === 'string'
+                  ? obj.customModel.trim().replace(/^models\//i, '')
+                  : '';
+                if (typeof obj.testStatus === 'string' && obj.testStatus) {
                   aiSettings.testStatus = obj.testStatus;
                   if (obj.testState === 'ok' || obj.testState === 'err' || obj.testState === 'idle') aiSettings.testState = obj.testState;
+                } else if (obj.testState === 'ok' || obj.testState === 'err' || obj.testState === 'idle') {
+                  aiSettings.testState = obj.testState;
                 }
-              } else if (obj.testState === 'ok' || obj.testState === 'err' || obj.testState === 'idle') {
-                aiSettings.testState = obj.testState;
               }
+            }
+            if (dedicatedKey) {
+              aiSettings.apiKey = dedicatedKey;
+            } else if (aiSettings.apiKey) {
+              try { localStorage.setItem(GEMINI_API_KEY_STORAGE, aiSettings.apiKey); } catch (skErr) {}
             }
           } catch (e) {}
         }
@@ -5428,6 +5553,14 @@
           try {
             aiSettings.apiKey = typeof aiSettings.apiKey === 'string' ? aiSettings.apiKey.trim() : '';
             aiSettings.model = sanitizeGeminiModel(aiSettings.model);
+            aiSettings.customModel = typeof aiSettings.customModel === 'string'
+              ? aiSettings.customModel.trim().replace(/^models\//i, '')
+              : '';
+            if (aiSettings.apiKey) {
+              localStorage.setItem(GEMINI_API_KEY_STORAGE, aiSettings.apiKey);
+            } else {
+              localStorage.removeItem(GEMINI_API_KEY_STORAGE);
+            }
             localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(aiSettings));
           } catch (e) {}
         }
@@ -5468,6 +5601,7 @@
         var geminiKeyToggleBtn = document.getElementById('geminiKeyToggleBtn');
         var geminiKeyClearBtn = document.getElementById('geminiKeyClearBtn');
         var geminiModelSelectEl = document.getElementById('geminiModelSelect');
+        var geminiCustomModelInputEl = document.getElementById('geminiCustomModelInput');
         var geminiTestBtn = document.getElementById('geminiTestBtn');
         var geminiTestStatusEl = document.getElementById('geminiTestStatus');
 
@@ -5965,7 +6099,20 @@
           }
           if (geminiModelSelectEl) {
             var safeM = sanitizeGeminiModel(aiSettings.model);
+            var hasOpt = false;
+            for (var oi = 0; oi < geminiModelSelectEl.options.length; oi++) {
+              if (geminiModelSelectEl.options[oi].value === safeM) { hasOpt = true; break; }
+            }
+            if (!hasOpt && safeM) {
+              var newOpt = document.createElement('option');
+              newOpt.value = safeM;
+              newOpt.textContent = safeM;
+              geminiModelSelectEl.appendChild(newOpt);
+            }
             if (geminiModelSelectEl.value !== safeM) geminiModelSelectEl.value = safeM;
+          }
+          if (geminiCustomModelInputEl && geminiCustomModelInputEl.value !== (aiSettings.customModel || '')) {
+            geminiCustomModelInputEl.value = aiSettings.customModel || '';
           }
           if (geminiTestStatusEl) {
             geminiTestStatusEl.textContent = aiSettings.testStatus || 'স্থিতি: অফলাইন বা কী দেওয়া হয়নি।';
@@ -6297,7 +6444,19 @@
           geminiModelSelectEl.addEventListener('change', function () {
             aiSettings.model = sanitizeGeminiModel(geminiModelSelectEl.value);
             saveAiSettings();
-            setSettingsStatus('মডেল নির্বাচিত: ' + aiSettings.model + ' — প্রয়োজনে সংযোগ যাচাই করুন।', 'idle');
+            setSettingsStatus('মডেল নির্বাচিত: ' + aiSettings.model + ' — সংযোগ যাচাই করুন।', 'idle');
+          });
+        }
+        if (geminiCustomModelInputEl) {
+          var syncCustomModelInput = function () {
+            aiSettings.customModel = String(geminiCustomModelInputEl.value || '').trim().replace(/^models\//i, '');
+            saveAiSettings();
+          };
+          geminiCustomModelInputEl.addEventListener('input', syncCustomModelInput);
+          geminiCustomModelInputEl.addEventListener('change', syncCustomModelInput);
+          geminiCustomModelInputEl.addEventListener('blur', function () {
+            syncCustomModelInput();
+            if (geminiCustomModelInputEl.value !== aiSettings.customModel) geminiCustomModelInputEl.value = aiSettings.customModel;
           });
         }
         if (geminiKeyClearBtn && geminiKeyInput) {
@@ -6311,6 +6470,15 @@
             setSettingsStatus('স্থিতি: API কী মুছে ফেলা হয়েছে — অফলাইন উত্তর চালু আছে।', 'idle');
             if (chatPanelOpen) renderChatPanel();
           });
+        }
+
+        function redactKeyFromText(txt, key) {
+          var out = String(txt || '').replace(/key=[^&\s]+/gi, 'key=***');
+          if (key && key.length > 8) {
+            out = out.split(key).join('***');
+          }
+          out = out.replace(/AIza[0-9A-Za-z\-_]{12,}/g, 'AIza***').replace(/AQ\.[0-9A-Za-z\-_\.]{10,}/g, 'AQ.***');
+          return out;
         }
 
         function classifyGeminiError(status, errStatus, errMsg, blockReason) {
@@ -6345,14 +6513,14 @@
             label = 'সংযোগ টাইমআউট (' + tSec + ' সেকেন্ড) — আবার চেষ্টা করুন';
           } else if (r === 'invalid_key' || r === 'auth') {
             label = (stNum === 403 || stNum === 401)
-              ? 'API Key সীমাবদ্ধ বা অনুমতি নেই'
-              : 'API Key অবৈধ বা ভুল ফরম্যাট';
+              ? 'API/Auth Key সীমাবদ্ধ বা অনুমতি নেই'
+              : 'API/Auth Key অবৈধ বা ভুল ফরম্যাট';
           } else if (r === 'bad_request') {
-            label = 'অবৈধ API Key বা অনুরোধ ত্রুটি';
+            label = 'অবৈধ কী বা অনুরোধ ত্রুটি';
           } else if (r === 'quota') {
             label = 'কোটা বা রেট লিমিট শেষ';
           } else if (r === 'model') {
-            label = 'ভুল মডেল নাম বা API ভার্সন (মডেল পাওয়া যায়নি)';
+            label = 'মডেল পাওয়া যায়নি বা অকার্যকর';
           } else if (r === 'blocked') {
             label = 'অনুরোধ বা উত্তর নিরাপত্তা নীতিতে ব্লক হয়েছে';
           } else if (r === 'empty') {
@@ -6368,11 +6536,197 @@
           if (stNum > 0) meta.push('HTTP ' + String(stNum));
           else if (r === 'cors_network' || r === 'network') meta.push('TypeError / HTTP 0');
           if (res && res.model) meta.push(res.model);
-          var detail = '';
-          if (res && res.errorMessage && r !== 'timeout' && r !== 'offline') {
-            detail = ' — ' + String(res.errorMessage).replace(/key=[^&\s]+/gi, 'key=***').slice(0, 90);
+          var partsOut = [label + (meta.length ? ' [' + meta.join(' · ') + ']' : '')];
+          if (res && res.endpoint) {
+            partsOut.push('এন্ডপয়েন্ট: ' + redactKeyFromText(res.endpoint, aiSettings.apiKey));
           }
-          return label + (meta.length ? ' [' + meta.join(' · ') + ']' : '') + detail;
+          if (res && res.errorMessage && r !== 'timeout' && r !== 'offline') {
+            partsOut.push('বিবরণ: ' + redactKeyFromText(res.errorMessage, aiSettings.apiKey).slice(0, 160));
+          }
+          return partsOut.join(' | ');
+        }
+
+        function buildGeminiAuthStrategies(cleanKey) {
+          var list = [
+            { mode: 'x-goog-api-key', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey } }
+          ];
+          if (cleanKey.indexOf('AQ.') === 0) {
+            list.push({ mode: 'AQ. Bearer Fallback', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cleanKey } });
+          }
+          return list;
+        }
+
+        function buildInteractionPromptText(contents, systemText) {
+          var turnLines = [];
+          if (Array.isArray(contents)) {
+            for (var i = 0; i < contents.length; i++) {
+              var c = contents[i];
+              if (!c) continue;
+              var partsTxt = '';
+              if (Array.isArray(c.parts)) {
+                for (var j = 0; j < c.parts.length; j++) {
+                  if (c.parts[j] && typeof c.parts[j].text === 'string') {
+                    partsTxt += c.parts[j].text;
+                  }
+                }
+              } else if (typeof c.text === 'string') {
+                partsTxt = c.text;
+              }
+              partsTxt = partsTxt.trim();
+              if (!partsTxt) continue;
+              if (contents.length === 1 && !systemText) return partsTxt;
+              var speaker = c.role === 'model' ? 'উত্তর' : 'ব্যবহারকারী';
+              turnLines.push(speaker + ': ' + partsTxt);
+            }
+          } else if (typeof contents === 'string') {
+            turnLines.push(contents);
+          }
+          var joinedTurns = turnLines.join('\n');
+          if (systemText && String(systemText).trim()) {
+            return String(systemText).trim() + (joinedTurns ? ('\n\n' + joinedTurns) : '');
+          }
+          return joinedTurns;
+        }
+
+        function extractInteractionText(data) {
+          if (!data || typeof data !== 'object') return '';
+          if (typeof data.output_text === 'string' && data.output_text.trim()) {
+            return data.output_text.trim();
+          }
+          var chunks = [];
+          var collectContent = function (node) {
+            if (!node) return;
+            if (typeof node === 'string') {
+              if (node.trim()) chunks.push(node);
+              return;
+            }
+            if (Array.isArray(node)) {
+              for (var k = 0; k < node.length; k++) collectContent(node[k]);
+              return;
+            }
+            if (typeof node === 'object') {
+              if (typeof node.text === 'string' && (!node.type || node.type === 'text' || node.type === 'output_text')) {
+                chunks.push(node.text);
+              }
+              if (node.content !== undefined) collectContent(node.content);
+              if (node.parts !== undefined) collectContent(node.parts);
+            }
+          };
+          if (Array.isArray(data.outputs)) {
+            for (var oi = 0; oi < data.outputs.length; oi++) {
+              collectContent(data.outputs[oi]);
+            }
+          }
+          if (!chunks.length && Array.isArray(data.steps)) {
+            for (var si = 0; si < data.steps.length; si++) {
+              var stp = data.steps[si];
+              if (stp && (stp.type === 'model_output' || !stp.type)) {
+                collectContent(stp.content !== undefined ? stp.content : stp);
+              }
+            }
+          }
+          if (!chunks.length && Array.isArray(data.candidates)) {
+            var cand = data.candidates[0];
+            if (cand && cand.content && cand.content.parts) collectContent(cand.content.parts);
+          }
+          return chunks.join('').trim();
+        }
+
+        async function fetchInteractionPost(url, bodyObj, cleanKey, timeoutMs) {
+          var strategies = buildGeminiAuthStrategies(cleanKey);
+          var timeoutSec = Math.round(timeoutMs / 1000);
+          var lastAttempt = null;
+
+          for (var si = 0; si < strategies.length; si++) {
+            var strat = strategies[si];
+            var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+            var timedOut = false;
+            var timer = ctrl ? setTimeout(function () {
+              timedOut = true;
+              try { ctrl.abort(); } catch (ae) {}
+            }, timeoutMs) : null;
+
+            try {
+              var res = await fetch(url, {
+                method: 'POST',
+                headers: strat.headers,
+                body: JSON.stringify(bodyObj),
+                signal: ctrl ? ctrl.signal : undefined
+              });
+              var rawText = '';
+              try {
+                rawText = await res.text();
+              } catch (readErr) {
+                if (readErr && (readErr.name === 'AbortError' || readErr.name === 'TimeoutError')) throw readErr;
+                rawText = '';
+              }
+              var data = {};
+              if (rawText) {
+                try { data = JSON.parse(rawText); } catch (jpErr) { data = {}; }
+              }
+
+              var errObj = data && data.error ? data.error : {};
+              var errStatus = errObj.status || '';
+              var errMsg = errObj.message || (rawText && !res.ok ? rawText.slice(0, 180) : (res.statusText || ''));
+              lastAttempt = {
+                ok: res.ok,
+                status: res.status,
+                data: data,
+                rawText: rawText,
+                errStatus: errStatus,
+                errMsg: errMsg,
+                endpoint: url,
+                authMode: strat.mode,
+                timedOut: false,
+                timeoutSec: timeoutSec,
+                networkErr: false
+              };
+
+              if (res.ok) return lastAttempt;
+              if (si < strategies.length - 1 && (res.status === 401 || res.status === 403)) continue;
+              return lastAttempt;
+            } catch (fetchErr) {
+              var errName = fetchErr && fetchErr.name ? String(fetchErr.name) : '';
+              var errMsgStr = fetchErr && fetchErr.message ? String(fetchErr.message) : String(fetchErr || 'Network error');
+              var isAbort = timedOut || errName === 'AbortError' || errName === 'TimeoutError' || /abort|timed out|timeout/i.test(errName + ' ' + errMsgStr);
+              if (isAbort) {
+                return {
+                  ok: false,
+                  status: 0,
+                  data: {},
+                  rawText: '',
+                  errStatus: 'ABORTED',
+                  errMsg: 'সংযোগ টাইমআউট (' + timeoutSec + ' সেকেন্ড)',
+                  endpoint: url,
+                  authMode: strat.mode,
+                  timedOut: true,
+                  timeoutSec: timeoutSec,
+                  networkErr: false
+                };
+              }
+              lastAttempt = {
+                ok: false,
+                status: 0,
+                data: {},
+                rawText: '',
+                errStatus: errName || 'TypeError',
+                errMsg: (errName ? errName + ': ' : '') + errMsgStr,
+                endpoint: url,
+                authMode: strat.mode,
+                timedOut: false,
+                timeoutSec: timeoutSec,
+                networkErr: true
+              };
+              if (si < strategies.length - 1) continue;
+              return lastAttempt;
+            } finally {
+              if (timer) {
+                clearTimeout(timer);
+                timer = null;
+              }
+            }
+          }
+          return lastAttempt;
         }
 
         function requestGeminiApi(apiKey, contents, systemText, maxTokens, onDone, options) {
@@ -6380,197 +6734,166 @@
             try {
               if (typeof onDone === 'function') onDone(payload);
             } catch (cbErr) {
-              console.error('[Gemini API] Callback error handled safely:', cbErr);
+              console.error('[Gemini Interactions API] Callback error handled safely:', cbErr);
             }
           }
           if (typeof fetch !== 'function') {
-            console.error('[Gemini API] fetch unavailable in browser context');
-            safeDone({ ok: false, reason: 'offline', status: 0, model: '', errorMessage: 'fetch API unavailable', text: '' });
+            safeDone({ ok: false, reason: 'offline', status: 0, model: '', endpoint: '', errorMessage: 'fetch API unavailable', text: '' });
             return;
           }
           var cleanKey = String(apiKey || '').trim();
           if (!cleanKey) {
-            safeDone({ ok: false, reason: 'invalid_key', status: 0, model: '', errorMessage: 'Empty API Key', text: '' });
+            safeDone({ ok: false, reason: 'invalid_key', status: 0, model: '', endpoint: '', errorMessage: 'Empty API Key', text: '' });
             return;
           }
           if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-            safeDone({ ok: false, reason: 'offline', status: 0, model: '', errorMessage: 'Browser offline', text: '' });
+            safeDone({ ok: false, reason: 'offline', status: 0, model: '', endpoint: '', errorMessage: 'Browser offline', text: '' });
             return;
           }
           var opts = options || {};
-          var preferredModel = sanitizeGeminiModel(opts.model || aiSettings.model);
-          var models = [];
-          if (opts.strictModel) {
-            models = [preferredModel];
-          } else {
-            var pool = [preferredModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
-            for (var mp = 0; mp < pool.length; mp++) {
-              if (models.indexOf(pool[mp]) === -1) models.push(pool[mp]);
-            }
-          }
+          var manualOverride = String(opts.customModel || aiSettings.customModel || '').trim().replace(/^models\//i, '');
+          var selectedModel = sanitizeGeminiModel(opts.model || aiSettings.model);
           var timeoutMs = clamp(isFiniteNum(opts.timeoutMs) ? opts.timeoutMs : 25000, 20000, 30000);
           var timeoutSec = Math.round(timeoutMs / 1000);
+          var endpointUrl = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+          var promptText = buildInteractionPromptText(contents, systemText);
 
-          (async function runGeminiChain() {
-            var jsonModeRejected = false;
-            var lastErr = { reason: 'model', status: 0, model: preferredModel, errorMessage: 'No model responded' };
+          var candidateModels = [];
+          var addCandidate = function (mId) {
+            var cleanM = String(mId || '').trim().replace(/^models\//i, '');
+            if (!cleanM) return;
+            if (candidateModels.indexOf(cleanM) === -1) candidateModels.push(cleanM);
+          };
+          if (manualOverride) {
+            addCandidate(manualOverride);
+          } else if (opts.strictModel) {
+            addCandidate(selectedModel);
+          } else {
+            addCandidate(selectedModel);
+            for (var dmi = 0; dmi < DEFAULT_GEMINI_MODELS.length; dmi++) {
+              addCandidate(DEFAULT_GEMINI_MODELS[dmi]);
+            }
+          }
+          if (!candidateModels.length) addCandidate('gemini-4-hydrogen');
 
-            for (var idx = 0; idx < models.length; idx++) {
-              var mName = models[idx];
-              var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mName) + ':generateContent?key=' + encodeURIComponent(cleanKey);
-              var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-              var timedOut = false;
-              var timer = ctrl ? setTimeout(function () {
-                timedOut = true;
-                try { ctrl.abort(); } catch (ae) {}
-              }, timeoutMs) : null;
+          (async function runInteractionsChain() {
+            var lastErr = {
+              reason: 'model',
+              status: 0,
+              model: candidateModels[0],
+              endpoint: endpointUrl,
+              authMode: 'x-goog-api-key',
+              errorMessage: 'No model responded'
+            };
 
-              var genCfg = {
-                temperature: opts.useJson ? 0.5 : 0.75,
-                maxOutputTokens: maxTokens || 240
-              };
-              if (opts.useJson && !jsonModeRejected) {
-                genCfg.responseMimeType = 'application/json';
-              }
+            for (var idx = 0; idx < candidateModels.length; idx++) {
+              var mName = candidateModels[idx];
               var payload = {
-                contents: contents,
-                generationConfig: genCfg
+                model: mName,
+                input: promptText
               };
-              if (systemText) {
-                payload.systemInstruction = { parts: [{ text: systemText }] };
-              }
 
-              try {
-                var res = await fetch(url, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(payload),
-                  signal: ctrl ? ctrl.signal : undefined
-                });
-                var rawText = '';
-                try {
-                  rawText = await res.text();
-                } catch (readErr) {
-                  if (readErr && (readErr.name === 'AbortError' || readErr.name === 'TimeoutError')) throw readErr;
-                  rawText = '';
-                }
-                var data = {};
-                if (rawText) {
-                  try { data = JSON.parse(rawText); } catch (jsonParseErr) { data = {}; }
-                }
+              var attempt = await fetchInteractionPost(endpointUrl, payload, cleanKey, timeoutMs);
+              if (!attempt) continue;
 
-                if (!res.ok) {
-                  var errObj = data && data.error ? data.error : {};
-                  var errStatus = errObj.status || '';
-                  var errMsg = errObj.message || res.statusText || ('HTTP ' + res.status);
-                  var reason = classifyGeminiError(res.status, errStatus, errMsg, '');
-                  console.error('[Gemini API] Error', {
-                    model: mName,
-                    httpStatus: res.status,
-                    errorStatus: errStatus,
-                    reason: reason,
-                    message: errMsg
-                  });
-                  lastErr = { reason: reason, status: res.status, model: mName, errorMessage: errMsg };
-                  if (res.status === 400 && opts.useJson && !jsonModeRejected && String(errMsg).toLowerCase().indexOf('responsemimetype') !== -1) {
-                    jsonModeRejected = true;
-                    idx--;
-                    continue;
-                  }
-                  if (!opts.strictModel && (reason === 'model' || res.status === 404 || res.status === 503) && idx < models.length - 1) {
-                    continue;
-                  }
-                  safeDone({ ok: false, reason: reason, status: res.status, model: mName, errorMessage: errMsg, text: '' });
-                  return;
-                }
-
-                var blockReason = data && data.promptFeedback && data.promptFeedback.blockReason ? data.promptFeedback.blockReason : '';
-                var cand = data && data.candidates && data.candidates[0];
-                var parts = cand && cand.content && cand.content.parts;
-                var txt = '';
-                if (Array.isArray(parts)) {
-                  for (var p = 0; p < parts.length; p++) {
-                    if (parts[p] && typeof parts[p].text === 'string') txt += parts[p].text;
-                  }
-                }
-                txt = txt.trim();
-                if (!txt) {
-                  var finishReason = cand && cand.finishReason ? cand.finishReason : '';
-                  var emptyReason = (blockReason || finishReason === 'SAFETY' || finishReason === 'PROHIBITED_CONTENT') ? 'blocked' : 'empty';
-                  var emptyMsg = blockReason ? ('Blocked: ' + blockReason) : ('Empty response (finishReason: ' + (finishReason || 'unknown') + ')');
-                  console.error('[Gemini API] Empty/blocked response', {
-                    model: mName,
-                    httpStatus: res.status,
-                    reason: emptyReason,
-                    finishReason: finishReason,
-                    blockReason: blockReason
-                  });
-                  lastErr = { reason: emptyReason, status: res.status, model: mName, errorMessage: emptyMsg };
-                  safeDone({ ok: false, reason: emptyReason, status: res.status, model: mName, errorMessage: emptyMsg, text: '' });
-                  return;
-                }
-
-                safeDone({ ok: true, reason: 'ok', status: res.status, text: txt, model: mName });
-                return;
-              } catch (fetchErr) {
-                var errName = fetchErr && fetchErr.name ? String(fetchErr.name) : '';
-                var errMsgStr = fetchErr && fetchErr.message ? String(fetchErr.message) : String(fetchErr || 'Network error');
-                var isAbort = timedOut || errName === 'AbortError' || errName === 'TimeoutError' || /abort|timed out|timeout/i.test(errName + ' ' + errMsgStr);
-                if (isAbort) {
-                  console.warn('[Gemini API] Request aborted/timed out', { model: mName, timeoutSec: timeoutSec, errName: errName });
-                  safeDone({
-                    ok: false,
-                    reason: 'timeout',
-                    status: 0,
-                    timeoutSec: timeoutSec,
-                    model: mName,
-                    errorMessage: 'সংযোগ টাইমআউট (' + timeoutSec + ' সেকেন্ড)',
-                    text: ''
-                  });
-                  return;
-                }
-                var isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-                var netReason = isOffline ? 'offline' : 'cors_network';
-                console.error('[Gemini API] Network/TypeError failure', {
-                  model: mName,
-                  errName: errName,
-                  reason: netReason,
-                  message: errMsgStr
-                });
+              if (attempt.timedOut) {
                 safeDone({
                   ok: false,
-                  reason: netReason,
+                  reason: 'timeout',
                   status: 0,
+                  timeoutSec: attempt.timeoutSec || timeoutSec,
                   model: mName,
-                  errorMessage: (errName ? errName + ': ' : '') + errMsgStr,
+                  endpoint: endpointUrl,
+                  authMode: attempt.authMode,
+                  errorMessage: attempt.errMsg,
                   text: ''
                 });
                 return;
-              } finally {
-                if (timer) {
-                  clearTimeout(timer);
-                  timer = null;
-                }
               }
+
+              if (attempt.networkErr) {
+                var isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+                safeDone({
+                  ok: false,
+                  reason: isOffline ? 'offline' : 'cors_network',
+                  status: 0,
+                  model: mName,
+                  endpoint: endpointUrl,
+                  authMode: attempt.authMode,
+                  errorMessage: attempt.errMsg,
+                  text: ''
+                });
+                return;
+              }
+
+              if (!attempt.ok) {
+                var reason = classifyGeminiError(attempt.status, attempt.errStatus, attempt.errMsg, '');
+                console.error('[Gemini Interactions API] Error', {
+                  model: mName,
+                  httpStatus: attempt.status,
+                  endpoint: endpointUrl,
+                  authMode: attempt.authMode,
+                  reason: reason,
+                  message: attempt.errMsg
+                });
+                lastErr = {
+                  reason: reason,
+                  status: attempt.status,
+                  model: mName,
+                  endpoint: endpointUrl,
+                  authMode: attempt.authMode,
+                  errorMessage: attempt.errMsg
+                };
+                if (!manualOverride && !opts.strictModel && (reason === 'model' || attempt.status === 404 || attempt.status === 503) && idx < candidateModels.length - 1) {
+                  continue;
+                }
+                safeDone({
+                  ok: false,
+                  reason: reason,
+                  status: attempt.status,
+                  model: mName,
+                  endpoint: endpointUrl,
+                  authMode: attempt.authMode,
+                  errorMessage: attempt.errMsg,
+                  text: ''
+                });
+                return;
+              }
+
+              var data = attempt.data || {};
+              var txt = extractInteractionText(data);
+              if (!txt) {
+                var statusNote = data && data.status ? String(data.status) : 'unknown';
+                var emptyMsg = 'Empty interaction output (status: ' + statusNote + ')';
+                lastErr = { reason: 'empty', status: attempt.status, model: mName, endpoint: endpointUrl, authMode: attempt.authMode, errorMessage: emptyMsg };
+                safeDone({ ok: false, reason: 'empty', status: attempt.status, model: mName, endpoint: endpointUrl, authMode: attempt.authMode, errorMessage: emptyMsg, text: '' });
+                return;
+              }
+
+              safeDone({ ok: true, reason: 'ok', status: attempt.status, text: txt, model: mName, endpoint: endpointUrl, authMode: attempt.authMode });
+              return;
             }
 
-            console.error('[Gemini API] All models failed', lastErr);
+            console.error('[Gemini Interactions API] All candidate models failed', lastErr);
             safeDone({
               ok: false,
               reason: lastErr.reason || 'model',
               status: lastErr.status || 0,
-              model: lastErr.model || preferredModel,
+              model: lastErr.model || '',
+              endpoint: lastErr.endpoint || endpointUrl,
+              authMode: lastErr.authMode || '',
               errorMessage: lastErr.errorMessage || '',
               text: ''
             });
           })().catch(function (unexpectedErr) {
-            console.warn('[Gemini API] Unexpected async failure handled safely:', unexpectedErr);
+            console.warn('[Gemini Interactions API] Unexpected async failure handled safely:', unexpectedErr);
             safeDone({
               ok: false,
               reason: isNonFatalAsyncError(unexpectedErr) ? 'timeout' : 'cors_network',
               status: 0,
               timeoutSec: timeoutSec,
-              model: preferredModel,
+              model: selectedModel,
+              endpoint: endpointUrl,
               errorMessage: unexpectedErr && unexpectedErr.message ? unexpectedErr.message : String(unexpectedErr || 'Error'),
               text: ''
             });
@@ -6581,34 +6904,44 @@
           var rawVal = geminiKeyInput ? geminiKeyInput.value : (aiSettings.apiKey || '');
           var key = String(rawVal || '').trim();
           var chosenModel = sanitizeGeminiModel(geminiModelSelectEl ? geminiModelSelectEl.value : aiSettings.model);
+          var manualModel = String(geminiCustomModelInputEl ? geminiCustomModelInputEl.value : (aiSettings.customModel || '')).trim().replace(/^models\//i, '');
+          var effectiveModel = manualModel || chosenModel || 'gemini-4-hydrogen';
           if (geminiKeyInput && geminiKeyInput.value !== key) geminiKeyInput.value = key;
           aiSettings.apiKey = key;
           aiSettings.model = chosenModel;
+          aiSettings.customModel = manualModel;
           saveAiSettings();
           if (!key) {
             setSettingsStatus('অনুগ্রহ করে আগে একটি বৈধ Gemini API Key লিখুন।', 'err');
             return;
           }
           if (geminiTestBtn) geminiTestBtn.disabled = true;
-          setSettingsStatus('সংযোগ যাচাই চলছে (' + chosenModel + ')...', 'idle');
+          setSettingsStatus('সংযোগ যাচাই চলছে (' + effectiveModel + ')...', 'idle');
           requestGeminiApi(
             key,
-            [{ role: 'user', parts: [{ text: 'একটি শব্দে উত্তর দিন: প্রস্তুত' }] }],
-            'Respond in Bangla.',
+            'একটি শব্দে উত্তর দিন: প্রস্তুত',
+            '',
             64,
             function (res) {
               if (geminiTestBtn) geminiTestBtn.disabled = false;
               if (res.ok) {
                 lastGeminiChatError = '';
                 lastForeignTradeError = '';
-                setSettingsStatus('সংযোগ সফল! [HTTP ' + (res.status || 200) + ' · ' + (res.model || chosenModel) + '] — AI সংলাপ ও বাণিজ্য প্রস্তুত।', 'ok');
+                setSettingsStatus(
+                  'সংযোগ সফল! [HTTP ' + (res.status || 200) + ' · ' + (res.model || effectiveModel) + '] — AI সংলাপ ও বাণিজ্য প্রস্তুত।',
+                  'ok'
+                );
               } else {
                 var detailBn = formatGeminiErrorBn(res);
-                setSettingsStatus('সংযোগ ব্যর্থ: ' + detailBn + ' — আপাতত অফলাইন উত্তর ব্যবহার হবে।', 'err');
+                setSettingsStatus('সংযোগ ব্যর্থ: ' + detailBn + ' — অফলাইন বাংলা উত্তর চালু আছে।', 'err');
               }
               if (chatPanelOpen) renderChatPanel();
             },
-            { model: chosenModel, strictModel: true }
+            {
+              model: chosenModel,
+              customModel: manualModel,
+              strictModel: true
+            }
           );
         }
         if (geminiTestBtn) geminiTestBtn.addEventListener('click', function () { ensureAudio(); testGeminiConnection(); });
@@ -9487,6 +9820,7 @@
             if (d.warehouse && typeof d.warehouse === 'object') {
               warehouse = normalizeWarehouse(d.warehouse);
             }
+            syncWarehouseTotals();
             if (d.surroundings && typeof d.surroundings === 'object') {
               surroundings = {
                 fence: clamp(Math.floor(isFiniteNum(d.surroundings.fence) ? d.surroundings.fence : 0), 0, 3),
@@ -10517,8 +10851,11 @@
                 if (applySavedProgress(parsed)) {
                   saveProgress();
                   refreshTitleSaveUI();
+                  syncWarehouseTotals();
                   syncHud();
                   lastChiefKey = '';
+                  lastTradeKey = '';
+                  refreshOpenFoodTable();
                   if (pauseSaveStatus) pauseSaveStatus.textContent = 'JSON সেভ সফলভাবে আমদানি হয়েছে।';
                   showAlert('📂 JSON সেভ আমদানি সম্পন্ন (দিন ' + dayNum + ')!', 'good', 3.0);
                 } else {
@@ -10858,83 +11195,110 @@
         function renderInteriorPanel() {
           if (!interiorPanelOpen) return;
           if (interiorPanelMode === 'table') {
-            intPanelTitle.textContent = 'খাবার টেবিল — স্বাস্থ্য ও শক্তি বাড়ান';
-            var rows = '';
-            // Fish items (from bag or chest)
-            for (var fi = 0; fi < FISH_TYPES.length; fi++) {
-              var ft = FISH_TYPES[fi];
-              var fTotal = fishBag[fi] + chest.fish[fi];
-              if (fTotal > 0) {
-                rows +=
-                  '<div class="int-row">' +
-                    '<div><div>' + ft.name + ' মাছ <span class="int-row-meta">(আছে: ' + fTotal + ')</span></div>' +
-                    '<div class="int-row-meta">+' + ft.heal + ' স্বাস্থ্য · +' + ft.energy + ' শক্তি</div></div>' +
-                    '<button class="tp-action-btn primary int-eat-btn" data-kind="fish" data-id="' + fi + '" type="button">খান</button>' +
-                  '</div>';
-              }
-            }
-            // Meat
-            var mTotal = meat + chest.meat;
-            if (mTotal > 0) {
-              rows +=
-                '<div class="int-row">' +
-                  '<div><div>শিকারের মাংস <span class="int-row-meta">(আছে: ' + mTotal + ')</span></div>' +
-                  '<div class="int-row-meta">+' + MEAT_HEAL_AMOUNT + ' স্বাস্থ্য · +' + MEAT_ENERGY_AMOUNT + ' শক্তি</div></div>' +
-                  '<button class="tp-action-btn primary int-eat-btn" data-kind="meat" data-id="0" type="button">খান</button>' +
+            foodTableRendering = true;
+            try {
+              intPanelTitle.textContent = 'খাবার টেবিল — স্বাস্থ্য ও শক্তি বাড়ান';
+              var inv = getFoodTableInventory();
+              var summaryBar =
+                '<div class="int-row-meta" style="padding:6px 8px;margin-bottom:8px;border:1px solid rgba(235,222,196,0.18);border-radius:6px;background:rgba(20,24,18,0.65)">' +
+                  'মোট খাবার: <b>' + inv.grandTotal + '</b> · ' +
+                  'মাছ: <b>' + inv.fishTotal + '</b> · ' +
+                  'ফসল: <b>' + inv.cropTotal + '</b> · ' +
+                  'মাংস: <b>' + inv.meatTotal + '</b>' +
                 '</div>';
-            }
-            // Harvested crops
-            for (var ci = 0; ci < CROPS.length; ci++) {
-              var cr = CROPS[ci];
-              var cTotal = bag[ci] + chest.bag[ci];
-              if (cTotal > 0) {
+              var rows = '';
+              // Fish items (hand bag + chest + warehouse)
+              for (var fi = 0; fi < inv.fish.length; fi++) {
+                var fItem = inv.fish[fi];
+                if (fItem.total > 0) {
+                  var fSrc = [];
+                  if (fItem.warehouse > 0) fSrc.push('গুদাম ' + fItem.warehouse);
+                  if (fItem.chest > 0) fSrc.push('সিন্দুক ' + fItem.chest);
+                  if (fItem.bag > 0) fSrc.push('ব্যাগ ' + fItem.bag);
+                  rows +=
+                    '<div class="int-row">' +
+                      '<div><div>' + fItem.name + ' মাছ <span class="int-row-meta">(মোট: ' + fItem.total + (fSrc.length ? ' — ' + fSrc.join(' · ') : '') + ')</span></div>' +
+                      '<div class="int-row-meta">+' + fItem.heal + ' স্বাস্থ্য · +' + fItem.energy + ' শক্তি</div></div>' +
+                      '<button class="tp-action-btn primary int-eat-btn" data-kind="fish" data-id="' + fItem.idx + '" type="button">খান</button>' +
+                    '</div>';
+                }
+              }
+              // Hunted meat/game (hand + chest + warehouse)
+              if (inv.meat.total > 0) {
+                var mSrc = [];
+                if (inv.meat.warehouse > 0) mSrc.push('গুদাম ' + inv.meat.warehouse);
+                if (inv.meat.chest > 0) mSrc.push('সিন্দুক ' + inv.meat.chest);
+                if (inv.meat.bag > 0) mSrc.push('হাতে ' + inv.meat.bag);
                 rows +=
                   '<div class="int-row">' +
-                    '<div><div>' + cr.name + ' <span class="int-row-meta">(আছে: ' + cTotal + ')</span></div>' +
-                    '<div class="int-row-meta">+' + cr.heal + ' স্বাস্থ্য · +' + cr.energy + ' শক্তি</div></div>' +
-                    '<button class="tp-action-btn primary int-eat-btn" data-kind="crop" data-id="' + ci + '" type="button">খান</button>' +
+                    '<div><div>শিকারের মাংস <span class="int-row-meta">(মোট: ' + inv.meat.total + (mSrc.length ? ' — ' + mSrc.join(' · ') : '') + ')</span></div>' +
+                    '<div class="int-row-meta">+' + inv.meat.heal + ' স্বাস্থ্য · +' + inv.meat.energy + ' শক্তি</div></div>' +
+                    '<button class="tp-action-btn primary int-eat-btn" data-kind="meat" data-id="0" type="button">খান</button>' +
                   '</div>';
               }
-            }
-            if (!rows) {
-              rows = '<div class="int-row-meta" style="padding:10px 4px">কোনো খাবার নেই। পুকুরে মাছ ধরুন, ফসল কাটুন বা শিকার করুন।</div>';
-            }
-            intPanelBody.innerHTML = '<div class="int-list">' + rows + '</div>';
-            var eatBtns = intPanelBody.querySelectorAll('.int-eat-btn');
-            for (var eb = 0; eb < eatBtns.length; eb++) {
-              eatBtns[eb].addEventListener('click', function () {
-                ensureAudio();
-                var kind = this.getAttribute('data-kind');
-                var id = parseInt(this.getAttribute('data-id'), 10);
-                if (player.hp >= MAX_PLAYER_HP && hunger >= MAX_HUNGER - 1) {
-                  showAlert('আপনার স্বাস্থ্য ও শক্তি পূর্ণ আছে।', '', 2.0);
-                  return;
+              // Harvested crops (bag + chest + warehouse)
+              for (var ci = 0; ci < inv.crops.length; ci++) {
+                var cItem = inv.crops[ci];
+                if (cItem.total > 0) {
+                  var cSrc = [];
+                  if (cItem.warehouse > 0) cSrc.push('গুদাম ' + cItem.warehouse);
+                  if (cItem.chest > 0) cSrc.push('সিন্দুক ' + cItem.chest);
+                  if (cItem.bag > 0) cSrc.push('ব্যাগ ' + cItem.bag);
+                  rows +=
+                    '<div class="int-row">' +
+                      '<div><div>' + cItem.name + ' <span class="int-row-meta">(মোট: ' + cItem.total + (cSrc.length ? ' — ' + cSrc.join(' · ') : '') + ')</span></div>' +
+                      '<div class="int-row-meta">+' + cItem.heal + ' স্বাস্থ্য · +' + cItem.energy + ' শক্তি</div></div>' +
+                      '<button class="tp-action-btn primary int-eat-btn" data-kind="crop" data-id="' + cItem.idx + '" type="button">খান</button>' +
+                    '</div>';
                 }
-                var heal = 0, en = 0, nm = '';
-                if (kind === 'fish') {
-                  if (fishBag[id] > 0) fishBag[id]--;
-                  else if (chest.fish[id] > 0) chest.fish[id]--;
-                  else return;
-                  heal = FISH_TYPES[id].heal; en = FISH_TYPES[id].energy; nm = FISH_TYPES[id].name;
-                } else if (kind === 'meat') {
-                  if (meat > 0) meat--;
-                  else if (chest.meat > 0) chest.meat--;
-                  else return;
-                  heal = MEAT_HEAL_AMOUNT; en = MEAT_ENERGY_AMOUNT; nm = 'মাংস';
-                } else {
-                  if (bag[id] > 0) bag[id]--;
-                  else if (chest.bag[id] > 0) chest.bag[id]--;
-                  else return;
-                  heal = CROPS[id].heal; en = CROPS[id].energy; nm = CROPS[id].name;
-                }
-                player.hp = Math.min(MAX_PLAYER_HP, player.hp + heal);
-                hunger = Math.min(MAX_HUNGER, hunger + en);
-                sfx.eat();
-                spawnFloatText(player.x, player.y - 26, nm + ' খেলেন (+' + heal + ')', '#a9df9b');
-                saveProgress();
-                renderInteriorPanel();
-                syncHud();
-              });
+              }
+              if (!rows) {
+                rows = '<div class="int-row-meta" style="padding:10px 4px">কোনো খাবার নেই। পুকুরে মাছ ধরুন, ফসল কাটুন বা শিকার করুন।</div>';
+              }
+              intPanelBody.innerHTML = summaryBar + '<div class="int-list">' + rows + '</div>';
+              var eatBtns = intPanelBody.querySelectorAll('.int-eat-btn');
+              for (var eb = 0; eb < eatBtns.length; eb++) {
+                eatBtns[eb].addEventListener('click', function () {
+                  ensureAudio();
+                  var kind = this.getAttribute('data-kind');
+                  var id = parseInt(this.getAttribute('data-id'), 10);
+                  if (player.hp >= MAX_PLAYER_HP && hunger >= MAX_HUNGER - 1) {
+                    showAlert('আপনার স্বাস্থ্য ও শক্তি পূর্ণ আছে।', '', 2.0);
+                    return;
+                  }
+                  var heal = 0, en = 0, nm = '';
+                  if (kind === 'fish') {
+                    if (fishBag[id] > 0) fishBag[id]--;
+                    else if (chest.fish[id] > 0) chest.fish[id]--;
+                    else if (warehouse && Array.isArray(warehouse.fishItems) && warehouse.fishItems[id] > 0) warehouse.fishItems[id]--;
+                    else return;
+                    heal = FISH_TYPES[id].heal; en = FISH_TYPES[id].energy; nm = FISH_TYPES[id].name;
+                  } else if (kind === 'meat') {
+                    if (meat > 0) meat--;
+                    else if (chest.meat > 0) chest.meat--;
+                    else if (warehouse && warehouse.meat > 0) warehouse.meat--;
+                    else return;
+                    heal = MEAT_HEAL_AMOUNT; en = MEAT_ENERGY_AMOUNT; nm = 'মাংস';
+                  } else {
+                    if (bag[id] > 0) bag[id]--;
+                    else if (chest.bag[id] > 0) chest.bag[id]--;
+                    else if (warehouse && Array.isArray(warehouse.cropItems) && warehouse.cropItems[id] > 0) warehouse.cropItems[id]--;
+                    else return;
+                    heal = CROPS[id].heal; en = CROPS[id].energy; nm = CROPS[id].name;
+                  }
+                  player.hp = Math.min(MAX_PLAYER_HP, player.hp + heal);
+                  hunger = Math.min(MAX_HUNGER, hunger + en);
+                  lastTradeKey = '';
+                  sfx.eat();
+                  spawnFloatText(player.x, player.y - 26, nm + ' খেলেন (+' + heal + ')', '#a9df9b');
+                  saveProgress();
+                  syncWarehouseTotals();
+                  renderInteriorPanel();
+                  syncHud();
+                });
+              }
+            } finally {
+              foodTableRendering = false;
             }
           } else if (interiorPanelMode === 'chest') {
             intPanelTitle.textContent = 'সিন্দুক — ফসল ও মাছ সংরক্ষণ';
