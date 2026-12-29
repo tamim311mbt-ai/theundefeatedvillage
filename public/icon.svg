@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#3d2b1f"/>
+  <rect x="28" y="28" width="456" height="456" rx="76" fill="#2a1e16" stroke="#c89b44" stroke-width="10"/>
+  <!-- Shield / village emblem inside safe zone -->
+  <path d="M256 106 L382 152 V264 C382 342 325 398 256 420 C187 398 130 342 130 264 V152 Z" fill="#1e2a1e" stroke="#d9a441" stroke-width="14" stroke-linejoin="round"/>
+  <!-- Cottage roof & walls -->
+  <path d="M178 248 L256 184 L334 248 Z" fill="#c86b3a" stroke="#f4e6c8" stroke-width="8" stroke-linejoin="round"/>
+  <rect x="198" y="248" width="116" height="86" rx="6" fill="#efe2c0" stroke="#3d2b1f" stroke-width="6"/>
+  <!-- Warm glowing window / door -->
+  <rect x="238" y="278" width="36" height="56" rx="5" fill="#704422"/>
+  <rect x="210" y="268" width="20" height="20" rx="3" fill="#ffd966"/>
+  <rect x="282" y="268" width="20" height="20" rx="3" fill="#ffd966"/>
+  <!-- Ground wheat accent -->
+  <path d="M168 344 Q256 326 344 344" stroke="#8ab858" stroke-width="10" stroke-linecap="round" fill="none"/>
+</svg>

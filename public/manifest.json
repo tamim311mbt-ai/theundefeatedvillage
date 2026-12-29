@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "পরাজয়হীন গ্রাম",
+  "short_name": "পরাজয়হীন গ্রাম",
+  "description": "দিনে চাষাবাদ, ছয় ঋতুর আবহাওয়া ও গ্রাম পরিচালনা, আর রাতে জম্বি থেকে পরাজয়হীন গ্রাম রক্ষা করুন।",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1a1a1a",
+  "theme_color": "#3d2b1f",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
