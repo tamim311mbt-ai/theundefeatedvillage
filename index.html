@@ -2464,7 +2464,6 @@
     <div class="tp-head">
       <span class="tp-title" id="chatTitle">নাগরিক</span>
       <span class="wc-count" id="chatModeBadge">অফলাইন</span>
-      <button class="tp-action-btn" id="chatSpeakToggleBtn" type="button" style="padding:3px 7px;font-size:11px;min-height:26px;" title="বাংলা উত্তর মুখে পড়ে শোনাবে">🔊 উত্তর শুনুন</button>
       <button class="tp-action-btn" id="chatOpenSettingsBtn" type="button" style="padding:3px 7px;font-size:11px;min-height:26px;">সেটিংস</button>
       <button class="tp-close" id="chatCloseBtn" type="button" aria-label="বন্ধ করুন">&times;</button>
     </div>
@@ -2708,8 +2707,19 @@
         }
 
         // ---- CONSTANTS ----
-        var WORLD_W = 2400;
-        var WORLD_H = 1560;
+        var BASE_WORLD_W = 2400;
+        var BASE_WORLD_H = 1560;
+        var WORLD_W = BASE_WORLD_W;
+        var WORLD_H = BASE_WORLD_H;
+        var MAP_EXPANSION_TIERS = [
+          { tier: 0, w: 2400, h: 1560, label: 'মূল গ্রাম', reqPop: 0, reqPlots: 0, reqCoins: 0 },
+          { tier: 1, w: 2760, h: 1800, label: 'পূর্ব ও দক্ষিণ বর্ধিত এলাকা', reqPop: 10, reqPlots: 2, reqCoins: 180 },
+          { tier: 2, w: 3120, h: 2040, label: 'নতুন খামার ও শিকারের প্রান্তর', reqPop: 16, reqPlots: 4, reqCoins: 360 },
+          { tier: 3, w: 3480, h: 2280, label: 'বৃহৎ অরণ্য ও সীমান্ত অঞ্চল', reqPop: 22, reqPlots: 6, reqCoins: 600 }
+        ];
+        var mapTier = 0;
+        var outerPonds = [];
+        var familyGrowthTimer = 55;
         var OX = 560;
         var OY = 380;
         var DAY_DURATION = 180; // 3 minutes day + 2 minutes night = 300s (5 min cycle)
@@ -3097,11 +3107,19 @@
         }
 
         function isInsidePond(px, py, pad) {
-          var dx = (px - POND.cx) / (POND.rx + (pad || 0));
-          var dy = (py - POND.cy) / (POND.ry + (pad || 0));
+          var p = pad || 0;
+          var dx = (px - POND.cx) / (POND.rx + p);
+          var dy = (py - POND.cy) / (POND.ry + p);
           var ang = Math.atan2(dy, dx);
           var wob = 1 + Math.sin(ang * 3 + 0.5) * 0.08 + Math.cos(ang * 5 - 0.8) * 0.045;
-          return (dx * dx + dy * dy) < (wob * wob);
+          if ((dx * dx + dy * dy) < (wob * wob)) return true;
+          for (var op = 0; op < outerPonds.length; op++) {
+            var opd = outerPonds[op];
+            var odx = (px - opd.cx) / (opd.rx + p);
+            var ody = (py - opd.cy) / (opd.ry + p);
+            if ((odx * odx + ody * ody) < 1) return true;
+          }
+          return false;
         }
 
         // Choppable forest trees across the expanded valley (avoiding roads, buildings, plots, pond)
@@ -3923,7 +3941,6 @@
         var aiSettings = {
           apiKey: '',
           useAi: true,
-          speakReplies: false,
           testStatus: 'স্থিতি: অফলাইন বা কী দেওয়া হয়নি।',
           testState: 'idle'
         };
@@ -3939,7 +3956,6 @@
             if (obj && typeof obj === 'object') {
               if (typeof obj.apiKey === 'string') aiSettings.apiKey = obj.apiKey.trim();
               if (typeof obj.useAi === 'boolean') aiSettings.useAi = obj.useAi;
-              if (typeof obj.speakReplies === 'boolean') aiSettings.speakReplies = obj.speakReplies;
               if (typeof obj.testStatus === 'string' && obj.testStatus) aiSettings.testStatus = obj.testStatus;
               if (obj.testState === 'ok' || obj.testState === 'err' || obj.testState === 'idle') aiSettings.testState = obj.testState;
             }
@@ -3992,7 +4008,6 @@
         var chatPanelEl = document.getElementById('chatPanel');
         var chatTitleEl = document.getElementById('chatTitle');
         var chatModeBadgeEl = document.getElementById('chatModeBadge');
-        var chatSpeakToggleBtn = document.getElementById('chatSpeakToggleBtn');
         var chatOpenSettingsBtn = document.getElementById('chatOpenSettingsBtn');
         var chatCloseBtn = document.getElementById('chatCloseBtn');
         var chatMetaStripEl = document.getElementById('chatMetaStrip');
@@ -4443,239 +4458,7 @@
           }
         }
 
-        var ttsQueueToken = 0;
-        var ttsVoicesLoadedOnce = false;
-        var ttsVoicesWaitTimer = null;
-        var ttsUserGestureUnlocked = false;
-        var ttsPendingText = '';
-        var emojiStripRegex = null;
-        try {
-          emojiStripRegex = new RegExp('[\\p{Extended_Pictographic}\\p{Emoji_Presentation}\\uFE0F\\u200D]', 'gu');
-        } catch (rxErr) {
-          emojiStripRegex = /[\uD83C-\uDBFF\uDC00-\uDFFF\u2600-\u27BF\uFE0F\u200D]+/g;
-        }
-
-        function unlockSpeechOnGesture() {
-          ttsUserGestureUnlocked = true;
-          if (ttsPendingText && aiSettings.speakReplies) {
-            var queued = ttsPendingText;
-            ttsPendingText = '';
-            speakBanglaText(queued, { fromGesture: true });
-          }
-        }
-        try {
-          document.addEventListener('pointerdown', unlockSpeechOnGesture, { once: true, passive: true });
-          document.addEventListener('touchstart', unlockSpeechOnGesture, { once: true, passive: true });
-          document.addEventListener('keydown', unlockSpeechOnGesture, { once: true, passive: true });
-        } catch (evErr) {}
-
-        function stopBanglaSpeech() {
-          ttsQueueToken++;
-          ttsPendingText = '';
-          if (ttsVoicesWaitTimer) {
-            clearTimeout(ttsVoicesWaitTimer);
-            ttsVoicesWaitTimer = null;
-          }
-          try {
-            if (window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
-              window.speechSynthesis.cancel();
-            }
-          } catch (e) {}
-        }
-
-        function cleanTextForSpeech(raw) {
-          var s = String(raw || '').trim();
-          if (!s) return '';
-          // If raw looks like JSON, try extracting spoken reply_bn
-          if ((s.charAt(0) === '{' || s.indexOf('"reply_bn"') !== -1)) {
-            try {
-              var parsed = JSON.parse(s);
-              if (parsed && typeof parsed.reply_bn === 'string') {
-                s = parsed.reply_bn;
-              }
-            } catch (je) {
-              var mReply = s.match(/"reply_bn"\s*:\s*"((?:\\.|[^"\\])*)"/);
-              if (mReply && mReply[1]) {
-                s = mReply[1].replace(/\\"/g, '"').replace(/\\n/g, ' ');
-              }
-            }
-          }
-          // Strip code fences, inline code, links, URLs, markdown, and leftover JSON punctuation
-          s = s.replace(/```[\s\S]*?```/g, ' ');
-          s = s.replace(/`([^`]*)`/g, '$1');
-          s = s.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
-          s = s.replace(/https?:\/\/\S+/gi, ' ');
-          s = s.replace(/[{}[\]"]/g, ' ');
-          s = s.replace(/\b(reply_bn|advice_bn|speaker|actions|commandType|targetPos|note_bn)\s*:/gi, ' ');
-          s = s.replace(/[*_~#>|]+/g, ' ');
-          s = s.replace(/^\s*[-•·]\s+/gm, ' ');
-          if (emojiStripRegex) s = s.replace(emojiStripRegex, ' ');
-          s = s.replace(/\s+/g, ' ').trim();
-          return s;
-        }
-
-        function splitBanglaIntoChunks(text) {
-          var maxLen = 135;
-          var parts = text.replace(/([।.!?;:\n]+)\s+/g, '$1\u0000').split('\u0000');
-          var chunks = [];
-          for (var i = 0; i < parts.length; i++) {
-            var seg = parts[i].trim();
-            if (!seg) continue;
-            if (seg.length <= maxLen) {
-              chunks.push(seg);
-              continue;
-            }
-            var subParts = seg.replace(/([,،—]+)\s+/g, '$1\u0000').split('\u0000');
-            var buf = '';
-            for (var j = 0; j < subParts.length; j++) {
-              var sp = subParts[j].trim();
-              if (!sp) continue;
-              if ((buf + ' ' + sp).trim().length <= maxLen) {
-                buf = (buf + ' ' + sp).trim();
-              } else {
-                if (buf) chunks.push(buf);
-                if (sp.length <= maxLen) {
-                  buf = sp;
-                } else {
-                  var words = sp.split(/\s+/);
-                  var wb = '';
-                  for (var w = 0; w < words.length; w++) {
-                    if ((wb + ' ' + words[w]).trim().length <= maxLen) {
-                      wb = (wb + ' ' + words[w]).trim();
-                    } else {
-                      if (wb) chunks.push(wb);
-                      wb = words[w];
-                    }
-                  }
-                  buf = wb;
-                }
-              }
-            }
-            if (buf) chunks.push(buf);
-          }
-          return chunks.length ? chunks : (text ? [text] : []);
-        }
-
-        function pickBanglaVoice(voices) {
-          if (!voices || !voices.length) return null;
-          var exactBd = null;
-          var exactIn = null;
-          var anyBn = null;
-          for (var vi = 0; vi < voices.length; vi++) {
-            var v = voices[vi];
-            if (!v) continue;
-            var lang = String(v.lang || '').replace(/_/g, '-').toLowerCase();
-            var name = String(v.name || '').toLowerCase();
-            if (lang === 'bn-bd' && !exactBd) exactBd = v;
-            else if (lang === 'bn-in' && !exactIn) exactIn = v;
-            else if ((lang.indexOf('bn-') === 0 || lang === 'bn' || name.indexOf('bengali') !== -1 || name.indexOf('bangla') !== -1) && !anyBn) anyBn = v;
-          }
-          return exactBd || exactIn || anyBn || null;
-        }
-
-        function speakBanglaText(text, opts) {
-          if (!aiSettings.speakReplies || !text) return;
-          if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
-            setVoiceStatus('এই ব্রাউজারে উত্তর শোনা (TTS) সমর্থিত নয়।');
-            return;
-          }
-          var cleaned = cleanTextForSpeech(text);
-          if (!cleaned) return;
-
-          if (opts && opts.fromGesture) ttsUserGestureUnlocked = true;
-          if (!ttsUserGestureUnlocked) {
-            ttsPendingText = cleaned;
-            setVoiceStatus('শুনতে একবার স্ক্রিনে বা "উত্তর শুনুন" বোতামে চাপুন।');
-            return;
-          }
-
-          stopBanglaSpeech();
-          var myToken = ttsQueueToken;
-
-          function beginSpeaking(voices) {
-            if (myToken !== ttsQueueToken || !aiSettings.speakReplies) return;
-            var list = Array.isArray(voices) ? voices : [];
-            if (!list.length) {
-              setVoiceStatus('এই ব্রাউজারে কোনো TTS ভয়েস পাওয়া যায়নি — লেখা পড়ে নিন।');
-              return;
-            }
-            var chosen = pickBanglaVoice(list);
-            if (!chosen) {
-              setVoiceStatus('বাংলা ভয়েস নেই — ডিফল্ট ভয়েসে পড়া হচ্ছে।');
-            }
-            var chunks = splitBanglaIntoChunks(cleaned);
-            var idx = 0;
-
-            function speakNext() {
-              if (myToken !== ttsQueueToken || !aiSettings.speakReplies || idx >= chunks.length) return;
-              var chunkText = chunks[idx++];
-              try {
-                var ut = new SpeechSynthesisUtterance(chunkText);
-                if (chosen) {
-                  ut.voice = chosen;
-                  ut.lang = chosen.lang || 'bn-BD';
-                } else {
-                  ut.lang = 'bn-BD';
-                }
-                ut.rate = 0.96;
-                ut.pitch = 1.0;
-                ut.onend = function () {
-                  if (myToken === ttsQueueToken) speakNext();
-                };
-                ut.onerror = function (err) {
-                  console.warn('[TTS] Utterance error:', err && err.error ? err.error : err);
-                  if (myToken === ttsQueueToken && (!err || err.error !== 'canceled')) {
-                    speakNext();
-                  }
-                };
-                if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === 'function') {
-                  window.speechSynthesis.resume();
-                }
-                window.speechSynthesis.speak(ut);
-              } catch (se) {
-                console.warn('[TTS] speak() failed:', se);
-              }
-            }
-            speakNext();
-          }
-
-          try {
-            var initialVoices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-            if (initialVoices && initialVoices.length > 0) {
-              ttsVoicesLoadedOnce = true;
-              beginSpeaking(initialVoices);
-              return;
-            }
-            if (!ttsVoicesLoadedOnce && typeof window.speechSynthesis.addEventListener === 'function') {
-              var handled = false;
-              var onVoicesReady = function () {
-                if (handled) return;
-                handled = true;
-                ttsVoicesLoadedOnce = true;
-                if (ttsVoicesWaitTimer) {
-                  clearTimeout(ttsVoicesWaitTimer);
-                  ttsVoicesWaitTimer = null;
-                }
-                try { window.speechSynthesis.removeEventListener('voiceschanged', onVoicesReady); } catch (re) {}
-                var loaded = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-                beginSpeaking(loaded);
-              };
-              window.speechSynthesis.addEventListener('voiceschanged', onVoicesReady);
-              ttsVoicesWaitTimer = setTimeout(onVoicesReady, 1200);
-            } else {
-              beginSpeaking(initialVoices || []);
-            }
-          } catch (e) {
-            console.warn('[TTS] Initialization failed:', e);
-            setVoiceStatus('উত্তর শোনানো যায়নি — এই ব্রাউজারে TTS পাওয়া যায়নি।');
-          }
-        }
-
         function syncVoiceControlsUi() {
-          if (chatSpeakToggleBtn) {
-            chatSpeakToggleBtn.classList.toggle('active', !!aiSettings.speakReplies);
-            chatSpeakToggleBtn.textContent = aiSettings.speakReplies ? '🔊 উত্তর শুনুন: চালু' : '🔇 উত্তর শুনুন: বন্ধ';
-          }
           if (chatMicBtn) {
             chatMicBtn.classList.toggle('listening', !!voiceListening);
           }
@@ -5193,6 +4976,9 @@
               name: st.name,
               role: st.role,
               roleBn: ROLE_LABELS_BN[st.role] || st.role,
+              household: st.householdName || '',
+              familySize: 1 + (Array.isArray(st.familyMembers) ? st.familyMembers.length : 0),
+              permanent: st.permanent !== false,
               hp: Math.ceil(st.hp),
               maxHp: st.maxHp || 100,
               mood: Math.round(st.mood),
@@ -5220,16 +5006,36 @@
               damagedBuildings.push(cp.name + ' (' + (cp.ruined ? 'ধ্বংসপ্রাপ্ত' : Math.ceil(cp.hp) + '/' + cp.maxHp) + ')');
             }
           }
+          var famCount = typeof getFamilyMemberCount === 'function' ? getFamilyMemberCount() : 0;
+          var houseCount = typeof getHouseholdCount === 'function' ? getHouseholdCount() : 0;
+          var totalPop = typeof getTotalPopulation === 'function' ? getTotalPopulation() : (settlers.length + workers.length);
+          var cropsBagTotal = getBagCount();
+          var fishBagTotal = getFishCount();
+          var phaseRemSec = Math.max(0, Math.ceil((isNight ? NIGHT_DURATION : DAY_DURATION) - phaseTime));
           return {
             mode: targetCid === '__ASSEMBLY__' ? 'OFFICE_ASSEMBLY' : 'DIRECT_CITIZEN',
             day: dayNum,
-            phase: isNight ? 'রাত (কারফিউ)' : 'দিন',
+            phase: isNight ? 'রাত (কারফিউ — সর্দার কাজ ও শিকার করতে পারেন)' : 'দিন',
+            phaseRemainingSec: phaseRemSec,
             season: {
               index: seasonIndex,
               nameBn: getCurrentSeason().name,
               remainingSec: Math.max(0, Math.ceil(SEASON_DURATION - seasonTime)),
               stormActive: !!stormActive,
               weatherSummaryBn: getWeatherSummaryBn()
+            },
+            population: {
+              total: totalPop,
+              adultsAndWorkers: settlers.length + workers.length,
+              households: houseCount,
+              familyMembers: famCount
+            },
+            mapExpansion: {
+              tier: typeof mapTier === 'number' ? mapTier : 0,
+              maxTier: 3,
+              worldWidth: WORLD_W,
+              worldHeight: WORLD_H,
+              wildAnimals: animals.length
             },
             drainageCanals: {
               built: getBuiltCanalsCount(),
@@ -5238,12 +5044,19 @@
             warmGearOwned: !!warmGearOwned,
             coins: coins,
             wood: wood,
-            cloth: cloth,
+            cropsBag: cropsBagTotal,
+            cropsWarehouse: warehouse.crops,
+            cropsTotal: cropsBagTotal + warehouse.crops,
+            fishBag: fishBagTotal,
+            fishWarehouse: warehouse.fish,
+            fishTotal: fishBagTotal + warehouse.fish,
+            clothHand: cloth,
+            clothWarehouse: warehouse.cloth,
+            clothTotal: cloth + warehouse.cloth,
             medicine: medicine,
             meat: meat,
-            fish: getFishCount(),
             warehouse: warehouse,
-            farmPlots: { ruinedNeedTill: ruinedPlots, empty: emptyPlots, readyToHarvest: readyPlots, waterlogged: getWaterloggedPlotCount(), dryNeedWater: getDryPlotCount() },
+            farmPlots: { total: plots.length, ruinedNeedTill: ruinedPlots, empty: emptyPlots, readyToHarvest: readyPlots, waterlogged: getWaterloggedPlotCount(), dryNeedWater: getDryPlotCount() },
             damagedBuildings: damagedBuildings,
             activeZombies: zombies.length,
             guardStrike: guardStrike,
@@ -5264,6 +5077,7 @@
               warehouse: { x: WAREHOUSE.doorX, y: WAREHOUSE.doorY },
               farmCenter: { x: 320 + OX, y: 452 + OY }
             },
+            presentCitizens: citList.map(function (c) { return c.name + ' (' + c.roleBn + (c.household ? ', ' + c.household : '') + ')'; }),
             citizens: citList
           };
         }
@@ -5324,12 +5138,19 @@
               for (var v = 0; v < all.length; v++) if (all[v].ref.role === 'villager') pushItem(all[v]);
               continue;
             }
+            if (tUp === 'FAMILIES' || tUp === 'FAMILY' || tok === 'পরিবার' || tok.indexOf('সবার পরিবার') !== -1 || tok.indexOf('পরিবারগুলো') !== -1) {
+              for (var fm = 0; fm < all.length; fm++) if (all[fm].ref.householdName || (all[fm].ref.familyMembers && all[fm].ref.familyMembers.length > 0)) pushItem(all[fm]);
+              continue;
+            }
             var tLow = tok.toLowerCase();
             var matchedByName = false;
             for (var n = 0; n < all.length; n++) {
               var ent = all[n].ref;
               var eName = String(ent.name || '').toLowerCase();
-              if (all[n].cid.toLowerCase() === tLow || eName === tLow || eName.indexOf(tLow) !== -1 || (tLow.length >= 2 && eName.split(/[\s.]+/).some(function (part) { return part && (part === tLow || part.indexOf(tLow) !== -1 || tLow.indexOf(part) !== -1); }))) {
+              var hName = String(ent.householdName || '').toLowerCase();
+              if (all[n].cid.toLowerCase() === tLow || eName === tLow || eName.indexOf(tLow) !== -1 ||
+                  (hName && (hName === tLow || hName.indexOf(tLow) !== -1 || tLow.indexOf(hName) !== -1)) ||
+                  (tLow.length >= 2 && eName.split(/[\s.]+/).some(function (part) { return part && (part === tLow || part.indexOf(tLow) !== -1 || tLow.indexOf(part) !== -1); }))) {
                 pushItem(all[n]);
                 matchedByName = true;
               }
@@ -5510,6 +5331,8 @@
             targetSpec = 'SHOPKEEPERS';
           } else if (text.indexOf('গ্রামবাসী') !== -1) {
             targetSpec = 'VILLAGERS';
+          } else if (text.indexOf('পরিবার') !== -1) {
+            targetSpec = 'FAMILIES';
           } else if (!isAssembly && oneFound) {
             targetSpec = oneFound.cid;
           } else {
@@ -5677,8 +5500,8 @@
             : ('The Village Chief (সর্দার) is speaking directly to citizen id "' + targetCid + '".');
           return focusText +
             ' You MUST respond ONLY with a valid JSON object matching this exact schema (no markdown fences): ' +
-            '{"speaker":"<Bangla name or গ্রামসভা>","reply_bn":"<1-2 short natural Bangla sentences responding in character>","advice_bn":"<1 concise realistic Bangla suggestion based on current settlement deficits/threats/season/weather>","actions":[{"target":"<citizen id, citizen name, ALL, GUARDS, FARMERS, WEAVERS, MEDICS, SHOPKEEPERS, VILLAGERS, or comma-separated names>","commandType":"<work|move|patrol|gather|follow|rest|custom>","task":"<farm|plow|chop_wood|fish|weave|repair|guard|patrol|heal_citizens|store_goods|sell_stall|drain_canal|gather_office|follow_chief|rest|custom>","targetPos":{"x":1200,"y":600},"note_bn":"<short Bangla label under 24 chars>"}]}. ' +
-            'If the chief gives an order (even for 1 person, multiple named people, a role group, or everyone), populate actions[] accurately; if it is purely a question or greeting, set actions to []. targetPos is optional—omit or set realistic world coords within 60..2340 x 60..1500. Live settlement context: ' +
+            '{"speaker":"<Bangla name or গ্রামসভা>","reply_bn":"<1-2 short natural Bangla sentences responding in character, strictly using exact numbers from context>","advice_bn":"<1 concise realistic Bangla suggestion based on current deficits/threats/season/weather/damagedBuildings>","actions":[{"target":"<citizen id, citizen name, household name, ALL, FAMILIES, GUARDS, FARMERS, WEAVERS, MEDICS, SHOPKEEPERS, VILLAGERS, or comma-separated names>","commandType":"<work|move|patrol|gather|follow|rest|custom>","task":"<farm|plow|chop_wood|fish|weave|repair|guard|patrol|heal_citizens|store_goods|sell_stall|drain_canal|gather_office|follow_chief|rest|custom>","targetPos":{"x":1200,"y":600},"note_bn":"<short Bangla label under 24 chars>"}]}. ' +
+            'Strictly quote real numbers from context (never invent stock counts or populations). If the chief gives an order (to 1 person, a family/household, named people, a role group, or everyone), populate actions[] accurately; if it is purely a question or greeting, set actions to []. targetPos is optional—omit or set realistic world coords within 60..' + (WORLD_W - 60) + ' x 60..' + (WORLD_H - 60) + '. Live settlement HUD context: ' +
             JSON.stringify(ctxObj);
         }
 
@@ -5811,7 +5634,6 @@
             targetSt.chatBubble = parsedObj.reply_bn.slice(0, 32) + (parsedObj.reply_bn.length > 32 ? '…' : '');
             targetSt.chatBubbleTimer = 3.4;
           }
-          speakBanglaText(parsedObj.reply_bn);
         }
 
         function sendCitizenChatMessage(msgText) {
@@ -5892,7 +5714,6 @@
         function closeChatPanel(opts) {
           var wasAssemblyChat = (activeChatCid === '__ASSEMBLY__') && chatPanelOpen;
           stopChatVoiceInput();
-          stopBanglaSpeech();
           chatPanelOpen = false;
           chatBusy = false;
           if (chatPanelEl) chatPanelEl.classList.add('hidden');
@@ -5903,25 +5724,6 @@
 
         if (chatCloseBtn) chatCloseBtn.addEventListener('click', function (e) { e.stopPropagation(); closeChatPanel(); });
         if (chatOpenSettingsBtn) chatOpenSettingsBtn.addEventListener('click', function (e) { e.stopPropagation(); openSettingsPanel(); });
-        if (chatSpeakToggleBtn) {
-          chatSpeakToggleBtn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            ensureAudio();
-            aiSettings.speakReplies = !aiSettings.speakReplies;
-            saveAiSettings();
-            syncVoiceControlsUi();
-            if (!aiSettings.speakReplies) {
-              stopBanglaSpeech();
-            } else {
-              var h = chatHistories[activeChatCid];
-              if (h && h.length) {
-                for (var hi = h.length - 1; hi >= 0; hi--) {
-                  if (h[hi].who === 'npc') { speakBanglaText(h[hi].text, { fromGesture: true }); break; }
-                }
-              }
-            }
-          });
-        }
         if (chatMicBtn) {
           chatMicBtn.addEventListener('click', function (e) {
             e.stopPropagation();
@@ -6601,38 +6403,46 @@
         var resetSaveBtn = document.getElementById('resetSaveBtn');
         var saveHintEl = document.getElementById('saveHint');
 
-        function spawnWildAnimal(forceKind) {
-          if (animals.length >= 5) return;
-          var kind = forceKind || (Math.random() < 0.62 ? 'deer' : 'boar');
+        function spawnWildAnimal(forceKind, customBounds) {
+          var maxAnimals = 5 + mapTier * 3;
+          if (animals.length >= maxAnimals) return;
+          var roll = Math.random();
+          var kind = forceKind || (roll < 0.44 ? 'deer' : (roll < 0.72 ? 'boar' : 'fowl'));
           var ax = 0, ay = 0, tries = 0;
+          var minX = customBounds ? customBounds.minX : 70;
+          var maxX = customBounds ? customBounds.maxX : (WORLD_W - 70);
+          var minY = customBounds ? customBounds.minY : 70;
+          var maxY = customBounds ? customBounds.maxY : (WORLD_H - 70);
           do {
-            ax = 70 + Math.random() * (WORLD_W - 140);
-            ay = 70 + Math.random() * (WORLD_H - 140);
+            ax = minX + Math.random() * Math.max(40, maxX - minX);
+            ay = minY + Math.random() * Math.max(40, maxY - minY);
             tries++;
           } while (
-            tries < 24 &&
+            tries < 28 &&
             (isInsidePond(ax, ay, 28) ||
-             dist(ax, ay, HOUSE.doorX, HOUSE.doorY) < 340 ||
+             dist(ax, ay, HOUSE.doorX, HOUSE.doorY) < 330 ||
              dist(ax, ay, WAREHOUSE.cx, WAREHOUSE.cy) < 220 ||
              (ax > 640 && ax < 1120 && ay > 660 && ay < 1010))
           );
-          if (tries >= 24) return;
+          if (tries >= 28) return;
           var isBoar = kind === 'boar';
+          var isFowl = kind === 'fowl';
           animals.push({
             kind: kind,
             x: ax, y: ay,
             homeX: ax, homeY: ay,
-            r: isBoar ? 13 : 14,
-            hp: isBoar ? 56 : 42,
-            maxHp: isBoar ? 56 : 42,
-            speed: isBoar ? 62 : 95,
+            r: isFowl ? 10 : (isBoar ? 13 : 14),
+            hp: isFowl ? 22 : (isBoar ? 56 : 42),
+            maxHp: isFowl ? 22 : (isBoar ? 56 : 42),
+            speed: isFowl ? 76 : (isBoar ? 62 : 95),
             angle: Math.random() * Math.PI * 2,
             wanderTimer: 1 + Math.random() * 2.5,
             fleeTimer: 0,
             hitFlash: 0,
             walkPhase: Math.random() * Math.PI * 2,
-            meatDrop: isBoar ? 3 : 2,
-            coinDrop: isBoar ? 18 : 12
+            meatDrop: isFowl ? 1 : (isBoar ? 3 : 2),
+            coinDrop: isFowl ? 8 : (isBoar ? 18 : 12),
+            clothDrop: isFowl ? 1 : (isBoar ? 1 : (Math.random() < 0.6 ? 1 : 0))
           });
         }
 
@@ -6641,7 +6451,8 @@
           spawnWildAnimal('deer');
           spawnWildAnimal('deer');
           spawnWildAnimal('boar');
-          spawnWildAnimal('deer');
+          spawnWildAnimal('fowl');
+          spawnWildAnimal('fowl');
         }
 
         var gunPanelEl = document.getElementById('gunPanel');
@@ -6846,6 +6657,16 @@
           weatherWarnCd = 0;
           warmGearOwned = false;
           createInitialCanals();
+          familyGrowthTimer = 55;
+          outerPonds = [];
+          if (mapTier !== 0) {
+            mapTier = 0;
+            WORLD_W = BASE_WORLD_W;
+            WORLD_H = BASE_WORLD_H;
+            groundCanvas.width = WORLD_W;
+            groundCanvas.height = WORLD_H;
+            bakeGround();
+          }
           coins = 30;
           totalCoinsEarned = 30;
           cropsSold = 0;
@@ -7005,6 +6826,7 @@
             phaseTime: phaseTime,
             seasonIndex: seasonIndex,
             seasonTime: seasonTime,
+            mapTier: mapTier,
             stormActive: !!stormActive,
             stormTimer: stormTimer,
             stormCooldown: stormCooldown,
@@ -7109,6 +6931,9 @@
               return {
                 id: st.id, name: st.name, role: st.role, plotId: typeof st.plotId === 'number' ? st.plotId : -1,
                 residentKind: st.residentKind || 'plot', homeKind: st.homeKind || '',
+                permanent: st.permanent !== false,
+                householdName: st.householdName || '',
+                familyMembers: Array.isArray(st.familyMembers) ? st.familyMembers.slice(0, 4) : [],
                 coatColor: st.coatColor || '#5d788c',
                 x: st.x, y: st.y, hp: st.hp, maxHp: st.maxHp, mood: st.mood,
                 curfewIndoors: !!st.curfewIndoors,
@@ -7339,6 +7164,10 @@
                 });
               }
             }
+            var savedTier = isFiniteNum(d.mapTier) ? clamp(Math.floor(d.mapTier), 0, MAP_EXPANSION_TIERS.length - 1) : 0;
+            if (savedTier > 0) {
+              applyMapTier(savedTier, false);
+            }
             if (d.horse && typeof d.horse === 'object') {
               horse.x = clamp(isFiniteNum(d.horse.x) ? d.horse.x : HORSE_PEN.spawnX, 44, WORLD_W - 44);
               horse.y = clamp(isFiniteNum(d.horse.y) ? d.horse.y : HORSE_PEN.spawnY, 50, WORLD_H - 44);
@@ -7467,6 +7296,9 @@
                   plotId: pid,
                   residentKind: typeof stD.residentKind === 'string' ? stD.residentKind : (pid < 0 ? 'town' : 'plot'),
                   homeKind: typeof stD.homeKind === 'string' ? stD.homeKind : '',
+                  permanent: stD.permanent !== false,
+                  householdName: typeof stD.householdName === 'string' ? stD.householdName : '',
+                  familyMembers: Array.isArray(stD.familyMembers) ? stD.familyMembers.slice(0, 4) : [],
                   coatColor: typeof stD.coatColor === 'string' ? stD.coatColor : '#5d788c',
                   x: isFiniteNum(stD.x) ? clamp(stD.x, 44, WORLD_W - 44) : HOUSE.doorX,
                   y: isFiniteNum(stD.y) ? clamp(stD.y, 50, WORLD_H - 44) : HOUSE.doorY + 90,
@@ -7490,6 +7322,11 @@
               }
             }
             seedTownCitizens();
+            for (var hhi = 0; hhi < settlers.length; hhi++) {
+              if (typeof settlers[hhi].plotId === 'number' && settlers[hhi].plotId >= 0 && chiefPlots[settlers[hhi].plotId]) {
+                ensureHouseholdForSettler(settlers[hhi], chiefPlots[settlers[hhi].plotId]);
+              }
+            }
             if (Array.isArray(d.treesState)) {
               for (var trI = 0; trI < Math.min(trees.length, d.treesState.length); trI++) {
                 var tsObj = d.treesState[trI];
@@ -9356,6 +9193,196 @@
           return null;
         }
 
+        var FAMILY_SPOUSE_NAMES = ['সালমা', 'মরিয়ম', 'আয়েশা', 'জাহানারা', 'রাবেয়া', 'নাজমা'];
+        var FAMILY_CHILD_NAMES = ['রাব্বি', 'মীম', 'সজীব', 'তানিয়া', 'রাফি', 'সাদিয়া', 'তপু', 'নীলা'];
+        var FAMILY_ADULT_NAMES = ['নাসরিন', 'কামরুল', 'মাহমুদ', 'ফরিদা', 'জাকির', 'রেহানা'];
+
+        function createFamilyMember(kind, seedIdx, baseCoat) {
+          var pool = kind === 'spouse' ? FAMILY_SPOUSE_NAMES : (kind === 'child' ? FAMILY_CHILD_NAMES : FAMILY_ADULT_NAMES);
+          var coats = kind === 'spouse'
+            ? ['#b85c6e', '#6f8d72', '#a87d4c', '#7c6296', '#b06a4a']
+            : (kind === 'child' ? ['#e6b85c', '#79b8c8', '#d98a7c', '#98c474'] : [baseCoat || '#5d788c', '#6b7e62', '#8c6b54']);
+          var ang = (seedIdx * 1.45) + 0.4;
+          var distOff = kind === 'child' ? 32 : 24;
+          return {
+            name: pool[Math.abs(seedIdx) % pool.length],
+            kind: kind,
+            coatColor: coats[Math.abs(seedIdx) % coats.length],
+            hairColor: kind === 'child' ? '#2c221b' : '#241c17',
+            ox: Math.round(Math.cos(ang) * distOff),
+            oy: Math.round(Math.sin(ang) * (distOff * 0.55) + 18),
+            bobPhase: seedIdx * 1.1
+          };
+        }
+
+        function ensureHouseholdForSettler(st, cp) {
+          if (!st) return;
+          st.permanent = true;
+          if (!st.householdName) {
+            st.householdName = (st.name || 'গ্রামবাসী') + '-এর পরিবার';
+          }
+          if (!Array.isArray(st.familyMembers)) {
+            st.familyMembers = [];
+          }
+          if (cp && (cp.status === 'leased' || cp.status === 'sold') && st.familyMembers.length === 0) {
+            var baseSeed = (cp.id || 0) * 3 + settlers.length;
+            st.familyMembers.push(createFamilyMember('spouse', baseSeed, st.coatColor));
+            st.familyMembers.push(createFamilyMember('child', baseSeed + 1, st.coatColor));
+          }
+        }
+
+        function getFamilyMemberCount() {
+          var total = 0;
+          for (var i = 0; i < settlers.length; i++) {
+            if (Array.isArray(settlers[i].familyMembers)) total += settlers[i].familyMembers.length;
+          }
+          return total;
+        }
+
+        function getHouseholdCount() {
+          var total = 0;
+          for (var i = 0; i < settlers.length; i++) {
+            if (settlers[i].householdName || (Array.isArray(settlers[i].familyMembers) && settlers[i].familyMembers.length > 0)) total++;
+          }
+          return total;
+        }
+
+        function getTotalPopulation() {
+          return settlers.length + workers.length + getFamilyMemberCount();
+        }
+
+        function growFamiliesTick(dt) {
+          if (isNight) return;
+          familyGrowthTimer -= dt;
+          if (familyGrowthTimer > 0) return;
+          familyGrowthTimer = 62;
+          var foodTotal = getBagCount() + warehouse.crops + getFishCount() + warehouse.fish + meat;
+          if (foodTotal < 4) return;
+          var candidates = [];
+          for (var i = 0; i < settlers.length; i++) {
+            var st = settlers[i];
+            if (typeof st.plotId === 'number' && st.plotId >= 0 && chiefPlots[st.plotId] && chiefPlots[st.plotId].buildingType && !chiefPlots[st.plotId].ruined) {
+              ensureHouseholdForSettler(st, chiefPlots[st.plotId]);
+              if (st.familyMembers.length < 4) candidates.push(st);
+            }
+          }
+          if (!candidates.length) return;
+          var pick = candidates[Math.floor(Math.random() * candidates.length)];
+          var mKind = pick.familyMembers.length % 2 === 0 ? 'child' : 'adult';
+          var nmMember = createFamilyMember(mKind, pick.familyMembers.length + settlers.length + dayNum, pick.coatColor);
+          pick.familyMembers.push(nmMember);
+          var cp = chiefPlots[pick.plotId];
+          var pc = cp ? getChiefPlotCenter(cp) : { x: pick.x, y: pick.y };
+          spawnFloatText(pc.x, (cp ? cp.y : pick.y) - 14, '+১ সদস্য: ' + nmMember.name + ' (' + pick.householdName + ')', '#b8f0a8');
+          recordCitizenMemory('দিন ' + dayNum + ': ' + pick.householdName + '-এ নতুন সদস্য ' + nmMember.name + ' যুক্ত হয়েছে।');
+          showAlert('👨‍👩‍👧 ' + pick.householdName + '-এ নতুন সদস্য (' + nmMember.name + ') এসেছে! মোট জনসংখ্যা: ' + getTotalPopulation(), 'good', 3.4);
+          syncHud();
+        }
+
+        function getLeasedPlotCount() {
+          var c = 0;
+          for (var i = 0; i < chiefPlots.length; i++) {
+            if (chiefPlots[i].status === 'leased' || chiefPlots[i].status === 'sold') c++;
+          }
+          return c;
+        }
+
+        function applyMapTier(targetTier, notify) {
+          var next = clamp(Math.floor(targetTier), 0, MAP_EXPANSION_TIERS.length - 1);
+          if (next <= mapTier) return;
+          var oldW = WORLD_W;
+          var oldH = WORLD_H;
+          for (var t = mapTier + 1; t <= next; t++) {
+            var def = MAP_EXPANSION_TIERS[t];
+            WORLD_W = def.w;
+            WORLD_H = def.h;
+
+            // Add 2 fertile farmland plots in the newly unlocked outer sector
+            var plotBaseX = oldW + 46;
+            var plotBaseY = 460 + (t - 1) * 180;
+            for (var ep = 0; ep < 2; ep++) {
+              plots.push({
+                id: plots.length,
+                x: plotBaseX + ep * 136,
+                y: plotBaseY,
+                w: 118,
+                h: 92,
+                cropId: -1,
+                growth: 0,
+                watered: 1,
+                moisture: 88,
+                waterlog: 0,
+                needsTill: false,
+                hp: 100,
+                maxHp: 100,
+                hitFlash: 0
+              });
+            }
+
+            // Add outer scenic / hunting-ground pond
+            outerPonds.push({
+              tier: t,
+              cx: oldW + 170,
+              cy: oldH - 120,
+              rx: 105 + t * 8,
+              ry: 68 + t * 5
+            });
+
+            // Add forest edge trees inside newly unlocked right and bottom strips
+            var treeRng = mulberry32(9100 + t * 777);
+            for (var tr = 0; tr < 14; tr++) {
+              var inRight = tr % 2 === 0;
+              var tx = inRight ? (oldW + 58 + treeRng() * (def.w - oldW - 116)) : (90 + treeRng() * (def.w - 180));
+              var ty = inRight ? (88 + treeRng() * (def.h - 176)) : (oldH + 46 + treeRng() * (def.h - oldH - 104));
+              if (!isInsidePond(tx, ty, 52) && Math.hypot(tx - (plotBaseX + 120), ty - (plotBaseY + 46)) > 165) {
+                trees.push({
+                  id: trees.length,
+                  x: tx,
+                  y: ty,
+                  r: 22 + treeRng() * 14,
+                  hp: 3,
+                  maxHp: 3,
+                  felled: false,
+                  regrowTimer: 0,
+                  chopFlash: 0,
+                  tint: treeRng()
+                });
+              }
+            }
+
+            // Spawn fresh wild game inside newly unlocked hunting zone
+            var zone = { minX: oldW + 40, maxX: def.w - 70, minY: 80, maxY: def.h - 70 };
+            spawnWildAnimal('deer', zone);
+            spawnWildAnimal('boar', zone);
+            spawnWildAnimal('fowl', zone);
+
+            oldW = def.w;
+            oldH = def.h;
+          }
+          mapTier = next;
+          groundCanvas.width = WORLD_W;
+          groundCanvas.height = WORLD_H;
+          bakeGround();
+          if (notify) {
+            var info = MAP_EXPANSION_TIERS[mapTier];
+            sfx.upgrade();
+            recordCitizenMemory('দিন ' + dayNum + ': গ্রাম প্রসারিত হয়ে "' + info.label + '" এলাকা উন্মুক্ত হয়েছে।');
+            showAlert('🗺 মানচিত্র প্রসারিত (স্তর ' + mapTier + '): ' + info.label + ' — নতুন জমি, পুকুর ও শিকারের অরণ্য যুক্ত হয়েছে!', 'good', 4.5);
+            saveProgress();
+            syncHud();
+          }
+        }
+
+        function checkMapExpansionMilestone() {
+          if (mapTier >= MAP_EXPANSION_TIERS.length - 1) return;
+          var nextDef = MAP_EXPANSION_TIERS[mapTier + 1];
+          var pop = getTotalPopulation();
+          var leased = getLeasedPlotCount();
+          if (pop >= nextDef.reqPop || leased >= nextDef.reqPlots || coins >= nextDef.reqCoins) {
+            applyMapTier(mapTier + 1, true);
+          }
+        }
+
         function spawnSettlerForPlot(cp, isWeaver) {
           var name = cp.residentName || SETTLER_NAMES[(cp.id * 2 + settlers.length) % SETTLER_NAMES.length];
           cp.residentName = name;
@@ -9367,6 +9394,9 @@
             plotId: cp.id,
             residentKind: 'plot',
             role: roleKey,
+            permanent: true,
+            householdName: name + '-এর পরিবার',
+            familyMembers: [],
             x: pc.x,
             y: cp.y + cp.h + 16,
             r: 12,
@@ -9375,7 +9405,7 @@
             hp: 100,
             maxHp: 100,
             mood: clamp(Math.round(citizenMood), 0, 100),
-            memory: ['দিন ' + dayNum + ': ' + cp.name + '-এ নতুন বসতি শুরু করেছি।'],
+            memory: ['দিন ' + dayNum + ': ' + cp.name + '-এ স্থায়ী পরিবার নিয়ে বসতি শুরু করেছি।'],
             curfewIndoors: false,
             infected: false,
             inHospital: false,
@@ -9389,6 +9419,7 @@
             carryingCloth: false,
             coatColor: ['#5d788c', '#8a624a', '#5a7852', '#7e5a7c', '#9c7d46', '#4a6b6e'][cp.id % 6]
           }, roleKey);
+          ensureHouseholdForSettler(st, cp);
           settlers.push(st);
           return st;
         }
@@ -9569,6 +9600,7 @@
           if (newSettler) {
             newSettler.name = req.name;
             newSettler.role = req.role;
+            newSettler.householdName = req.name + '-এর পরিবার';
             ensureCitizenFields(newSettler);
             newSettler.housingStatus = cp.name + '-এর ভাড়াটিয়া';
             newSettler.memory.unshift('দিন ' + dayNum + ': সর্দারের অনুমোদনে ' + cp.name + '-এ নতুন বাড়ি পেলাম।');
@@ -9776,7 +9808,7 @@
           }
           var pCount = getHospitalPatientCount();
           var key = [
-            chiefTab, coins, wood, medicine, settlers.length, pCount,
+            chiefTab, coins, wood, medicine, settlers.length, getTotalPopulation(), getHouseholdCount(), mapTier, pCount,
             taxRate, Math.round(citizenMood), Math.round(unrest), unpaidDues, payrollDue, nextPayrollDay, guardStrike, Math.round(guardMorale),
             tenantRequests.map(function (r) { return r.id + ':' + r.plotId; }).join(','),
             chiefPlots.map(function (p) { return p.status + (p.buildingType || '') + Math.ceil(p.hp) + (p.ruined ? 'R' : ''); }).join(','),
@@ -9784,7 +9816,7 @@
           ].join('|');
           if (key === lastChiefKey && cpBody.innerHTML !== '') return;
           lastChiefKey = key;
-          cpSummary.textContent = 'বাসিন্দা: ' + settlers.length + (tenantRequests.length > 0 ? (' · আবেদন: ' + tenantRequests.length) : '') + (pCount > 0 ? (' · রোগী: ' + pCount) : '');
+          cpSummary.textContent = 'জনসংখ্যা: ' + getTotalPopulation() + ' (' + getHouseholdCount() + ' পরিবার)' + (mapTier > 0 ? (' · মানচিত্র ' + (mapTier + 1)) : '') + (tenantRequests.length > 0 ? (' · আবেদন: ' + tenantRequests.length) : '') + (pCount > 0 ? (' · রোগী: ' + pCount) : '');
 
           if (chiefTab === 'plots') {
             var html = '';
@@ -11774,6 +11806,17 @@
             entity.x = POND.cx + dx * factor * (POND.rx + entity.r * 0.45);
             entity.y = POND.cy + dy * factor * (POND.ry + entity.r * 0.45);
           }
+          for (var op = 0; op < outerPonds.length; op++) {
+            var opd = outerPonds[op];
+            var odx = (entity.x - opd.cx) / (opd.rx + entity.r * 0.45);
+            var ody = (entity.y - opd.cy) / (opd.ry + entity.r * 0.45);
+            var od = Math.hypot(odx, ody);
+            if (od < 1) {
+              var of = 1 / Math.max(0.001, od);
+              entity.x = opd.cx + odx * of * (opd.rx + entity.r * 0.45);
+              entity.y = opd.cy + ody * of * (opd.ry + entity.r * 0.45);
+            }
+          }
         }
 
         function getCitizenHomeBuilding(cit) {
@@ -13054,11 +13097,15 @@
             }
           }
 
-          // Wild Animals spawning & AI (deer & boar roaming away from house)
+          // Family household growth & progressive map expansion milestones
+          growFamiliesTick(dt);
+          checkMapExpansionMilestone();
+
+          // Wild Animals spawning & AI (deer, boar & fowl day and night across hunting grounds)
           animalSpawnTimer -= dt;
-          if (!isNight && animalSpawnTimer <= 0 && animals.length < 5) {
+          if (animalSpawnTimer <= 0 && animals.length < (5 + mapTier * 3)) {
             spawnWildAnimal();
-            animalSpawnTimer = 11 + Math.random() * 6;
+            animalSpawnTimer = 9.5 + Math.random() * 5.5;
           }
           for (var ai = animals.length - 1; ai >= 0; ai--) {
             var an = animals[ai];
@@ -13719,9 +13766,12 @@
                   removeBullet = true;
                   if (anH.hp <= 0) {
                     sfx.kill();
-                    pickups.push({ x: anH.x - 8, y: anH.y, kind: 'meat', value: anH.meatDrop, bob: 0, life: 28 });
-                    pickups.push({ x: anH.x + 8, y: anH.y, kind: 'coin', value: anH.coinDrop, bob: 1.5, life: 28 });
-                    spawnFloatText(anH.x, anH.y - 16, '+' + anH.meatDrop + ' মাংস', '#f2b89a');
+                    pickups.push({ x: anH.x - 10, y: anH.y, kind: 'meat', value: anH.meatDrop, bob: 0, life: 32 });
+                    pickups.push({ x: anH.x + 10, y: anH.y, kind: 'coin', value: anH.coinDrop, bob: 1.5, life: 32 });
+                    if (anH.clothDrop > 0) {
+                      pickups.push({ x: anH.x, y: anH.y + 10, kind: 'cloth', value: anH.clothDrop, bob: 2.6, life: 32 });
+                    }
+                    spawnFloatText(anH.x, anH.y - 16, '+' + anH.meatDrop + ' মাংস' + (anH.clothDrop > 0 ? (' · +' + anH.clothDrop + ' কাপড়') : ''), '#f2b89a');
                     animals.splice(aj, 1);
                   } else {
                     sfx.animalHit();
@@ -14172,6 +14222,10 @@
                 meat += pk.value;
                 sfx.harvest();
                 spawnFloatText(pk.x, pk.y - 12, '+' + pk.value + ' মাংস', '#f2b498');
+              } else if (pk.kind === 'cloth') {
+                cloth += pk.value;
+                sfx.harvest();
+                spawnFloatText(pk.x, pk.y - 12, '+' + pk.value + ' কাপড়', '#e6d8b4');
               } else {
                 coins += pk.value;
                 totalCoinsEarned += pk.value;
@@ -14280,14 +14334,14 @@
           var sMins = Math.floor(sRemain / 60);
           var sSecs = sRemain % 60;
           var seasonTimeStr = sMins + ':' + (sSecs < 10 ? '0' + sSecs : sSecs);
-          var key = [coins, wood, cloth, warehouse.cloth, medicine, settlers.length, tenantRequests.length, pCount, unreadMail, openMail, payrollDue, guardStrike, caravan.phase, Math.ceil(player.hp), Math.ceil(hunger), Math.ceil(houseHp), houseRuined, getBagCount(), fc, meat, wc, ownedCount, dayNum, isNight, timeStr, sObj.id, seasonTimeStr, stormActive, getBuiltCanalsCount(), warmGearOwned, ammoStr, equippedGun, gun.level, weaponActive, scene].join('|');
+          var key = [coins, wood, cloth, warehouse.cloth, medicine, settlers.length, getTotalPopulation(), mapTier, tenantRequests.length, pCount, unreadMail, openMail, payrollDue, guardStrike, caravan.phase, Math.ceil(player.hp), Math.ceil(hunger), Math.ceil(houseHp), houseRuined, getBagCount(), fc, meat, wc, ownedCount, dayNum, isNight, timeStr, sObj.id, seasonTimeStr, stormActive, getBuiltCanalsCount(), warmGearOwned, ammoStr, equippedGun, gun.level, weaponActive, scene].join('|');
           if (key === lastHudKey) return;
           lastHudKey = key;
 
           hudCoins.textContent = String(coins);
           if (hudWood) hudWood.textContent = String(wood);
           if (hudCloth) hudCloth.textContent = String(warehouse.cloth + cloth);
-          if (hudSettlerCount) hudSettlerCount.textContent = String(settlers.length) + (tenantRequests.length > 0 ? (' +' + tenantRequests.length) : '') + (pCount > 0 ? '!' : '');
+          if (hudSettlerCount) hudSettlerCount.textContent = String(getTotalPopulation()) + (tenantRequests.length > 0 ? (' +' + tenantRequests.length) : '') + (pCount > 0 ? '!' : '');
           if (hudMailCount) {
             hudMailCount.textContent = unreadMail > 0 ? (unreadMail + '!') : String(openMail);
             hudMailCount.style.color = unreadMail > 0 ? '#ffd966' : '';
@@ -14481,6 +14535,23 @@
               ctx.arc(lp.x - 1, lp.y + sway - 1, 1.5, 0, Math.PI * 2);
               ctx.fill();
             }
+          }
+
+          // Expanded outer sector ponds
+          for (var opi = 0; opi < outerPonds.length; opi++) {
+            var opd = outerPonds[opi];
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(opd.cx, opd.cy, opd.rx, opd.ry, 0, 0, Math.PI * 2);
+            var og = ctx.createRadialGradient(opd.cx, opd.cy, 12, opd.cx, opd.cy, opd.rx);
+            og.addColorStop(0, nightF > 0.3 ? '#1e3c4e' : '#2f6574');
+            og.addColorStop(1, nightF > 0.3 ? '#2c4a46' : '#56785e');
+            ctx.fillStyle = og;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(38, 52, 42, 0.5)';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            ctx.restore();
           }
 
           // Pond shoreline boulders
@@ -16057,6 +16128,38 @@
             ctx.moveTo(12.5, 6.2);
             ctx.lineTo(16, 8.2);
             ctx.stroke();
+          } else if (an.kind === 'fowl') {
+            // Wild forest fowl (বনমোরগ)
+            ctx.fillStyle = an.hitFlash > 0 ? '#f4b59c' : '#8b4e32';
+            ctx.beginPath();
+            ctx.ellipse(-1, 0, 8.5, 6.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // Tail plumage
+            ctx.fillStyle = '#2d4c46';
+            ctx.beginPath();
+            ctx.ellipse(-9, Math.sin(time * 9 + an.homeX) * 1.4, 5.2, 3.0, -0.25, 0, Math.PI * 2);
+            ctx.fill();
+            // Golden wing accent
+            ctx.fillStyle = '#c88c44';
+            ctx.beginPath();
+            ctx.ellipse(0, -3.5, 4.8, 2.2, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+            // Head, red comb & beak
+            ctx.fillStyle = '#a8643a';
+            ctx.beginPath();
+            ctx.arc(7.5, 0, 4.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#d63e32';
+            ctx.beginPath();
+            ctx.arc(7.8, -4.0, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#e5bd5a';
+            ctx.beginPath();
+            ctx.moveTo(11.2, -1.6);
+            ctx.lineTo(14.6, 0);
+            ctx.lineTo(11.2, 1.6);
+            ctx.closePath();
+            ctx.fill();
           } else {
             // Wild Boar
             // Curled tail
@@ -16723,6 +16826,34 @@
             ctx.fillText(st.chatBubble, st.x, by + 9.2);
             ctx.restore();
           }
+
+          // Visible household family members near their assigned home (daytime outdoor)
+          if (Array.isArray(st.familyMembers) && st.familyMembers.length > 0 && typeof st.plotId === 'number' && st.plotId >= 0 && chiefPlots[st.plotId] && chiefPlots[st.plotId].buildingType) {
+            var hCp = chiefPlots[st.plotId];
+            var hCx = hCp.x + hCp.w * 0.5;
+            var hCy = hCp.y + hCp.h + 8;
+            for (var fmi = 0; fmi < st.familyMembers.length; fmi++) {
+              var fm = st.familyMembers[fmi];
+              var fSwayX = Math.sin(time * (fm.kind === 'child' ? 2.4 : 1.1) + (fm.bobPhase || fmi)) * (fm.kind === 'child' ? 9 : 4);
+              var fSwayY = Math.cos(time * (fm.kind === 'child' ? 1.9 : 0.9) + (fm.bobPhase || fmi)) * 2.5;
+              var fx = hCx + (fm.ox || 0) + fSwayX;
+              var fy = hCy + (fm.oy || 18) + fSwayY;
+              var fr = fm.kind === 'child' ? 5.2 : 6.6;
+              ctx.save();
+              ctx.translate(fx, fy);
+              ctx.fillStyle = 'rgba(0,0,0,0.22)';
+              ctx.beginPath(); ctx.ellipse(1, 4, fr * 1.15, fr * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = fm.coatColor || '#b85c6e';
+              roundRectPath(ctx, -fr, -fr * 1.15, fr * 2, fr * 2.1, fr * 0.7);
+              ctx.fill();
+              ctx.strokeStyle = '#241c14'; ctx.lineWidth = 0.9; ctx.stroke();
+              ctx.fillStyle = '#d8ae86';
+              ctx.beginPath(); ctx.arc(0, -fr * 0.35, fr * 0.72, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = fm.hairColor || '#241c17';
+              ctx.beginPath(); ctx.arc(0, -fr * 0.65, fr * 0.62, Math.PI, Math.PI * 2); ctx.fill();
+              ctx.restore();
+            }
+          }
         }
 
         function drawMinimap() {
@@ -16738,11 +16869,17 @@
           mmCtx.fillStyle = '#6c5a42';
           mmCtx.fillRect(0, CARAVAN_POST.y * sy - 2, mw, 4);
           mmCtx.fillRect((640 + OX) * sx - 2, 260 * sy, 4, (WORLD_H - 360) * sy);
-          // Pond
+          // Pond + outer expansion ponds
           mmCtx.fillStyle = '#386f80';
           mmCtx.beginPath();
           mmCtx.ellipse(POND.cx * sx, POND.cy * sy, POND.rx * sx, POND.ry * sy, 0, 0, Math.PI * 2);
           mmCtx.fill();
+          for (var mop = 0; mop < outerPonds.length; mop++) {
+            var mopd = outerPonds[mop];
+            mmCtx.beginPath();
+            mmCtx.ellipse(mopd.cx * sx, mopd.cy * sy, mopd.rx * sx, mopd.ry * sy, 0, 0, Math.PI * 2);
+            mmCtx.fill();
+          }
           // Starter house & plots
           mmCtx.fillStyle = '#a87d4c';
           mmCtx.fillRect(HOUSE.x * sx, HOUSE.y * sy, HOUSE.w * sx, HOUSE.h * sy);
@@ -16825,7 +16962,8 @@
           }
 
           var flicker = Math.sin(time * 7.5) * 4 + Math.cos(time * 12.1) * 2.5;
-          punchRadial(player.x, player.y, 185 + flicker, 0.96);
+          // Brighter warm portable lantern halo so player can farm, build, repair & hunt clearly at night
+          punchRadial(player.x, player.y, 245 + flicker, 0.99);
           punchRadial(HOUSE.lanternX, HOUSE.lanternY, 175 + flicker, 0.92);
           punchRadial(HOUSE.x + 52, HOUSE.y + HOUSE.h - 10, 88, 0.65);
           punchRadial(HOUSE.x + HOUSE.w - 52, HOUSE.y + HOUSE.h - 10, 88, 0.65);
@@ -17873,6 +18011,13 @@
               ctx.beginPath();
               ctx.arc(pk.x - 1, py, 2.3, 0, Math.PI * 2);
               ctx.fill();
+            } else if (pk.kind === 'cloth') {
+              ctx.fillStyle = '#efe2c0';
+              roundRectPath(ctx, pk.x - 6.5, py - 5, 13, 10, 3);
+              ctx.fill();
+              ctx.strokeStyle = '#8b6f4a';
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
             } else {
               ctx.fillStyle = '#d9a441';
               ctx.beginPath();
