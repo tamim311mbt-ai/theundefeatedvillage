@@ -235,6 +235,26 @@
       margin-left: 2px;
     }
 
+    .phase-cue-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border: 1px solid rgba(154, 212, 128, 0.36);
+      background: rgba(34, 56, 30, 0.72);
+      color: #d7f2c2;
+    }
+
+    .phase-cue-badge.night {
+      border-color: rgba(235, 134, 114, 0.48);
+      background: rgba(58, 28, 34, 0.78);
+      color: #ffd0c4;
+    }
+
     .hud-sep {
       width: 1px;
       height: 16px;
@@ -2176,6 +2196,11 @@
         font-size: 9.5px;
       }
 
+      .phase-cue-badge {
+        font-size: 9.5px;
+        padding: 1px 5px;
+      }
+
       .hud-phase {
         flex-wrap: wrap;
         row-gap: 3px;
@@ -2396,6 +2421,7 @@
       </span>
       <span class="phase-timer tabular" id="hudTimer">3:00</span>
       <span class="season-badge tabular" id="hudSeasonBadge" title="বর্তমান ঋতু ও অবশিষ্ট সময় (প্রতি ঋতু ২০ মিনিট)"><span id="hudSeasonText">☀ গ্রীষ্ম</span><span class="season-timer" id="hudSeasonTimer">20:00</span></span>
+      <span class="phase-cue-badge day tabular" id="hudPhaseCue">দিন: প্রাণী শিকারে ট্যাপ করুন</span>
       <span class="scale-badge calm tabular" id="hudScaleBadge" title="দিনের সাথে জম্বির শক্তি ও সংখ্যা বৃদ্ধি পায়">জম্বি স্বাভাবিক</span>
       <div class="phase-bar-track"><div class="phase-bar-fill" id="hudPhaseBar"></div></div>
     </div>
@@ -3509,6 +3535,7 @@
         var hudHouseBar = document.getElementById('hudHouseBar');
         var hudBag = document.getElementById('hudBag');
         var hudPhaseText = document.getElementById('hudPhaseText');
+        var hudPhaseCue = document.getElementById('hudPhaseCue');
         var hudTimer = document.getElementById('hudTimer');
         var hudPhaseBar = document.getElementById('hudPhaseBar');
         var hudSeasonBadge = document.getElementById('hudSeasonBadge');
@@ -4851,16 +4878,17 @@
           tr.regrowAt = Date.now() + dur;
         }
         function shootAtAnimal(an) {
-          if (!an || scene !== 'OUTDOOR') return false;
-          var engRange = Math.max(240, getPlayerEngageRange());
+          if (!an || scene !== 'OUTDOOR' || isNight) return false;
+          var engRange = Math.max(460, getPlayerEngageRange() * 1.45);
           if (dist(player.x, player.y, an.x, an.y) > engRange) {
             autoWalkTarget = { x: an.x, y: an.y, interact: { kind: 'hunt_animal', animal: an, x: an.x, y: an.y } };
             return false;
           }
           player.angle = Math.atan2(an.y - player.y, an.x - player.x);
-          huntEngageTimer = 2.4;
+          huntEngageTimer = 1.6;
           combatEngaged = true;
-          combatGraceTimer = 0.6;
+          combatGraceTimer = 0.5;
+          if (fireCooldown > 0.08) fireCooldown = 0;
           fireRifle();
           return true;
         }
@@ -6149,7 +6177,7 @@
           return {
             mode: targetCid === '__ASSEMBLY__' ? 'OFFICE_ASSEMBLY' : 'DIRECT_CITIZEN',
             day: dayNum,
-            phase: isNight ? 'রাত (কারফিউ — সর্দার দিন-রাত কাজ ও শিকার করতে পারেন)' : 'দিন (চাষ, মাছ ধরা, কাঠ কাটা ও শিকার চালু)',
+            phase: isNight ? 'রাত (অটো জম্বি প্রতিরক্ষা · কারফিউ · শিকার বিরতি)' : 'দিন (প্রাণী শিকারে ট্যাপ করুন · চাষ, মাছ ও কাঠ চালু)',
             phaseRemainingSec: phaseRemSec,
             season: {
               index: seasonIndex,
@@ -8918,7 +8946,7 @@
               horse.x = hPushTmp.x;
               horse.y = hPushTmp.y;
               for (var aiFix = 0; aiFix < animals.length; aiFix++) {
-                pushOutOfAllBuildings(animals[aiFix], 4);
+                pushOutOfAllBuildings(animals[aiFix], 8);
                 pushOutOfPond(animals[aiFix]);
               }
             }
@@ -9218,9 +9246,12 @@
         }
 
         function screenToWorld(sx, sy) {
+          var rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null;
+          var cx = rect && rect.width > 0 ? (sx - rect.left) * (view.w / rect.width) : sx;
+          var cy = rect && rect.height > 0 ? (sy - rect.top) * (view.h / rect.height) : sy;
           return {
-            x: (sx - view.offX) / view.scale,
-            y: (sy - view.offY) / view.scale
+            x: (cx - view.offX) / view.scale,
+            y: (cy - view.offY) / view.scale
           };
         }
 
@@ -9345,10 +9376,14 @@
             }
             return;
           }
-          // Outdoors: clicking directly on a nearby interactable works during day when safe
-          if (!isNight && zombies.length === 0) {
+          // Outdoors: daytime direct click/tap hunts wildlife immediately anywhere on screen; nearby interactables work when safe
+          if (!isNight) {
             var hitTarget = findInteractableAtPoint(wp.x, wp.y);
-            if (hitTarget && dist(player.x, player.y, hitTarget.x, hitTarget.y) < 120) {
+            if (hitTarget && hitTarget.kind === 'hunt_animal') {
+              interactWithTarget(hitTarget);
+              return;
+            }
+            if (zombies.length === 0 && hitTarget && dist(player.x, player.y, hitTarget.x, hitTarget.y) < 120) {
               interactWithTarget(hitTarget);
               return;
             }
@@ -13257,22 +13292,24 @@
             }
           }
 
-          // Check nearby outdoor wild animals for 24/7 hunting
-          var huntRange = Math.max(220, getPlayerEngageRange() * 0.85);
-          for (var ahi = 0; ahi < animals.length; ahi++) {
-            var han = animals[ahi];
-            var had = dist(player.x, player.y, han.x, han.y);
-            if (had < huntRange && had < bestDist + 90 && (!best || best.kind === 'tree_chop')) {
-              best = {
-                kind: 'hunt_animal',
-                animal: han,
-                x: han.x,
-                y: han.y - 12,
-                label: 'শিকার করুন — ' + (han.name || 'বন্য প্রাণী'),
-                shortLabel: 'শিকার',
-                ready: true
-              };
-              bestDist = had;
+          // Check nearby outdoor wild animals for daytime hunting only
+          if (!isNight && zombies.length === 0) {
+            var huntRange = Math.max(240, getPlayerEngageRange() * 0.9);
+            for (var ahi = 0; ahi < animals.length; ahi++) {
+              var han = animals[ahi];
+              var had = dist(player.x, player.y, han.x, han.y);
+              if (had < huntRange && had < bestDist + 90 && (!best || best.kind === 'tree_chop')) {
+                best = {
+                  kind: 'hunt_animal',
+                  animal: han,
+                  x: han.x,
+                  y: han.y - 12,
+                  label: 'শিকার করুন — ' + (han.name || 'বন্য প্রাণী'),
+                  shortLabel: 'শিকার',
+                  ready: true
+                };
+                bestDist = had;
+              }
             }
           }
 
@@ -13652,10 +13689,20 @@
               return { kind: 'talk_citizen', cid: talkTap[tti].cid, x: tc.x, y: tc.y };
             }
           }
-          for (var hti = 0; hti < animals.length; hti++) {
-            var hAn = animals[hti];
-            if (dist(wx, wy, hAn.x, hAn.y) <= hAn.r + 22) {
-              return { kind: 'hunt_animal', animal: hAn, x: hAn.x, y: hAn.y };
+          if (!isNight) {
+            var animalTapPad = clamp(24 / Math.max(0.42, view.scale || 1), 22, 44);
+            var bestAnimal = null;
+            var bestAnimalD = 99999;
+            for (var hti = 0; hti < animals.length; hti++) {
+              var hAn = animals[hti];
+              var hD = dist(wx, wy, hAn.x, hAn.y);
+              if (hD <= (hAn.r || 14) + animalTapPad && hD < bestAnimalD) {
+                bestAnimal = hAn;
+                bestAnimalD = hD;
+              }
+            }
+            if (bestAnimal) {
+              return { kind: 'hunt_animal', animal: bestAnimal, x: bestAnimal.x, y: bestAnimal.y };
             }
           }
           for (var tri = 0; tri < trees.length; tri++) {
@@ -14089,6 +14136,10 @@
           var scale = getDayZombieScale(dayNum);
           isNight = true;
           phaseTime = 0;
+          huntEngageTimer = 0;
+          if (autoWalkTarget && autoWalkTarget.interact && autoWalkTarget.interact.kind === 'hunt_animal') {
+            autoWalkTarget = null;
+          }
           zombiesSpawnedTonight = 0;
           nightZombieQuota = scale.quota;
           nightSpawnTimer = 0.7;
@@ -15616,15 +15667,31 @@
           if (Math.hypot(mx, my) > 0.05) {
             autoWalkTarget = null;
           } else if (autoWalkTarget) {
-            var adx = autoWalkTarget.x - player.x;
-            var ady = autoWalkTarget.y - player.y;
-            var ad = Math.hypot(adx, ady);
-            if (ad < 48) {
-              interactWithTarget(autoWalkTarget.interact);
-              autoWalkTarget = null;
-            } else {
-              mx = adx / ad;
-              my = ady / ad;
+            if (autoWalkTarget.interact && autoWalkTarget.interact.kind === 'hunt_animal') {
+              var trackAn = autoWalkTarget.interact.animal;
+              if (isNight || !trackAn || animals.indexOf(trackAn) === -1) {
+                autoWalkTarget = null;
+              } else {
+                autoWalkTarget.x = trackAn.x;
+                autoWalkTarget.y = trackAn.y;
+                var shootReach = Math.max(440, getPlayerEngageRange() * 1.35);
+                if (dist(player.x, player.y, trackAn.x, trackAn.y) <= shootReach) {
+                  interactWithTarget(autoWalkTarget.interact);
+                  autoWalkTarget = null;
+                }
+              }
+            }
+            if (autoWalkTarget) {
+              var adx = autoWalkTarget.x - player.x;
+              var ady = autoWalkTarget.y - player.y;
+              var ad = Math.hypot(adx, ady);
+              if (ad < 48) {
+                interactWithTarget(autoWalkTarget.interact);
+                autoWalkTarget = null;
+              } else {
+                mx = adx / ad;
+                my = ady / ad;
+              }
             }
           }
 
@@ -15761,15 +15828,26 @@
             horse.y = clamp(hObj.y, 50, WORLD_H - 44);
           }
 
-          // Wild Animals spawning & AI (deer, boar & fowl day and night across hunting grounds)
-          animalSpawnTimer -= dt;
-          if (animalSpawnTimer <= 0 && animals.length < (5 + mapTier * 3)) {
-            spawnWildAnimal();
-            animalSpawnTimer = 9.5 + Math.random() * 5.5;
+          // Wild Animals spawning & AI (daytime hunting wildlife; paused at night with sliding building collision)
+          var animalObsRects = getNpcObstacleRects(8);
+          if (!isNight) {
+            animalSpawnTimer -= dt;
+            if (animalSpawnTimer <= 0 && animals.length < (5 + mapTier * 3)) {
+              spawnWildAnimal();
+              animalSpawnTimer = 9.5 + Math.random() * 5.5;
+            }
           }
           for (var ai = animals.length - 1; ai >= 0; ai--) {
             var an = animals[ai];
             if (an.hitFlash > 0) an.hitFlash -= dt;
+            if (isNight) {
+              an.fleeTimer = 0;
+              an.x = clamp(an.x, 52, WORLD_W - 52);
+              an.y = clamp(an.y, 64, WORLD_H - 52);
+              pushOutOfPond(an);
+              pushOutOfAllBuildings(an, 8);
+              continue;
+            }
             if (an.fleeTimer > 0) an.fleeTimer -= dt;
             var dToP = dist(an.x, an.y, player.x, player.y);
             if (an.kind === 'deer' && dToP < 120) {
@@ -15791,23 +15869,23 @@
               anMoveAng = an.angle;
               an.walkPhase += dt * 6;
             }
-            // Separate X then Y sliding so animals glide cleanly around building walls
+            // Sliding-vector collision around buildings & ponds so wildlife never hides inside houses
             var prevAX = an.x, prevAY = an.y;
-            an.x += Math.cos(anMoveAng) * anMoveSpd * dt;
-            if (pushOutOfAllBuildings(an, 4)) an.angle = Math.atan2(an.y - prevAY, an.x - prevAX) + 0.6;
-            an.y += Math.sin(anMoveAng) * anMoveSpd * dt;
-            if (pushOutOfAllBuildings(an, 4)) an.angle += Math.PI * 0.55;
-            // Keep animals roaming away from house & pond
+            moveAndSlideNpc(an, Math.cos(anMoveAng) * anMoveSpd * dt, Math.sin(anMoveAng) * anMoveSpd * dt, animalObsRects);
+            var anMoved = Math.hypot(an.x - prevAX, an.y - prevAY);
+            if (anMoved < anMoveSpd * dt * 0.35) {
+              an.angle = anMoveAng + (Math.random() < 0.5 ? 1.15 : -1.15);
+            }
+            // Keep animals roaming away from central house & farm courtyard
             if (dist(an.x, an.y, HOUSE.doorX, HOUSE.doorY) < 200) {
               var ah = Math.atan2(an.y - HOUSE.doorY, an.x - HOUSE.doorX);
               an.angle = ah;
-              an.x += Math.cos(ah) * an.speed * 0.6 * dt;
-              an.y += Math.sin(ah) * an.speed * 0.6 * dt;
+              moveAndSlideNpc(an, Math.cos(ah) * an.speed * 0.6 * dt, Math.sin(ah) * an.speed * 0.6 * dt, animalObsRects);
             }
             an.x = clamp(an.x, 52, WORLD_W - 52);
             an.y = clamp(an.y, 64, WORLD_H - 52);
             pushOutOfPond(an);
-            pushOutOfAllBuildings(an, 4);
+            pushOutOfAllBuildings(an, 8);
           }
 
           // Hireable Workers AI (Farmer & Guard) — daytime work, night curfew shelter & extended guard patrol
@@ -16311,15 +16389,17 @@
           }
           if (hurtVignette > 0) hurtVignette = Math.max(0, hurtVignette - dt * 1.8);
 
-          // Zombie-proximity auto-draw + 24/7 hunting engagement (holstered when idle & safe)
-          if (huntEngageTimer > 0) huntEngageTimer = Math.max(0, huntEngageTimer - dt);
+          // Nighttime auto-zombie defense + daytime click-to-hunt engagement (holstered when idle & safe)
+          if (isNight) huntEngageTimer = 0;
+          else if (huntEngageTimer > 0) huntEngageTimer = Math.max(0, huntEngageTimer - dt);
+          var huntEngagedNow = !isNight && huntEngageTimer > 0;
           var engageRange = getPlayerEngageRange();
           var nearestEngageZ = scene === 'OUTDOOR' ? getNearestEngageZombie(engageRange) : null;
-          if (scene !== 'OUTDOOR' || (zombies.length === 0 && huntEngageTimer <= 0)) {
+          if (scene !== 'OUTDOOR' || (zombies.length === 0 && !huntEngagedNow)) {
             combatEngaged = false;
             combatGraceTimer = 0;
             touchFire = false;
-          } else if (nearestEngageZ || huntEngageTimer > 0) {
+          } else if (nearestEngageZ || huntEngagedNow) {
             if (!combatEngaged) {
               var drawGunId = getCombatGunId();
               if (equippedGun !== drawGunId) {
@@ -16462,11 +16542,13 @@
               }
             }
 
-            // Player bullets can also hunt wild animals (deer/boar)
-            if (!hitZombie && !b.fromTurret) {
+            // Player bullets hunt wild animals during daytime only (night is auto zombie defense)
+            if (!hitZombie && !b.fromTurret && !isNight) {
               for (var aj = animals.length - 1; aj >= 0; aj--) {
                 var anH = animals[aj];
-                if (dist(b.x, b.y, anH.x, anH.y) <= anH.r + 7) {
+                var midBX = (b.prevX + b.x) * 0.5;
+                var midBY = (b.prevY + b.y) * 0.5;
+                if (dist(b.x, b.y, anH.x, anH.y) <= anH.r + 10 || dist(midBX, midBY, anH.x, anH.y) <= anH.r + 10) {
                   anH.hp -= b.damage;
                   anH.hitFlash = 0.14;
                   anH.fleeTimer = 3.0;
@@ -17084,6 +17166,10 @@
           hudWorkerCount.textContent = String(wc);
           hudGunCount.textContent = ownedCount + '/' + GUN_ORDER.length;
           hudPhaseText.textContent = (isNight ? 'রাত ' : 'দিন ') + dayNum;
+          if (hudPhaseCue) {
+            hudPhaseCue.textContent = isNight ? 'রাত: অটো জম্বি প্রতিরক্ষা' : 'দিন: প্রাণী শিকারে ট্যাপ করুন';
+            hudPhaseCue.classList.toggle('night', !!isNight);
+          }
           hudTimer.textContent = timeStr;
           if (hudSeasonText) hudSeasonText.textContent = (stormActive ? '⛈ ' : (sObj.icon + ' ')) + sObj.name + (stormActive ? ' (ঝড়)' : '');
           if (hudSeasonTimer) hudSeasonTimer.textContent = seasonTimeStr;
