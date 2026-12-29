@@ -4443,25 +4443,232 @@
           }
         }
 
-        function speakBanglaText(text) {
-          if (!aiSettings.speakReplies || !text) return;
+        var ttsQueueToken = 0;
+        var ttsVoicesLoadedOnce = false;
+        var ttsVoicesWaitTimer = null;
+        var ttsUserGestureUnlocked = false;
+        var ttsPendingText = '';
+        var emojiStripRegex = null;
+        try {
+          emojiStripRegex = new RegExp('[\\p{Extended_Pictographic}\\p{Emoji_Presentation}\\uFE0F\\u200D]', 'gu');
+        } catch (rxErr) {
+          emojiStripRegex = /[\uD83C-\uDBFF\uDC00-\uDFFF\u2600-\u27BF\uFE0F\u200D]+/g;
+        }
+
+        function unlockSpeechOnGesture() {
+          ttsUserGestureUnlocked = true;
+          if (ttsPendingText && aiSettings.speakReplies) {
+            var queued = ttsPendingText;
+            ttsPendingText = '';
+            speakBanglaText(queued, { fromGesture: true });
+          }
+        }
+        try {
+          document.addEventListener('pointerdown', unlockSpeechOnGesture, { once: true, passive: true });
+          document.addEventListener('touchstart', unlockSpeechOnGesture, { once: true, passive: true });
+          document.addEventListener('keydown', unlockSpeechOnGesture, { once: true, passive: true });
+        } catch (evErr) {}
+
+        function stopBanglaSpeech() {
+          ttsQueueToken++;
+          ttsPendingText = '';
+          if (ttsVoicesWaitTimer) {
+            clearTimeout(ttsVoicesWaitTimer);
+            ttsVoicesWaitTimer = null;
+          }
           try {
-            if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') return;
-            window.speechSynthesis.cancel();
-            var ut = new SpeechSynthesisUtterance(String(text));
-            ut.lang = 'bn-BD';
-            ut.rate = 0.96;
-            ut.pitch = 1.0;
-            var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-            for (var vi = 0; vi < voices.length; vi++) {
-              if (voices[vi] && /^bn/i.test(voices[vi].lang || '')) {
-                ut.voice = voices[vi];
-                ut.lang = voices[vi].lang;
-                break;
+            if (window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
+              window.speechSynthesis.cancel();
+            }
+          } catch (e) {}
+        }
+
+        function cleanTextForSpeech(raw) {
+          var s = String(raw || '').trim();
+          if (!s) return '';
+          // If raw looks like JSON, try extracting spoken reply_bn
+          if ((s.charAt(0) === '{' || s.indexOf('"reply_bn"') !== -1)) {
+            try {
+              var parsed = JSON.parse(s);
+              if (parsed && typeof parsed.reply_bn === 'string') {
+                s = parsed.reply_bn;
+              }
+            } catch (je) {
+              var mReply = s.match(/"reply_bn"\s*:\s*"((?:\\.|[^"\\])*)"/);
+              if (mReply && mReply[1]) {
+                s = mReply[1].replace(/\\"/g, '"').replace(/\\n/g, ' ');
               }
             }
-            window.speechSynthesis.speak(ut);
-          } catch (e) {}
+          }
+          // Strip code fences, inline code, links, URLs, markdown, and leftover JSON punctuation
+          s = s.replace(/```[\s\S]*?```/g, ' ');
+          s = s.replace(/`([^`]*)`/g, '$1');
+          s = s.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+          s = s.replace(/https?:\/\/\S+/gi, ' ');
+          s = s.replace(/[{}[\]"]/g, ' ');
+          s = s.replace(/\b(reply_bn|advice_bn|speaker|actions|commandType|targetPos|note_bn)\s*:/gi, ' ');
+          s = s.replace(/[*_~#>|]+/g, ' ');
+          s = s.replace(/^\s*[-•·]\s+/gm, ' ');
+          if (emojiStripRegex) s = s.replace(emojiStripRegex, ' ');
+          s = s.replace(/\s+/g, ' ').trim();
+          return s;
+        }
+
+        function splitBanglaIntoChunks(text) {
+          var maxLen = 135;
+          var parts = text.replace(/([।.!?;:\n]+)\s+/g, '$1\u0000').split('\u0000');
+          var chunks = [];
+          for (var i = 0; i < parts.length; i++) {
+            var seg = parts[i].trim();
+            if (!seg) continue;
+            if (seg.length <= maxLen) {
+              chunks.push(seg);
+              continue;
+            }
+            var subParts = seg.replace(/([,،—]+)\s+/g, '$1\u0000').split('\u0000');
+            var buf = '';
+            for (var j = 0; j < subParts.length; j++) {
+              var sp = subParts[j].trim();
+              if (!sp) continue;
+              if ((buf + ' ' + sp).trim().length <= maxLen) {
+                buf = (buf + ' ' + sp).trim();
+              } else {
+                if (buf) chunks.push(buf);
+                if (sp.length <= maxLen) {
+                  buf = sp;
+                } else {
+                  var words = sp.split(/\s+/);
+                  var wb = '';
+                  for (var w = 0; w < words.length; w++) {
+                    if ((wb + ' ' + words[w]).trim().length <= maxLen) {
+                      wb = (wb + ' ' + words[w]).trim();
+                    } else {
+                      if (wb) chunks.push(wb);
+                      wb = words[w];
+                    }
+                  }
+                  buf = wb;
+                }
+              }
+            }
+            if (buf) chunks.push(buf);
+          }
+          return chunks.length ? chunks : (text ? [text] : []);
+        }
+
+        function pickBanglaVoice(voices) {
+          if (!voices || !voices.length) return null;
+          var exactBd = null;
+          var exactIn = null;
+          var anyBn = null;
+          for (var vi = 0; vi < voices.length; vi++) {
+            var v = voices[vi];
+            if (!v) continue;
+            var lang = String(v.lang || '').replace(/_/g, '-').toLowerCase();
+            var name = String(v.name || '').toLowerCase();
+            if (lang === 'bn-bd' && !exactBd) exactBd = v;
+            else if (lang === 'bn-in' && !exactIn) exactIn = v;
+            else if ((lang.indexOf('bn-') === 0 || lang === 'bn' || name.indexOf('bengali') !== -1 || name.indexOf('bangla') !== -1) && !anyBn) anyBn = v;
+          }
+          return exactBd || exactIn || anyBn || null;
+        }
+
+        function speakBanglaText(text, opts) {
+          if (!aiSettings.speakReplies || !text) return;
+          if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
+            setVoiceStatus('এই ব্রাউজারে উত্তর শোনা (TTS) সমর্থিত নয়।');
+            return;
+          }
+          var cleaned = cleanTextForSpeech(text);
+          if (!cleaned) return;
+
+          if (opts && opts.fromGesture) ttsUserGestureUnlocked = true;
+          if (!ttsUserGestureUnlocked) {
+            ttsPendingText = cleaned;
+            setVoiceStatus('শুনতে একবার স্ক্রিনে বা "উত্তর শুনুন" বোতামে চাপুন।');
+            return;
+          }
+
+          stopBanglaSpeech();
+          var myToken = ttsQueueToken;
+
+          function beginSpeaking(voices) {
+            if (myToken !== ttsQueueToken || !aiSettings.speakReplies) return;
+            var list = Array.isArray(voices) ? voices : [];
+            if (!list.length) {
+              setVoiceStatus('এই ব্রাউজারে কোনো TTS ভয়েস পাওয়া যায়নি — লেখা পড়ে নিন।');
+              return;
+            }
+            var chosen = pickBanglaVoice(list);
+            if (!chosen) {
+              setVoiceStatus('বাংলা ভয়েস নেই — ডিফল্ট ভয়েসে পড়া হচ্ছে।');
+            }
+            var chunks = splitBanglaIntoChunks(cleaned);
+            var idx = 0;
+
+            function speakNext() {
+              if (myToken !== ttsQueueToken || !aiSettings.speakReplies || idx >= chunks.length) return;
+              var chunkText = chunks[idx++];
+              try {
+                var ut = new SpeechSynthesisUtterance(chunkText);
+                if (chosen) {
+                  ut.voice = chosen;
+                  ut.lang = chosen.lang || 'bn-BD';
+                } else {
+                  ut.lang = 'bn-BD';
+                }
+                ut.rate = 0.96;
+                ut.pitch = 1.0;
+                ut.onend = function () {
+                  if (myToken === ttsQueueToken) speakNext();
+                };
+                ut.onerror = function (err) {
+                  console.warn('[TTS] Utterance error:', err && err.error ? err.error : err);
+                  if (myToken === ttsQueueToken && (!err || err.error !== 'canceled')) {
+                    speakNext();
+                  }
+                };
+                if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === 'function') {
+                  window.speechSynthesis.resume();
+                }
+                window.speechSynthesis.speak(ut);
+              } catch (se) {
+                console.warn('[TTS] speak() failed:', se);
+              }
+            }
+            speakNext();
+          }
+
+          try {
+            var initialVoices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+            if (initialVoices && initialVoices.length > 0) {
+              ttsVoicesLoadedOnce = true;
+              beginSpeaking(initialVoices);
+              return;
+            }
+            if (!ttsVoicesLoadedOnce && typeof window.speechSynthesis.addEventListener === 'function') {
+              var handled = false;
+              var onVoicesReady = function () {
+                if (handled) return;
+                handled = true;
+                ttsVoicesLoadedOnce = true;
+                if (ttsVoicesWaitTimer) {
+                  clearTimeout(ttsVoicesWaitTimer);
+                  ttsVoicesWaitTimer = null;
+                }
+                try { window.speechSynthesis.removeEventListener('voiceschanged', onVoicesReady); } catch (re) {}
+                var loaded = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+                beginSpeaking(loaded);
+              };
+              window.speechSynthesis.addEventListener('voiceschanged', onVoicesReady);
+              ttsVoicesWaitTimer = setTimeout(onVoicesReady, 1200);
+            } else {
+              beginSpeaking(initialVoices || []);
+            }
+          } catch (e) {
+            console.warn('[TTS] Initialization failed:', e);
+            setVoiceStatus('উত্তর শোনানো যায়নি — এই ব্রাউজারে TTS পাওয়া যায়নি।');
+          }
         }
 
         function syncVoiceControlsUi() {
@@ -5685,6 +5892,7 @@
         function closeChatPanel(opts) {
           var wasAssemblyChat = (activeChatCid === '__ASSEMBLY__') && chatPanelOpen;
           stopChatVoiceInput();
+          stopBanglaSpeech();
           chatPanelOpen = false;
           chatBusy = false;
           if (chatPanelEl) chatPanelEl.classList.add('hidden');
@@ -5702,13 +5910,13 @@
             aiSettings.speakReplies = !aiSettings.speakReplies;
             saveAiSettings();
             syncVoiceControlsUi();
-            if (!aiSettings.speakReplies && window.speechSynthesis) {
-              try { window.speechSynthesis.cancel(); } catch (se) {}
+            if (!aiSettings.speakReplies) {
+              stopBanglaSpeech();
             } else {
               var h = chatHistories[activeChatCid];
               if (h && h.length) {
                 for (var hi = h.length - 1; hi >= 0; hi--) {
-                  if (h[hi].who === 'npc') { speakBanglaText(h[hi].text); break; }
+                  if (h[hi].who === 'npc') { speakBanglaText(h[hi].text, { fromGesture: true }); break; }
                 }
               }
             }
