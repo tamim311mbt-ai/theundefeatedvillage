@@ -1783,6 +1783,115 @@
       display: none;
     }
 
+    #officeQuickBar {
+      position: fixed;
+      top: calc(var(--hud-h) + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 5px 8px;
+      max-width: calc(100vw - 84px);
+      border-radius: 8px;
+      background: rgba(16, 22, 16, 0.92);
+      border: 1px solid rgba(229, 184, 86, 0.36);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      pointer-events: auto;
+    }
+
+    #officeQuickBar.hidden {
+      display: none;
+    }
+
+    .oq-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      min-height: 32px;
+      border-radius: 6px;
+      border: 1px solid rgba(235, 222, 196, 0.24);
+      background: rgba(34, 41, 30, 0.92);
+      color: #f4eee1;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+
+    .oq-btn:hover {
+      border-color: rgba(229, 184, 86, 0.72);
+      background: rgba(48, 56, 40, 0.96);
+    }
+
+    .oq-btn.mobile-accent {
+      background: linear-gradient(180deg, rgba(28, 78, 52, 0.96), rgba(19, 56, 37, 0.96));
+      border-color: rgba(74, 196, 126, 0.72);
+      color: #ebfff2;
+    }
+
+    .oq-btn.mobile-accent:hover {
+      border-color: #6ce89e;
+      background: linear-gradient(180deg, rgba(35, 96, 64, 0.98), rgba(24, 68, 45, 0.98));
+    }
+
+    .oq-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #e2f7ea;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .oq-badge.unread {
+      background: #28a764;
+      color: #ffffff;
+    }
+
+    .wa-subtabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 8px;
+      background: rgba(16, 34, 24, 0.92);
+      border-bottom: 1px solid rgba(114, 178, 128, 0.22);
+      flex-wrap: wrap;
+    }
+
+    .wa-subtab {
+      flex: 1 1 auto;
+      min-width: 84px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(180, 214, 190, 0.2);
+      background: rgba(22, 42, 30, 0.78);
+      color: #cbe2d2;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .wa-subtab.active {
+      background: rgba(40, 134, 82, 0.38);
+      border-color: #4dc482;
+      color: #ffffff;
+    }
+
     .upg-bar-track {
       width: 100%;
       height: 6px;
@@ -2629,6 +2738,13 @@
   <!-- Bangla Alert Toast Banner -->
   <div id="alertBanner" role="status" aria-live="polite"></div>
 
+  <!-- Always-Visible Chief's Office Quick Bar (Diary, Mobile, Assembly) -->
+  <div id="officeQuickBar" class="hidden" role="toolbar" aria-label="অফিসের দ্রুত কাজ">
+    <button class="oq-btn" id="oqDiaryBtn" type="button">📖 নাগরিক ডাইরি</button>
+    <button class="oq-btn mobile-accent" id="oqMobileBtn" type="button">📱 মোবাইল <span class="oq-badge tabular" id="oqMobileCount">0</span></button>
+    <button class="oq-btn" id="oqAssemblyBtn" type="button">🏛 সাধারণ সভা (<span class="tabular" id="oqAssemblyCount">0</span>)</button>
+  </div>
+
   <!-- Compact World Minimap -->
   <canvas id="minimapCanvas" width="132" height="86" aria-label="মানচিত্র"></canvas>
 
@@ -3216,7 +3332,8 @@
           door: { x: 340, y: 400, w: 74, h: 24 },
           desk: { x: 238, y: 74, w: 204, h: 74, cx: 340, cy: 111 },
           chair: { x: 316, y: 42, w: 48, h: 32, cx: 340, cy: 58 },
-          diary: { x: 296, y: 86, w: 54, h: 38, cx: 323, cy: 105 },
+          diary: { x: 266, y: 86, w: 54, h: 38, cx: 293, cy: 105 },
+          mobilePhone: { x: 370, y: 82, w: 48, h: 46, cx: 394, cy: 105 },
           assemblyPodium: { x: 472, y: 86, w: 92, h: 52, cx: 518, cy: 112 },
           noticeBoard: { x: 96, y: 42, w: 108, h: 34, cx: 150, cy: 59 },
           rug: { x: 160, y: 174, w: 360, h: 170, cx: 340, cy: 259 },
@@ -4758,6 +4875,7 @@
         };
         var chiefPanelOpen = false;
         var chiefTab = 'plots';
+        var mobileSubTab = 'chat';
         var tradePanelOpen = false;
         var tradeTab = 'warehouse';
         var lastChiefKey = '';
@@ -5321,6 +5439,12 @@
         var chatSendBtn = document.getElementById('chatSendBtn');
         var chatVoiceStatusEl = document.getElementById('chatVoiceStatus');
         var cpOpenMobileBtnEl = document.getElementById('cpOpenMobileBtn');
+        var officeQuickBarEl = document.getElementById('officeQuickBar');
+        var oqDiaryBtn = document.getElementById('oqDiaryBtn');
+        var oqMobileBtn = document.getElementById('oqMobileBtn');
+        var oqMobileCountEl = document.getElementById('oqMobileCount');
+        var oqAssemblyBtn = document.getElementById('oqAssemblyBtn');
+        var oqAssemblyCountEl = document.getElementById('oqAssemblyCount');
 
         function normalizeCitizenRole(rawRole, cp) {
           if (rawRole === 'farmer' || rawRole === 'weaver' || rawRole === 'shopkeeper' || rawRole === 'guard' || rawRole === 'medic' || rawRole === 'villager') {
@@ -8668,6 +8792,7 @@
           assemblyTimer = 0;
           officeExitingList = [];
           officeReturnScene = 'OUTDOOR';
+          mobileSubTab = 'chat';
           closeTurretPanel();
           closeWorkerPanel();
           closeGunPanel();
@@ -9856,11 +9981,11 @@
               return;
             }
           }
-          // Inside House, Warehouse, or Hospital: clicking directly on furniture/exit interacts cleanly anytime
+          // Inside House, Warehouse, Hospital, or Office: clicking directly on furniture/exit interacts cleanly anytime
           if (isInteriorScene()) {
             var hitInt = findInteractableAtPoint(wp.x, wp.y);
             if (hitInt) {
-              if (dist(player.x, player.y, hitInt.x, hitInt.y) < 130) {
+              if (hitInt.kind === 'office_mobile' || hitInt.kind === 'office_diary' || hitInt.kind === 'office_assembly' || dist(player.x, player.y, hitInt.x, hitInt.y) < 130) {
                 interactWithTarget(hitInt);
               } else {
                 autoWalkTarget = { x: hitInt.x, y: hitInt.y, interact: hitInt };
@@ -9922,7 +10047,8 @@
             var instantKinds = {
               enter_warehouse: true, warehouse: true, loom: true, caravan: true,
               chief_plot: true, lease_board: true, mailbox: true, talk_citizen: true,
-              horse: true, hospital: true, hunt_animal: true
+              horse: true, hospital: true, hunt_animal: true,
+              office_mobile: true, office_diary: true, office_assembly: true
             };
             if (instantKinds[hitTarget.kind] || dist(player.x, player.y, hitTarget.x, hitTarget.y) < 155) {
               interactWithTarget(hitTarget);
@@ -10303,6 +10429,7 @@
             cancelResetBtn.style.display = 'none';
             saveProgress();
             pauseOverlay.classList.remove('hidden');
+            syncOfficeQuickBar();
           } else if (state === 'PAUSED') {
             closeSettingsPanel();
             state = 'PLAYING';
@@ -12344,9 +12471,56 @@
           cpOpenMobileBtnEl.addEventListener('click', function (e) {
             e.stopPropagation();
             ensureAudio();
+            mobileSubTab = 'chat';
             chiefTab = 'mobile';
             lastChiefKey = '';
             renderChiefPanel();
+          });
+        }
+        function syncOfficeQuickBar() {
+          if (!officeQuickBarEl) return;
+          var showBar = (scene === 'OFFICE' && state === 'PLAYING');
+          officeQuickBarEl.classList.toggle('hidden', !showBar);
+          if (!showBar) return;
+          var houseCnt = getHouseholdCount();
+          var totalUnread = 0;
+          var uKeys = Object.keys(houseThreadUnread);
+          for (var ui = 0; ui < uKeys.length; ui++) {
+            totalUnread += Math.max(0, houseThreadUnread[uKeys[ui]] || 0);
+          }
+          if (oqMobileCountEl) {
+            oqMobileCountEl.textContent = totalUnread > 0 ? String(totalUnread) : String(houseCnt);
+            oqMobileCountEl.classList.toggle('unread', totalUnread > 0);
+          }
+          if (oqAssemblyCountEl) {
+            oqAssemblyCountEl.textContent = String(assemblyActive ? getAssemblyAttendees().length : 0);
+          }
+        }
+        if (officeQuickBarEl) {
+          officeQuickBarEl.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+          officeQuickBarEl.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+        }
+        if (oqDiaryBtn) {
+          oqDiaryBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ensureAudio();
+            openDiaryPanel();
+          });
+        }
+        if (oqMobileBtn) {
+          oqMobileBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ensureAudio();
+            mobileSubTab = 'chat';
+            openChiefPanel('mobile');
+          });
+        }
+        if (oqAssemblyBtn) {
+          oqAssemblyBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ensureAudio();
+            if (!assemblyActive) callAssembly();
+            openChatPanel('__ASSEMBLY__');
           });
         }
 
@@ -12482,7 +12656,7 @@
           showAlert('🚢 ' + dealText + '!', 'good', 3.0);
           lastChiefKey = '';
           saveProgress();
-          if (chiefPanelOpen && chiefTab === 'import') renderChiefPanel();
+          if (chiefPanelOpen && (chiefTab === 'import' || (chiefTab === 'mobile' && mobileSubTab === 'import'))) renderChiefPanel();
           syncHud();
         }
 
@@ -12596,11 +12770,11 @@
               foreignChatHistory.push({ who: 'agent', text: parseOfflineForeignNegotiation(clean) });
             }
             lastChiefKey = '';
-            if (chiefPanelOpen && chiefTab === 'import') renderChiefPanel();
+            if (chiefPanelOpen && (chiefTab === 'import' || (chiefTab === 'mobile' && mobileSubTab === 'import'))) renderChiefPanel();
           }, { useJson: true });
         }
 
-        function renderForeignImportTab() {
+        function buildForeignImportHtml() {
           syncWarehouseTotals();
           if (foreignChatHistory.length === 0) {
             foreignChatHistory.push({
@@ -12663,8 +12837,7 @@
               histHtml += '<div class="int-row-meta" style="padding:2px 4px;">দিন ' + foreignTradeHistory[hi].day + ': ' + escapeHtml(foreignTradeHistory[hi].text) + '</div>';
             }
           }
-          cpBody.innerHTML =
-            '<div class="int-row-meta" style="margin-bottom:4px;">' + (aiSettings.useAi && aiSettings.apiKey ? 'Gemini AI দরদাম সক্রিয়' : 'অফলাইন দরদাম সক্রিয়') + ' · সব পণ্য গুদামে জমা হয়।</div>' +
+          return '<div class="int-row-meta" style="margin-bottom:4px;">' + (aiSettings.useAi && aiSettings.apiKey ? 'Gemini AI দরদাম সক্রিয়' : 'অফলাইন দরদাম সক্রিয়') + ' · সব পণ্য গুদামে জমা হয়।</div>' +
             '<div class="int-row-meta" style="margin-bottom:5px;color:#d6e7b8;">' + escapeHtml(stockStrip) + '</div>' +
             (lastForeignTradeError ? '<div class="settings-status err" id="ftErrorBanner" style="margin-bottom:6px;">' + escapeHtml(lastForeignTradeError) + '</div>' : '') +
             '<div class="foreign-chat-box" id="ftChatBox">' + chatHtml + '</div>' +
@@ -12675,6 +12848,9 @@
               '<button class="tp-action-btn primary" id="ftSendBtn" type="button"' + (foreignChatBusy ? ' disabled' : '') + '>পাঠান</button>' +
             '</div>' +
             pendHtml + histHtml;
+        }
+
+        function wireForeignImportEvents() {
           var ftBox = document.getElementById('ftChatBox');
           if (ftBox) ftBox.scrollTop = ftBox.scrollHeight;
           var ftInput = document.getElementById('ftInput');
@@ -12704,6 +12880,11 @@
           if (ftBarg) ftBarg.addEventListener('click', function () { ensureAudio(); sendForeignTradeMessage('দাম একটু কমান'); });
         }
 
+        function renderForeignImportTab() {
+          cpBody.innerHTML = buildForeignImportHtml();
+          wireForeignImportEvents();
+        }
+
         function renderChiefMobileTab() {
           var threads = [];
           for (var i = 0; i < chiefPlots.length; i++) {
@@ -12727,32 +12908,81 @@
               online: !!(sd && sd.ref && !sd.ref.inHospital && !sd.ref.curfewIndoors)
             });
           }
-          var listHtml = '';
-          for (var t = 0; t < threads.length; t++) {
-            var th = threads[t];
-            var sardarNm = th.sd && th.sd.ref ? th.sd.ref.name : (th.cp.residentName || 'সরদার');
-            var avatarCh = sardarNm ? sardarNm.charAt(0) : 'স';
-            listHtml +=
-              '<button class="wa-row wa-thread-btn" data-pid="' + th.cp.id + '" data-hid="' + escapeHtml(th.hId) + '" data-cid="' + escapeHtml(th.sd && th.sd.cid ? th.sd.cid : '') + '" type="button">' +
-                '<div class="wa-avatar">' + escapeHtml(avatarCh) + '</div>' +
-                '<div class="wa-main">' +
-                  '<div class="wa-top">' +
-                    '<span class="wa-name">🏠 ' + escapeHtml(th.cp.houseName) + '</span>' +
-                    '<span class="wa-meta-right tabular">' + th.resCount + ' জন' + (th.unread > 0 ? ' <span class="wa-unread">' + th.unread + '</span>' : '') + '</span>' +
+          var subBodyHtml = '';
+          if (mobileSubTab === 'import') {
+            subBodyHtml = '<div style="padding:8px 10px;">' + buildForeignImportHtml() + '</div>';
+          } else if (mobileSubTab === 'contractors') {
+            subBodyHtml = '<div style="padding:8px 10px;">' + renderContractWorkerCardsHtml() + '</div>';
+          } else {
+            var listHtml = '';
+            for (var t = 0; t < threads.length; t++) {
+              var th = threads[t];
+              var sardarNm = th.sd && th.sd.ref ? th.sd.ref.name : (th.cp.residentName || 'সরদার');
+              var avatarCh = sardarNm ? sardarNm.charAt(0) : 'স';
+              listHtml +=
+                '<button class="wa-row wa-thread-btn" data-pid="' + th.cp.id + '" data-hid="' + escapeHtml(th.hId) + '" data-cid="' + escapeHtml(th.sd && th.sd.cid ? th.sd.cid : '') + '" type="button">' +
+                  '<div class="wa-avatar">' + escapeHtml(avatarCh) + '</div>' +
+                  '<div class="wa-main">' +
+                    '<div class="wa-top">' +
+                      '<span class="wa-name">🏠 ' + escapeHtml(th.cp.houseName) + '</span>' +
+                      '<span class="wa-meta-right tabular">' + th.resCount + ' জন' + (th.unread > 0 ? ' <span class="wa-unread">' + th.unread + '</span>' : '') + '</span>' +
+                    '</div>' +
+                    '<div class="wa-sub">সরদার: ' + escapeHtml(sardarNm) + ' · ' + (th.online ? 'সক্রিয়' : (th.sd && th.sd.ref && th.sd.ref.inHospital ? 'হাসপাতালে' : 'ঘরে')) + '</div>' +
+                    '<div class="wa-preview">' + escapeHtml(th.preview) + '</div>' +
                   '</div>' +
-                  '<div class="wa-sub">সরদার: ' + escapeHtml(sardarNm) + ' · ' + (th.online ? 'সক্রিয়' : (th.sd && th.sd.ref && th.sd.ref.inHospital ? 'হাসপাতালে' : 'ঘরে')) + '</div>' +
-                  '<div class="wa-preview">' + escapeHtml(th.preview) + '</div>' +
-                '</div>' +
-              '</button>';
+                '</button>';
+            }
+            if (!listHtml) {
+              listHtml =
+                '<div class="cp-empty">' +
+                  '<div style="font-weight:700;color:#f5e6be;margin-bottom:4px;">এখনও কোনো বাড়ি ভাড়া হয়নি</div>' +
+                  '<div class="int-row-meta" style="margin-bottom:8px;">জমি ভাড়া দিলে প্রতিটি পরিবারের সরদারের সাথে এখানে হোয়াটসঅ্যাপ-স্টাইলে চ্যাট ও কাজ দেওয়া যাবে। চাইলে উপরের বিদেশি আমদানি বা শ্রমিক ভাড়া ট্যাব ব্যবহার করতে পারেন।</div>' +
+                  '<button class="tp-action-btn primary" id="waGoPlotsBtn" type="button">জমি ও দোকান দেখুন</button>' +
+                '</div>';
+            }
+            subBodyHtml = '<div class="wa-list">' + listHtml + '</div>';
           }
-          if (!listHtml) {
-            listHtml = '<div class="cp-empty">এখনো কোনো ভাড়া বাড়ি নেই। জমি ভাড়া দিলে প্রতিটি পরিবারের সরদারের সাথে এখানে হোয়াটসঅ্যাপ-স্টাইলে চ্যাট ও কাজ দেওয়া যাবে।</div>';
-          }
+
           cpBody.innerHTML =
             '<div class="wa-shell">' +
-              '<div class="wa-header"><span>📱 গ্রাম-সংযোগ (বাড়িভিত্তিক সরদার চ্যাট)</span><span class="int-row-meta">' + threads.length + 'টি পরিবার</span></div>' +
-              '<div class="wa-list">' + listHtml + '</div>' +
+              '<div class="wa-header"><span>📱 মোবাইল অফিস</span><span class="int-row-meta tabular">' + threads.length + 'টি বাড়ি · ' + coins + ' কয়েন</span></div>' +
+              '<div class="wa-subtabs">' +
+                '<button class="wa-subtab' + (mobileSubTab === 'chat' ? ' active' : '') + '" data-mtab="chat" type="button">💬 সরদার চ্যাট</button>' +
+                '<button class="wa-subtab' + (mobileSubTab === 'import' ? ' active' : '') + '" data-mtab="import" type="button">🚢 বিদেশি আমদানি</button>' +
+                '<button class="wa-subtab' + (mobileSubTab === 'contractors' ? ' active' : '') + '" data-mtab="contractors" type="button">👷 শ্রমিক ভাড়া</button>' +
+              '</div>' +
+              subBodyHtml +
             '</div>';
+
+          var mTabs = cpBody.querySelectorAll('.wa-subtab');
+          for (var mt = 0; mt < mTabs.length; mt++) {
+            mTabs[mt].addEventListener('click', function () {
+              ensureAudio();
+              mobileSubTab = this.getAttribute('data-mtab') || 'chat';
+              lastChiefKey = '';
+              renderChiefPanel();
+            });
+          }
+
+          if (mobileSubTab === 'import') {
+            wireForeignImportEvents();
+            return;
+          }
+          if (mobileSubTab === 'contractors') {
+            wireContractWorkerButtons(cpBody);
+            return;
+          }
+
+          var goPlotsBtn = document.getElementById('waGoPlotsBtn');
+          if (goPlotsBtn) {
+            goPlotsBtn.addEventListener('click', function () {
+              ensureAudio();
+              chiefTab = 'plots';
+              lastChiefKey = '';
+              renderChiefPanel();
+            });
+          }
+
           var rowBtns = cpBody.querySelectorAll('.wa-thread-btn');
           for (var r = 0; r < rowBtns.length; r++) {
             rowBtns[r].addEventListener('click', function () {
@@ -12843,7 +13073,8 @@
           var pCount = getHospitalPatientCount();
           var ug = warehouse.upgradeGoods;
           var key = [
-            chiefTab, coins, wood, medicine, settlers.length, getTotalPopulation(), getHouseholdCount(), mapTier, pCount, villageAlerts.length,
+            chiefTab, mobileSubTab, scene, assemblyActive ? 1 : 0, aiSettings.useAi ? 1 : 0, aiSettings.apiKey ? 1 : 0,
+            coins, wood, medicine, settlers.length, getTotalPopulation(), getHouseholdCount(), mapTier, pCount, villageAlerts.length,
             taxRate, Math.round(citizenMood), Math.round(unrest), unpaidDues, payrollDue, nextPayrollDay, lastEconomyCycleDay, guardStrike, Math.round(guardMorale),
             foreignChatHistory.length, foreignChatBusy ? 1 : 0, lastForeignTradeError, foreignTradeOffer ? (foreignTradeOffer.itemKey + ':' + foreignTradeOffer.currentPrice) : '',
             foreignOrders.map(function (o) { return o.id + ':' + o.status + ':' + Math.ceil(o.deliverInSec || 0); }).join(','),
@@ -13752,11 +13983,17 @@
               best = { kind: 'exit_office', x: odr.x, y: odr.y - 14, label: officeReturnScene === 'HOUSE' ? 'মূল ঘরে ফিরুন' : 'বাইরে যান', shortLabel: 'বাহির', ready: true };
               bestDist = odd;
             }
-            var odk = OFFICE_INT.desk;
-            var odkd = dist(player.x, player.y, odk.cx, odk.cy + 14);
-            if (odkd < 92 && odkd < bestDist + 18) {
-              best = { kind: 'office_diary', x: OFFICE_INT.diary.cx, y: OFFICE_INT.diary.cy - 10, label: 'নাগরিক ডাইরি — তালিকা ও আদেশ', shortLabel: 'ডাইরি', ready: true };
+            var dyO = OFFICE_INT.diary;
+            var odkd = dist(player.x, player.y, dyO.cx, dyO.cy + 14);
+            if (odkd < 92 && odkd < bestDist + 12) {
+              best = { kind: 'office_diary', x: dyO.cx, y: dyO.cy - 10, label: 'নাগরিক ডাইরি — তালিকা ও আদেশ', shortLabel: 'ডাইরি', ready: true };
               bestDist = odkd;
+            }
+            var mpO = OFFICE_INT.mobilePhone;
+            var mpdO = dist(player.x, player.y, mpO.cx, mpO.cy + 14);
+            if (mpdO < 92 && mpdO < bestDist + 12) {
+              best = { kind: 'office_mobile', x: mpO.cx, y: mpO.cy - 10, label: 'মোবাইল — সরদার চ্যাট, আমদানি ও শ্রমিক', shortLabel: 'মোবাইল', ready: true };
+              bestDist = mpdO;
             }
             var apd = dist(player.x, player.y, OFFICE_INT.assemblyPodium.cx, OFFICE_INT.assemblyPodium.cy + 10);
             if (apd < 86 && apd < bestDist + 18) {
@@ -14398,9 +14635,13 @@
             if (Math.abs(wx - od.x) < 46 && wy >= od.y - 36 && wy <= INT_H) {
               return { kind: 'exit_office', x: od.x, y: od.y - 14 };
             }
+            var mpHit = OFFICE_INT.mobilePhone;
+            if (wx >= mpHit.x - 16 && wx <= mpHit.x + mpHit.w + 16 && wy >= mpHit.y - 12 && wy <= mpHit.y + mpHit.h + 30) {
+              return { kind: 'office_mobile', x: mpHit.cx, y: mpHit.cy };
+            }
             var odk2 = OFFICE_INT.desk;
-            if (wx >= odk2.x - 10 && wx <= odk2.x + odk2.w + 10 && wy >= odk2.y - 12 && wy <= odk2.y + odk2.h + 10) {
-              return { kind: 'office_diary', x: odk2.cx, y: odk2.cy };
+            if (wx >= odk2.x - 10 && wx <= odk2.x + odk2.w + 10 && wy >= odk2.y - 12 && wy <= odk2.y + odk2.h + 26) {
+              return { kind: 'office_diary', x: OFFICE_INT.diary.cx, y: OFFICE_INT.diary.cy };
             }
             var oap = OFFICE_INT.assemblyPodium;
             if (wx >= oap.x - 10 && wx <= oap.x + oap.w + 10 && wy >= oap.y - 10 && wy <= oap.y + oap.h + 10) {
@@ -14682,6 +14923,9 @@
             startSceneTransition(officeReturnScene === 'HOUSE' ? 'HOUSE' : 'OUTDOOR');
           } else if (target.kind === 'office_diary') {
             openDiaryPanel();
+          } else if (target.kind === 'office_mobile') {
+            mobileSubTab = 'chat';
+            openChiefPanel('mobile');
           } else if (target.kind === 'office_assembly') {
             if (!assemblyActive) callAssembly();
             openChatPanel('__ASSEMBLY__');
@@ -17954,7 +18198,11 @@
           var seasonTimeStr = sMins + ':' + (sSecs < 10 ? '0' + sSecs : sSecs);
           var whFoodTotal = getWarehouseFoodTotal();
           var whLowFood = whFoodTotal < 4;
-          var key = [coins, wood, warehouse.wood, cloth, warehouse.cloth, warehouse.meat, warehouse.cropItems.join(','), warehouse.fishItems.join(','), villageAlerts.length, medicine, settlers.length, getTotalPopulation(), mapTier, tenantRequests.length, pCount, unreadMail, openMail, payrollDue, guardStrike, caravan.phase, Math.ceil(player.hp), Math.ceil(hunger), Math.ceil(houseHp), houseRuined, getBagCount(), fc, meat, wc, ownedCount, dayNum, isNight, timeStr, sObj.id, seasonTimeStr, stormActive, getBuiltCanalsCount(), warmGearOwned, ammoStr, equippedGun, gun.level, weaponActive, scene].join('|');
+          var unreadTotal = 0;
+          var uKeysHud = Object.keys(houseThreadUnread);
+          for (var uhi = 0; uhi < uKeysHud.length; uhi++) unreadTotal += Math.max(0, houseThreadUnread[uKeysHud[uhi]] || 0);
+          var key = [coins, wood, warehouse.wood, cloth, warehouse.cloth, warehouse.meat, warehouse.cropItems.join(','), warehouse.fishItems.join(','), villageAlerts.length, medicine, settlers.length, getTotalPopulation(), getHouseholdCount(), unreadTotal, assemblyActive, getAssemblyAttendees().length, mapTier, tenantRequests.length, pCount, unreadMail, openMail, payrollDue, guardStrike, caravan.phase, Math.ceil(player.hp), Math.ceil(hunger), Math.ceil(houseHp), houseRuined, getBagCount(), fc, meat, wc, ownedCount, dayNum, isNight, timeStr, sObj.id, seasonTimeStr, stormActive, getBuiltCanalsCount(), warmGearOwned, ammoStr, equippedGun, gun.level, weaponActive, scene, state].join('|');
+          syncOfficeQuickBar();
           if (key === lastHudKey) return;
           lastHudKey = key;
 
@@ -18020,6 +18268,7 @@
           hudGunLv.textContent = weaponActive ? (gunDef.name + ' Lv' + gun.level) : (gunDef.name + ' (খাপে)');
           hudAmmo.textContent = ammoStr;
           syncHudLayoutOffsets();
+          syncOfficeQuickBar();
           if (turretPanelOpen) renderTurretPanel();
           if (workerPanelOpen) renderWorkerPanel();
           if (gunPanelOpen) renderGunPanel();
@@ -21911,11 +22160,11 @@
           ctx.stroke();
           ctx.fillStyle = '#7d5432';
           roundRectPath(ctx, dk.x + 8, dk.y + 8, dk.w - 16, dk.h - 16, 4); ctx.fill();
-          // Brass inkwell & candle on desk
+          // Brass inkwell & candle on left side of desk
           ctx.fillStyle = '#d4a64a';
-          ctx.beginPath(); ctx.arc(dk.x + dk.w - 28, dk.y + 24, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(dk.x + 24, dk.y + 24, 6, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#ffe294';
-          ctx.beginPath(); ctx.arc(dk.x + dk.w - 28, dk.y + 24, 2.8, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(dk.x + 24, dk.y + 24, 2.8, 0, Math.PI * 2); ctx.fill();
 
           // Open Citizen Diary ledger on desk
           var dy = OFFICE_INT.diary;
@@ -21934,6 +22183,35 @@
             ctx.lineTo(dy.x + dy.w - 4, dy.y + 8 + dl * 7);
             ctx.stroke();
           }
+
+          // Always-visible Office Smartphone / Sardar Mobile Stand on desk
+          var mpC = OFFICE_INT.mobilePhone;
+          var mpHl = !!(nearInt && nearInt.kind === 'office_mobile');
+          ctx.fillStyle = 'rgba(0,0,0,0.34)';
+          roundRectPath(ctx, mpC.x + 5, mpC.y + 4, mpC.w - 6, mpC.h - 2, 7); ctx.fill();
+          ctx.fillStyle = '#1b2620';
+          roundRectPath(ctx, mpC.x + 4, mpC.y, mpC.w - 8, mpC.h, 7); ctx.fill();
+          ctx.strokeStyle = mpHl ? '#78f5a8' : '#3eb874';
+          ctx.lineWidth = mpHl ? 2.4 : 1.6;
+          ctx.stroke();
+          ctx.fillStyle = '#1d6b44';
+          roundRectPath(ctx, mpC.x + 8, mpC.y + 5, mpC.w - 16, mpC.h - 12, 4); ctx.fill();
+          // White WhatsApp-style speech bubble icon inside screen
+          ctx.fillStyle = '#eafff1';
+          ctx.beginPath();
+          ctx.arc(mpC.cx, mpC.cy - 2, 7.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(mpC.cx - 4, mpC.cy + 3);
+          ctx.lineTo(mpC.cx - 7, mpC.cy + 7.5);
+          ctx.lineTo(mpC.cx, mpC.cy + 4.5);
+          ctx.fill();
+          ctx.fillStyle = '#1d6b44';
+          ctx.fillRect(mpC.cx - 3.5, mpC.cy - 3, 7, 1.8);
+          ctx.fillRect(mpC.cx - 3.5, mpC.cy, 4.5, 1.8);
+          // Home indicator dot & status LED
+          ctx.fillStyle = '#7deca8';
+          ctx.beginPath(); ctx.arc(mpC.cx, mpC.y + mpC.h - 4, 2, 0, Math.PI * 2); ctx.fill();
 
           // Assembly Podium & Brass Call Bell (right side)
           var ap = OFFICE_INT.assemblyPodium;
@@ -22025,8 +22303,11 @@
           // Bangla labels
           ctx.font = '700 11px "Noto Sans Bengali", "Nirmala UI", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(248, 238, 214, 0.85)';
+          ctx.fillStyle = 'rgba(248, 238, 214, 0.9)';
           ctx.fillText('নাগরিক ডাইরি', dy.cx, dk.y + dk.h + 15);
+          ctx.fillStyle = '#8ef5b4';
+          ctx.fillText('📱 মোবাইল', mpC.cx, dk.y + dk.h + 15);
+          ctx.fillStyle = 'rgba(248, 238, 214, 0.9)';
           ctx.fillText('সাধারণ সভা (' + attendees.length + ')', ap.cx, ap.y + ap.h + 15);
           ctx.fillText(officeReturnScene === 'HOUSE' ? 'ঘরে ফিরুন ↓' : 'বাহির ↓', OFFICE_INT.door.x, OFFICE_INT.door.y - 34);
           ctx.textAlign = 'left';
