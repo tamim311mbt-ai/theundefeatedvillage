@@ -2594,6 +2594,11 @@
       <button class="drawer-tab" data-ctab="hospital" type="button">হাসপাতাল</button>
       <button class="drawer-tab" data-ctab="citizens" type="button">নাগরিক</button>
     </div>
+    <div id="cpSardarBar" style="display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid rgba(201,182,135,.18);background:rgba(16,24,17,.6);flex-wrap:wrap;">
+      <span style="font-size:11.5px;color:#e8cb80;font-weight:700;white-space:nowrap;">সরদার ডাকুন:</span>
+      <select id="cpSardarSelect" style="flex:1;min-width:140px;padding:5px 7px;border-radius:7px;background:rgba(10,16,11,.9);color:#f4ecd5;border:1px solid rgba(201,182,135,.32);font-size:12px;"></select>
+      <button class="tp-action-btn primary" id="cpSardarSummonBtn" type="button" style="white-space:nowrap;">অফিসে ডাকুন</button>
+    </div>
     <div id="cpBody"></div>
   </div>
 
@@ -2649,13 +2654,14 @@
     <div class="diary-alerts-box" id="diaryAlertsBox" style="display:none;"></div>
     <div class="diary-log-box" id="diaryLogsBox" style="display:none;"></div>
     <div class="diary-filters" id="diaryFilters">
-      <button class="diary-filter-btn active" data-dfilter="all" type="button">সবাই</button>
-      <button class="diary-filter-btn" data-dfilter="farmer" type="button">কৃষক</button>
-      <button class="diary-filter-btn" data-dfilter="weaver" type="button">তাঁতি</button>
-      <button class="diary-filter-btn" data-dfilter="shopkeeper" type="button">দোকানদার</button>
-      <button class="diary-filter-btn" data-dfilter="guard" type="button">সিপাহি</button>
-      <button class="diary-filter-btn" data-dfilter="medic" type="button">চিকিৎসক</button>
-      <button class="diary-filter-btn" data-dfilter="villager" type="button">নাগরিক</button>
+      <button class="diary-filter-btn active" data-dfilter="houses" data-role="houses" type="button">বাড়ির তালিকা</button>
+      <button class="diary-filter-btn" data-dfilter="all" data-role="all" type="button">সবাই</button>
+      <button class="diary-filter-btn" data-dfilter="farmer" data-role="farmer" type="button">কৃষক</button>
+      <button class="diary-filter-btn" data-dfilter="weaver" data-role="weaver" type="button">তাঁতি</button>
+      <button class="diary-filter-btn" data-dfilter="shopkeeper" data-role="shopkeeper" type="button">দোকানদার</button>
+      <button class="diary-filter-btn" data-dfilter="guard" data-role="guard" type="button">সিপাহি</button>
+      <button class="diary-filter-btn" data-dfilter="medic" data-role="medic" type="button">চিকিৎসক</button>
+      <button class="diary-filter-btn" data-dfilter="villager" data-role="villager" type="button">নাগরিক</button>
     </div>
     <div class="diary-grid" id="diaryListBody"></div>
   </div>
@@ -3214,14 +3220,19 @@
           x: 1920, y: 786
         };
 
+        // Denser village cluster layout with 38px+ navigable alleys for smooth sliding collision
         var CHIEF_PLOT_DEFS = [
-          { id: 0, name: 'পশ্চিম চত্বর', x: 350, y: 678, w: 156, h: 116, leaseCost: 45, leaseWood: 4, sellCost: 115, sellWood: 6, rentAmt: 18, shopKind: 'grocer', shopName: 'মুদি দোকান' },
-          { id: 1, name: 'দক্ষিণ-পশ্চিম পাড়া', x: 560, y: 1110, w: 156, h: 116, leaseCost: 50, leaseWood: 4, sellCost: 125, sellWood: 6, rentAmt: 20, shopKind: 'bakery', shopName: 'বেকারি' },
-          { id: 2, name: 'দক্ষিণ বাজার', x: 870, y: 1110, w: 156, h: 116, leaseCost: 60, leaseWood: 5, sellCost: 140, sellWood: 8, rentAmt: 24, shopKind: 'smith', shopName: 'কামারশালা' },
-          { id: 3, name: 'পূর্ব পুকুরপাড়', x: 1780, y: 956, w: 156, h: 116, leaseCost: 60, leaseWood: 5, sellCost: 145, sellWood: 8, rentAmt: 24, shopKind: 'weaver', shopName: 'তাঁতঘর' },
-          { id: 4, name: 'উত্তর-পশ্চিম পল্লি', x: 640, y: 374, w: 156, h: 116, leaseCost: 55, leaseWood: 5, sellCost: 135, sellWood: 7, rentAmt: 22, shopKind: 'grocer', shopName: 'মশলার দোকান' },
-          { id: 5, name: 'উত্তর-পূর্ব বাণিজ্য', x: 1720, y: 376, w: 156, h: 116, leaseCost: 65, leaseWood: 6, sellCost: 155, sellWood: 8, rentAmt: 28, shopKind: 'weaver', shopName: 'বস্ত্রালয়' }
+          { id: 0, name: 'পশ্চিম চত্বর', x: 500, y: 716, w: 146, h: 108, leaseCost: 45, leaseWood: 4, sellCost: 115, sellWood: 6, rentAmt: 18, shopKind: 'grocer', shopName: 'মুদি দোকান' },
+          { id: 1, name: 'দক্ষিণ-পশ্চিম পাড়া', x: 700, y: 1034, w: 146, h: 108, leaseCost: 50, leaseWood: 4, sellCost: 125, sellWood: 6, rentAmt: 20, shopKind: 'bakery', shopName: 'বেকারি' },
+          { id: 2, name: 'দক্ষিণ বাজার', x: 884, y: 1034, w: 146, h: 108, leaseCost: 60, leaseWood: 5, sellCost: 140, sellWood: 8, rentAmt: 24, shopKind: 'smith', shopName: 'কামারশালা' },
+          { id: 3, name: 'পূর্ব পুকুরপাড়', x: 1718, y: 924, w: 146, h: 108, leaseCost: 60, leaseWood: 5, sellCost: 145, sellWood: 8, rentAmt: 24, shopKind: 'weaver', shopName: 'তাঁতঘর' },
+          { id: 4, name: 'উত্তর-পশ্চিম পল্লি', x: 874, y: 392, w: 146, h: 108, leaseCost: 55, leaseWood: 5, sellCost: 135, sellWood: 7, rentAmt: 22, shopKind: 'grocer', shopName: 'মশলার দোকান' },
+          { id: 5, name: 'উত্তর-পূর্ব বাণিজ্য', x: 1672, y: 396, w: 146, h: 108, leaseCost: 65, leaseWood: 6, sellCost: 155, sellWood: 8, rentAmt: 28, shopKind: 'weaver', shopName: 'বস্ত্রালয়' },
+          { id: 6, name: 'দক্ষিণ পল্লি', x: 1068, y: 1034, w: 146, h: 108, leaseCost: 52, leaseWood: 4, sellCost: 130, sellWood: 6, rentAmt: 22, shopKind: 'grocer', shopName: 'চায়ের দোকান' },
+          { id: 7, name: 'পূর্ব পাড়া', x: 1902, y: 924, w: 146, h: 108, leaseCost: 58, leaseWood: 5, sellCost: 138, sellWood: 7, rentAmt: 24, shopKind: 'bakery', shopName: 'মিষ্টান্ন ঘর' }
         ];
+        var MAX_FAMILY_MEMBERS_PER_HOUSE = 8;
+        var TREE_REGROW_MS = 180000;
 
         var SETTLER_NAMES = [
           'রহিম', 'করিম', 'সালমা', 'হাসিনা', 'জামাল', 'নাসরিন', 'ফারুক', 'রুবিনা', 'তারিক', 'মিতু', 'সুমন', 'শারমিন'
@@ -3403,7 +3414,8 @@
             x: nearTrees[nti][0], y: nearTrees[nti][1],
             r: nearTrees[nti][2], kind: nearTrees[nti][3],
             phase: rng() * Math.PI * 2, hueShift: (rng() - 0.5) * 14,
-            hp: 3, maxHp: 3, chopFlash: 0, felled: false, regrowTimer: 0
+            hp: 3, maxHp: 3, chopFlash: 0, felled: false, regrowTimer: 0,
+            regrowRemainingMs: 0, regrowDurationMs: TREE_REGROW_MS, regrowAt: 0
           });
         }
         for (var tAttempt = 0; tAttempt < 420 && trees.length < 56; tAttempt++) {
@@ -3417,7 +3429,8 @@
             kind: rng() < 0.5 ? 'pine' : 'oak',
             phase: rng() * Math.PI * 2,
             hueShift: (rng() - 0.5) * 14,
-            hp: 3, maxHp: 3, chopFlash: 0, felled: false, regrowTimer: 0
+            hp: 3, maxHp: 3, chopFlash: 0, felled: false, regrowTimer: 0,
+            regrowRemainingMs: 0, regrowDurationMs: TREE_REGROW_MS, regrowAt: 0
           });
         }
 
@@ -4007,6 +4020,8 @@
         var equippedGun = 'rifle';
         var gunManualChoice = false;
         var combatEngaged = false;
+        var huntEngageTimer = 0;
+        var activeChatHouseId = '';
         var combatGraceTimer = 0;
         var lastManualAimTime = -10;
         var gunAmmoMap = {
@@ -4382,8 +4397,8 @@
           for (var si = 0; si < settlers.length; si++) allEnts.push(settlers[si]);
           for (var wi = 0; wi < workers.length; wi++) allEnts.push(workers[wi]);
           if (allEnts.length === 0) return;
-          var hh = Math.max(1, typeof getHouseholdCount === 'function' ? getHouseholdCount() : 1);
-          var totalNeed = Math.max(1, Math.min(8, Math.ceil(allEnts.length * 0.45 + hh * 0.25)));
+          var totalPopNow = Math.max(allEnts.length, typeof getTotalPopulation === 'function' ? getTotalPopulation() : allEnts.length);
+          var totalNeed = Math.max(1, Math.min(18, Math.ceil(totalPopNow * 0.32)));
           var eaten = 0;
           for (var n = 0; n < totalNeed; n++) {
             var got = takeOneFoodFromWarehouse();
@@ -4776,6 +4791,113 @@
           }
           return list;
         }
+        function getHouseResidentCount(cp) {
+          if (!cp) return 0;
+          var res = getHouseResidents(cp);
+          var total = 0;
+          for (var i = 0; i < res.length; i++) {
+            total += 1 + (Array.isArray(res[i].ref.familyMembers) ? res[i].ref.familyMembers.length : 0);
+          }
+          return total;
+        }
+        function getHouseholdSardar(cp) {
+          if (!cp) return null;
+          var res = getHouseResidents(cp);
+          if (!res.length) return null;
+          // Deterministic order by id, preferring an active (non-hospitalized) member as acting Sardar
+          res.sort(function (a, b) {
+            return String(a.cid || '').localeCompare(String(b.cid || ''));
+          });
+          var primary = res[0].ref;
+          if (!primary.inHospital) return { cid: res[0].cid, ref: primary, isActing: false, primaryName: primary.name };
+          for (var i = 1; i < res.length; i++) {
+            if (!res[i].ref.inHospital) {
+              return { cid: res[i].cid, ref: res[i].ref, isActing: true, primaryName: primary.name };
+            }
+          }
+          return { cid: res[0].cid, ref: primary, isActing: false, primaryName: primary.name };
+        }
+        function isSpotBlockedForRegrowth(tr) {
+          if (!tr) return true;
+          if (isInsidePond(tr.x, tr.y, 18)) return true;
+          if (typeof isPointInsideAnyBuilding === 'function' && isPointInsideAnyBuilding(tr.x, tr.y, 18)) return true;
+          if (Array.isArray(canals)) {
+            for (var cni = 0; cni < canals.length; cni++) {
+              var cn = canals[cni];
+              if (!cn || !cn.built) continue;
+              if (tr.x >= cn.x - 12 && tr.x <= cn.x + cn.w + 12 && tr.y >= cn.y - 12 && tr.y <= cn.y + cn.h + 12) return true;
+            }
+          }
+          if (Array.isArray(chiefPlots)) {
+            for (var cpi = 0; cpi < chiefPlots.length; cpi++) {
+              var cp = chiefPlots[cpi];
+              if (!cp || !cp.buildingType) continue;
+              if (tr.x >= cp.x - 10 && tr.x <= cp.x + cp.w + 10 && tr.y >= cp.y - 10 && tr.y <= cp.y + cp.h + 10) return true;
+            }
+          }
+          // Main east trade road & north-south lane
+          if (tr.x > 1400 && tr.y > 720 && tr.y < 855) return true;
+          if (Math.abs(tr.x - (640 + OX)) < 44 && tr.y > 380 && tr.y < 1120) return true;
+          return false;
+        }
+        function markTreeFelled(tr) {
+          if (!tr) return;
+          var dur = Math.round(TREE_REGROW_MS * (0.9 + Math.random() * 0.8));
+          tr.felled = true;
+          tr.hp = 0;
+          tr.regrowDurationMs = dur;
+          tr.regrowRemainingMs = dur;
+          tr.regrowTimer = dur / 1000;
+          tr.regrowAt = Date.now() + dur;
+        }
+        function shootAtAnimal(an) {
+          if (!an || scene !== 'OUTDOOR') return false;
+          var engRange = Math.max(240, getPlayerEngageRange());
+          if (dist(player.x, player.y, an.x, an.y) > engRange) {
+            autoWalkTarget = { x: an.x, y: an.y, interact: { kind: 'hunt_animal', animal: an, x: an.x, y: an.y } };
+            return false;
+          }
+          player.angle = Math.atan2(an.y - player.y, an.x - player.x);
+          huntEngageTimer = 2.4;
+          combatEngaged = true;
+          combatGraceTimer = 0.6;
+          fireRifle();
+          return true;
+        }
+        function populateSardarSelect() {
+          var sel = document.getElementById('cpSardarSelect');
+          var btn = document.getElementById('cpSardarSummonBtn');
+          if (!sel) return;
+          var prevVal = sel.value;
+          var opts = '';
+          var count = 0;
+          for (var i = 0; i < chiefPlots.length; i++) {
+            var cp = chiefPlots[i];
+            if (!cp || !cp.buildingType) continue;
+            ensurePlotHouseIdentity(cp, null);
+            var sd = getHouseholdSardar(cp);
+            if (!sd || !sd.ref) continue;
+            var rCnt = getHouseResidentCount(cp);
+            var tag = sd.isActing ? ' (ভারপ্রাপ্ত)' : (sd.ref.inHospital ? ' (হাসপাতাল)' : '');
+            opts += '<option value="' + escapeHtml(cp.houseId || ('house_' + cp.id)) + '">' +
+              escapeHtml(cp.houseName) + ' — সরদার: ' + escapeHtml(sd.ref.name) + tag + ' (' + rCnt + ' জন)</option>';
+            count++;
+          }
+          if (!count) {
+            sel.innerHTML = '<option value="">কোনো ভাড়া বাড়ি নেই</option>';
+            sel.disabled = true;
+            if (btn) btn.disabled = true;
+          } else {
+            sel.innerHTML = opts;
+            sel.disabled = false;
+            if (btn) btn.disabled = false;
+            if (prevVal) {
+              for (var oi = 0; oi < sel.options.length; oi++) {
+                if (sel.options[oi].value === prevVal) { sel.value = prevVal; break; }
+              }
+            }
+          }
+        }
 
         function findHousePlotByQuery(query) {
           var q = String(query || '').trim().toLowerCase();
@@ -4831,7 +4953,7 @@
 
         var settingsPanelOpen = false;
         var diaryPanelOpen = false;
-        var diaryFilter = 'all';
+        var diaryFilter = 'houses';
         var chatPanelOpen = false;
         var activeChatCid = '';
         var chatBusy = false;
@@ -5066,7 +5188,9 @@
         function getTaxableSettlerCount() {
           var c = 0;
           for (var i = 0; i < settlers.length; i++) {
-            if (typeof settlers[i].plotId === 'number' && settlers[i].plotId >= 0) c++;
+            if (typeof settlers[i].plotId === 'number' && settlers[i].plotId >= 0) {
+              c += 1 + (Array.isArray(settlers[i].familyMembers) ? Math.floor(settlers[i].familyMembers.length * 0.5) : 0);
+            }
           }
           return c;
         }
@@ -5409,7 +5533,8 @@
           if (diaryFiltersEl) {
             var fBtns = diaryFiltersEl.querySelectorAll('.diary-filter-btn');
             for (var fb = 0; fb < fBtns.length; fb++) {
-              fBtns[fb].classList.toggle('active', fBtns[fb].getAttribute('data-role') === diaryFilter);
+              var fKey = fBtns[fb].getAttribute('data-dfilter') || fBtns[fb].getAttribute('data-role') || 'all';
+              fBtns[fb].classList.toggle('active', fKey === diaryFilter);
             }
           }
           if (diaryAlertsBoxEl) {
@@ -5440,37 +5565,88 @@
           }
           if (diaryListBodyEl) {
             var cards = '';
-            for (var i = 0; i < all.length; i++) {
-              var item = all[i];
-              var st = item.ref;
-              if (diaryFilter !== 'all' && st.role !== diaryFilter) continue;
-              var hpPct = Math.round((st.hp / Math.max(1, st.maxHp || 100)) * 100);
-              var hospRem = st.inHospital ? formatMsMMSS(st.hospitalStayRemainingMs || (st.hospitalTimer || 0) * 1000) : '';
-              var hpState = st.inHospital ? ('হাসপাতালে ' + hospRem) : (st.infected ? 'সংক্রমিত' : (hpPct < 55 ? 'আহত' : 'সুস্থ'));
-              var zMult = getCitizenZombieDmgMultiplier(st);
-              var hungerPct = Math.round(isFiniteNum(st.hunger) ? st.hunger : 100);
-              var hungerBadge = zMult > 1 ? ('<span class="inv-low-badge">ক্ষুধা ' + hungerPct + '% · জম্বি ' + zMult + '×</span>') : '';
-              var roleBn = ROLE_LABELS_BN[st.role] || 'গ্রামবাসী';
-              var taskBn = getCitizenCurrentTaskBn(st);
-              var hasOrder = !!(st.assignedTask && (st.orderTimer > 0 || st.assignedTask === 'gather_office'));
-              cards +=
-                '<div class="diary-card">' +
-                  '<div class="diary-card-head">' +
-                    '<div class="diary-card-name">' + escapeHtml(st.name) + hungerBadge + '</div>' +
-                    '<span class="chat-badge">' + escapeHtml(roleBn) + '</span>' +
-                  '</div>' +
-                  '<div class="diary-card-meta">' +
-                    '<span>স্বাস্থ্য: <strong>' + Math.ceil(st.hp) + '/' + (st.maxHp || 100) + '</strong> (' + hpState + ') · মনোভাব: <strong>' + Math.round(st.mood) + '%</strong> · ক্ষুধা: <strong>' + hungerPct + '%</strong></span>' +
-                    '<span>আবাস: ' + escapeHtml(st.housingStatus) + ' · কর/বেতন: ' + escapeHtml(st.taxStatus) + '</span>' +
-                  '</div>' +
-                  '<div class="diary-task-pill">' + (hasOrder ? '📌 আদেশ: ' : 'কাজ: ') + escapeHtml(taskBn) + '</div>' +
-                  '<div class="diary-card-actions">' +
-                    '<button class="tp-action-btn primary diary-talk-btn" data-cid="' + escapeHtml(item.cid) + '" type="button">কথা / আদেশ</button>' +
-                  '</div>' +
-                '</div>';
-            }
-            if (!cards) {
-              cards = '<div class="cp-empty">এই শ্রেণিতে বর্তমানে কোনো নাগরিক নেই।</div>';
+            if (diaryFilter === 'houses') {
+              for (var hi = 0; hi < chiefPlots.length; hi++) {
+                var hcp = chiefPlots[hi];
+                if (!hcp || !hcp.buildingType) continue;
+                ensurePlotHouseIdentity(hcp, null);
+                var hRes = getHouseResidents(hcp);
+                var hSardar = getHouseholdSardar(hcp);
+                var hTotal = getHouseResidentCount(hcp);
+                var hHpPct = Math.round((hcp.hp / Math.max(1, hcp.maxHp)) * 100);
+                var memRows = '';
+                for (var ri = 0; ri < hRes.length; ri++) {
+                  var rSt = hRes[ri].ref;
+                  var rH = Math.round(isFiniteNum(rSt.hunger) ? rSt.hunger : 100);
+                  var rHp = Math.ceil(rSt.hp || 0);
+                  var rMaxHp = rSt.maxHp || 100;
+                  var rHosp = rSt.inHospital ? (' · হাসপাতাল ' + formatMsMMSS(rSt.hospitalStayRemainingMs || (rSt.hospitalTimer || 0) * 1000)) : '';
+                  var isSardarTag = (hSardar && hSardar.ref && hSardar.ref.id === rSt.id) ? ' 👑' : '';
+                  memRows += '<div style="font-size:11px;padding:3px 6px;border-radius:6px;background:rgba(255,255,255,.04);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
+                    '<span><strong>' + escapeHtml(rSt.name) + isSardarTag + '</strong> (' + escapeHtml(ROLE_LABELS_BN[rSt.role] || 'সদস্য') + ' · ' + escapeHtml(getCitizenCurrentTaskBn(rSt)) + ')</span>' +
+                    '<span style="color:' + (rSt.inHospital ? '#ff9f90' : '#cfe2c8') + ';">HP ' + rHp + '/' + rMaxHp + ' · ক্ষুধা ' + rH + '%' + escapeHtml(rHosp) + '</span></div>';
+                  if (Array.isArray(rSt.familyMembers)) {
+                    for (var fmI = 0; fmI < rSt.familyMembers.length; fmI++) {
+                      var fm = rSt.familyMembers[fmI];
+                      if (!fm || !fm.name) continue;
+                      var kBn = fm.kind === 'spouse' ? 'সঙ্গী' : (fm.kind === 'child' ? 'সন্তান' : 'সদস্য');
+                      memRows += '<div style="font-size:10.5px;padding:2px 6px;color:#d6ceb2;">• ' + escapeHtml(fm.name) + ' (' + kBn + ' · পরিবারের সাথে বসবাস)</div>';
+                    }
+                  }
+                }
+                cards +=
+                  '<div class="diary-card">' +
+                    '<div class="diary-card-head">' +
+                      '<div class="diary-card-name">🏠 ' + escapeHtml(hcp.houseName) + '</div>' +
+                      '<span class="chat-badge">মোট ' + hTotal + ' জন</span>' +
+                    '</div>' +
+                    '<div class="diary-card-meta">' +
+                      '<span>সরদার (প্রধান): <strong>' + escapeHtml(hSardar && hSardar.ref ? hSardar.ref.name : 'অনির্ধারিত') + '</strong>' + (hSardar && hSardar.isActing ? ' (ভারপ্রাপ্ত)' : '') + ' · মজবুতি: ' + hHpPct + '%' + (hcp.ruined ? ' (ক্ষতিগ্রস্ত)' : '') + '</span>' +
+                      '<span>জমি: ' + escapeHtml(hcp.name) + ' · ভাড়া: +' + hcp.rentAmt + '/দিন</span>' +
+                    '</div>' +
+                    '<div style="display:flex;flex-direction:column;gap:3px;margin:4px 0;">' + (memRows || '<span class="int-row-meta">কোনো নিবন্ধিত সদস্য নেই।</span>') + '</div>' +
+                    '<div class="diary-card-actions">' +
+                      (hSardar && hSardar.ref ? '<button class="tp-action-btn primary diary-summon-btn" data-cid="' + escapeHtml(hSardar.ref.id) + '" data-hid="' + escapeHtml(hcp.houseId || ('house_' + hcp.id)) + '" type="button">অফিসে ডাকুন</button>' : '') +
+                      '<button class="tp-action-btn diary-inspect-btn" data-pid="' + hcp.id + '" type="button">বাড়ি / আদেশ</button>' +
+                    '</div>' +
+                  '</div>';
+              }
+              if (!cards) {
+                cards = '<div class="cp-empty">এখনো কোনো ভাড়া বাড়ি বা পরিবার গড়ে ওঠেনি।</div>';
+              }
+            } else {
+              for (var i = 0; i < all.length; i++) {
+                var item = all[i];
+                var st = item.ref;
+                if (diaryFilter !== 'all' && st.role !== diaryFilter) continue;
+                var hpPct = Math.round((st.hp / Math.max(1, st.maxHp || 100)) * 100);
+                var hospRem = st.inHospital ? formatMsMMSS(st.hospitalStayRemainingMs || (st.hospitalTimer || 0) * 1000) : '';
+                var hpState = st.inHospital ? ('হাসপাতালে ' + hospRem) : (st.infected ? 'সংক্রমিত' : (hpPct < 55 ? 'আহত' : 'সুস্থ'));
+                var zMult = getCitizenZombieDmgMultiplier(st);
+                var hungerPct = Math.round(isFiniteNum(st.hunger) ? st.hunger : 100);
+                var hungerBadge = zMult > 1 ? ('<span class="inv-low-badge">ক্ষুধা ' + hungerPct + '% · জম্বি ' + zMult + '×</span>') : '';
+                var roleBn = ROLE_LABELS_BN[st.role] || 'গ্রামবাসী';
+                var taskBn = getCitizenCurrentTaskBn(st);
+                var hasOrder = !!(st.assignedTask && (st.orderTimer > 0 || st.assignedTask === 'gather_office'));
+                cards +=
+                  '<div class="diary-card">' +
+                    '<div class="diary-card-head">' +
+                      '<div class="diary-card-name">' + escapeHtml(st.name) + hungerBadge + '</div>' +
+                      '<span class="chat-badge">' + escapeHtml(roleBn) + '</span>' +
+                    '</div>' +
+                    '<div class="diary-card-meta">' +
+                      '<span>স্বাস্থ্য: <strong>' + Math.ceil(st.hp) + '/' + (st.maxHp || 100) + '</strong> (' + hpState + ') · মনোভাব: <strong>' + Math.round(st.mood) + '%</strong> · ক্ষুধা: <strong>' + hungerPct + '%</strong></span>' +
+                      '<span>আবাস: ' + escapeHtml(st.housingStatus) + ' · কর/বেতন: ' + escapeHtml(st.taxStatus) + '</span>' +
+                    '</div>' +
+                    '<div class="diary-task-pill">' + (hasOrder ? '📌 আদেশ: ' : 'কাজ: ') + escapeHtml(taskBn) + '</div>' +
+                    '<div class="diary-card-actions">' +
+                      '<button class="tp-action-btn primary diary-talk-btn" data-cid="' + escapeHtml(item.cid) + '" type="button">কথা / আদেশ</button>' +
+                    '</div>' +
+                  '</div>';
+              }
+              if (!cards) {
+                cards = '<div class="cp-empty">এই শ্রেণিতে বর্তমানে কোনো নাগরিক নেই।</div>';
+              }
             }
             diaryListBodyEl.innerHTML = '<div class="diary-grid">' + cards + '</div>';
             var talkBtns = diaryListBodyEl.querySelectorAll('.diary-talk-btn');
@@ -5479,6 +5655,23 @@
                 e.stopPropagation();
                 ensureAudio();
                 openChatPanel(this.getAttribute('data-cid'));
+              });
+            }
+            var sumBtns = diaryListBodyEl.querySelectorAll('.diary-summon-btn');
+            for (var sb = 0; sb < sumBtns.length; sb++) {
+              sumBtns[sb].addEventListener('click', function (e) {
+                e.stopPropagation();
+                ensureAudio();
+                openChatPanel(this.getAttribute('data-cid'), { houseId: this.getAttribute('data-hid'), isSardarSummon: true });
+              });
+            }
+            var insBtnsD = diaryListBodyEl.querySelectorAll('.diary-inspect-btn');
+            for (var idb = 0; idb < insBtnsD.length; idb++) {
+              insBtnsD[idb].addEventListener('click', function (e) {
+                e.stopPropagation();
+                ensureAudio();
+                closeDiaryPanel();
+                openHouseInspectCard(parseInt(this.getAttribute('data-pid'), 10));
               });
             }
           }
@@ -5523,7 +5716,7 @@
           for (var dfi = 0; dfi < dFilterBtns.length; dfi++) {
             dFilterBtns[dfi].addEventListener('click', function (e) {
               e.stopPropagation();
-              diaryFilter = this.getAttribute('data-role') || 'all';
+              diaryFilter = this.getAttribute('data-dfilter') || this.getAttribute('data-role') || 'houses';
               renderDiaryPanel();
             });
           }
@@ -5956,7 +6149,7 @@
           return {
             mode: targetCid === '__ASSEMBLY__' ? 'OFFICE_ASSEMBLY' : 'DIRECT_CITIZEN',
             day: dayNum,
-            phase: isNight ? 'রাত (কারফিউ — সর্দার কাজ ও শিকার করতে পারেন)' : 'দিন',
+            phase: isNight ? 'রাত (কারফিউ — সর্দার দিন-রাত কাজ ও শিকার করতে পারেন)' : 'দিন (চাষ, মাছ ধরা, কাঠ কাটা ও শিকার চালু)',
             phaseRemainingSec: phaseRemSec,
             season: {
               index: seasonIndex,
@@ -6589,9 +6782,54 @@
             return { item: o.itemLabel, qty: o.qty, price: o.agreedPrice, secLeft: Math.ceil(o.deliverInSec || 0) };
           });
           ctxObj.recentLedger = diaryLogs.slice(0, 4).map(function (l) { return 'দিন ' + l.day + ': ' + l.text; });
+          var summonedPlot = null;
+          if (activeChatHouseId) {
+            for (var spi = 0; spi < chiefPlots.length; spi++) {
+              if (chiefPlots[spi] && (chiefPlots[spi].houseId === activeChatHouseId || ('house_' + chiefPlots[spi].id) === activeChatHouseId)) {
+                summonedPlot = chiefPlots[spi];
+                break;
+              }
+            }
+          }
+          if (summonedPlot) {
+            var sResList = getHouseResidents(summonedPlot);
+            var sSardarInfo = getHouseholdSardar(summonedPlot);
+            var sMembers = [];
+            for (var smi = 0; smi < sResList.length; smi++) {
+              var sRef = sResList[smi].ref;
+              sMembers.push({
+                name: sRef.name,
+                role: ROLE_LABELS_BN[sRef.role] || 'সদস্য',
+                task: getCitizenCurrentTaskBn(sRef),
+                hp: Math.ceil(sRef.hp || 0),
+                hunger: Math.round(isFiniteNum(sRef.hunger) ? sRef.hunger : 100),
+                inHospital: !!sRef.inHospital,
+                hospitalSecLeft: sRef.inHospital ? Math.ceil((sRef.hospitalStayRemainingMs || 0) / 1000) : 0
+              });
+              if (Array.isArray(sRef.familyMembers)) {
+                for (var sfi = 0; sfi < sRef.familyMembers.length; sfi++) {
+                  var sf = sRef.familyMembers[sfi];
+                  if (sf && sf.name) sMembers.push({ name: sf.name, role: sf.kind === 'spouse' ? 'সঙ্গী' : (sf.kind === 'child' ? 'সন্তান' : 'সদস্য') });
+                }
+              }
+            }
+            ctxObj.summonedHousehold = {
+              houseId: summonedPlot.houseId || ('house_' + summonedPlot.id),
+              houseName: summonedPlot.houseName,
+              plotName: summonedPlot.name,
+              sardarName: sSardarInfo && sSardarInfo.ref ? sSardarInfo.ref.name : '',
+              residentCount: getHouseResidentCount(summonedPlot),
+              houseHp: Math.ceil(summonedPlot.hp || 0),
+              houseMaxHp: summonedPlot.maxHp || 100,
+              ruined: !!summonedPlot.ruined,
+              members: sMembers
+            };
+          }
           var focusText = targetCid === '__ASSEMBLY__'
             ? 'The Village Chief (সর্দার) is addressing the Town Hall Assembly in the Office with multiple citizens present.'
-            : ('The Village Chief (সর্দার) is speaking directly to citizen id "' + targetCid + '".');
+            : (summonedPlot
+                ? ('The Village Chief (সর্দার) has summoned the Head/Sardar of house "' + summonedPlot.houseName + '" (houseId: "' + (summonedPlot.houseId || ('house_' + summonedPlot.id)) + '") for a private 1-on-1 meeting in the Chief\'s Office. Scope your answers and actions strictly to this household.')
+                : ('The Village Chief (সর্দার) is speaking directly to citizen id "' + targetCid + '".'));
           return focusText +
             ' Answer the EXACT latest question or command directly in natural Bangla using ONLY real facts and exact numbers from the live JSON context below. NEVER give generic template greetings, NEVER ignore what the user specifically asked, and NEVER invent counts or house names. ' +
             'You MUST respond ONLY with a valid JSON object matching this exact schema (no markdown fences, no prose outside JSON): ' +
@@ -6609,13 +6847,20 @@
                 { p: 'সিপাহিরা উত্তর দিকে পাহারা দাও', t: 'সিপাহিরা উত্তর পাহারা' },
                 { p: 'সবাই মিলে ক্ষতিগ্রস্ত ঘর মেরামত করো', t: 'সবাই মেরামত করো' }
               ]
-            : [
-                { p: 'আবহাওয়া ও ঋতুর খবর বলো', t: 'আবহাওয়া?' },
-                { p: 'নালা খনন ও পানি সরাও', t: 'নালা খনন' },
-                { p: 'জমিতে গিয়ে ফসল সামলাও', t: 'জমিতে যাও' },
-                { p: 'কাঠ কাটতে যাও', t: 'কাঠ কাটো' },
-                { p: 'সীমানা পাহারা দাও', t: 'পাহারা দাও' }
-              ];
+            : (activeChatHouseId
+                ? [
+                    { p: 'বাড়ির সব সদস্যের খবর ও স্বাস্থ্য বলো', t: 'বাড়ির খবর' },
+                    { p: 'তোমাদের বাড়ির সবাইকে খামারে পাঠাও', t: 'খামারে যাও' },
+                    { p: 'ঘর ও আশপাশ মেরামত করো', t: 'ঘর মেরামত' },
+                    { p: 'গুদামে এখন কী কী মজুদ আছে?', t: 'গুদামের মজুদ' }
+                  ]
+                : [
+                    { p: 'আবহাওয়া ও ঋতুর খবর বলো', t: 'আবহাওয়া?' },
+                    { p: 'নালা খনন ও পানি সরাও', t: 'নালা খনন' },
+                    { p: 'জমিতে গিয়ে ফসল সামলাও', t: 'জমিতে যাও' },
+                    { p: 'কাঠ কাটতে যাও', t: 'কাঠ কাটো' },
+                    { p: 'সীমানা পাহারা দাও', t: 'পাহারা দাও' }
+                  ]);
           var html = '';
           for (var i = 0; i < chips.length; i++) {
             html += '<button class="chat-chip" data-prompt="' + escapeHtml(chips[i].p) + '" type="button">' + escapeHtml(chips[i].t) + '</button>';
@@ -6665,7 +6910,21 @@
             var roleBn = ROLE_LABELS_BN[st.role] || 'গ্রামবাসী';
             var hCpChat = (typeof st.plotId === 'number' && st.plotId >= 0) ? chiefPlots[st.plotId] : null;
             var hNameChat = (hCpChat && hCpChat.houseName) ? hCpChat.houseName : (st.houseName || '');
-            if (chatTitleEl) chatTitleEl.textContent = st.name + ' (' + roleBn + ')';
+            var summonedPlotUi = null;
+            if (activeChatHouseId) {
+              for (var spu = 0; spu < chiefPlots.length; spu++) {
+                if (chiefPlots[spu] && (chiefPlots[spu].houseId === activeChatHouseId || ('house_' + chiefPlots[spu].id) === activeChatHouseId)) {
+                  summonedPlotUi = chiefPlots[spu];
+                  break;
+                }
+              }
+            }
+            var summonedResCnt = summonedPlotUi ? getHouseResidentCount(summonedPlotUi) : 0;
+            if (chatTitleEl) {
+              chatTitleEl.textContent = summonedPlotUi
+                ? ('সরদার: ' + st.name + ' · ' + (summonedPlotUi.houseName || hNameChat || 'বাড়ি'))
+                : (st.name + ' (' + roleBn + ')');
+            }
             var stateTag = st.inHospital ? 'হাসপাতালে' : (st.curfewIndoors ? 'ঘরে (কারফিউ)' : (st.infected ? 'সংক্রমিত' : 'সুস্থ'));
             var hpWarn = st.hp < (st.maxHp || 100) * 0.55 || st.infected;
             if (chatMetaStripEl) {
@@ -6676,13 +6935,15 @@
                 '<span class="chat-badge">মনোভাব: ' + Math.round(st.mood) + '%</span>' +
                 (cZMult > 1 ? '<span class="chat-badge warn">ক্ষুধা: ' + cHungerPct + '% · জম্বি ' + cZMult + '×</span>' : '<span class="chat-badge">ক্ষুধা: ' + cHungerPct + '%</span>') +
                 (st.inHospital && st.hospitalStayRemainingMs > 0 ? '<span class="chat-badge warn">হাসপাতাল বাকি: ' + formatMsMMSS(st.hospitalStayRemainingMs) + '</span>' : '') +
-                (hNameChat ? '<span class="chat-badge">🏠 ' + escapeHtml(hNameChat) + '</span>' : '') +
+                (hNameChat ? '<span class="chat-badge">🏠 ' + escapeHtml(hNameChat) + (summonedResCnt > 0 ? (' · ' + summonedResCnt + ' জন') : '') + '</span>' : '') +
                 '<span class="chat-badge">কাজ: ' + escapeHtml(getCitizenCurrentTaskBn(st)) + '</span>' +
                 '<span class="chat-badge">' + escapeHtml(st.taxStatus) + '</span>';
             }
             if (chatMemoryBoxEl) {
               var memList = (st.memory && st.memory.length) ? st.memory.slice(0, 2) : ['গ্রামের প্রতিদিনের কাজে ব্যস্ত আছেন।'];
-              chatMemoryBoxEl.innerHTML = '<strong>সাম্প্রতিক স্মৃতি:</strong> ' + memList.map(escapeHtml).join(' · ');
+              chatMemoryBoxEl.innerHTML = (summonedPlotUi
+                ? ('<strong>অফিস তলব (পরিবারভিত্তিক আলোচনা):</strong> এই আলাপটি শুধু "' + escapeHtml(summonedPlotUi.houseName || 'এই বাড়ি') + '"-এর ' + summonedResCnt + ' জন সদস্যের জন্য।<br>')
+                : '') + '<strong>সাম্প্রতিক স্মৃতি:</strong> ' + memList.map(escapeHtml).join(' · ');
             }
           }
 
@@ -6792,7 +7053,7 @@
           }, { useJson: true });
         }
 
-        function openChatPanel(cid) {
+        function openChatPanel(cid, opts) {
           var isAssembly = cid === '__ASSEMBLY__';
           var found = isAssembly ? null : findTalkableCitizenById(cid);
           if (!isAssembly && !found) return;
@@ -6807,11 +7068,15 @@
           closeDiaryPanel();
           closeSettingsPanel();
           activeChatCid = cid;
+          activeChatHouseId = (opts && opts.houseId && !isAssembly) ? String(opts.houseId) : '';
           chatPanelOpen = true;
           chatBusy = false;
           setVoiceStatus('');
           if (chatPanelEl) chatPanelEl.classList.remove('hidden');
           mouse.down = false;
+          if (opts && opts.isSardarSummon && found && found.ref && activeChatHouseId) {
+            recordCitizenMemory('দিন ' + dayNum + ': সর্দারের অফিসে "' + (found.ref.houseName || 'পরিবার') + '"-এর সরদার ' + found.ref.name + '-কে তলব করা হয়েছে।');
+          }
           renderChatPanel();
         }
 
@@ -6820,6 +7085,7 @@
           stopChatVoiceInput();
           chatPanelOpen = false;
           chatBusy = false;
+          activeChatHouseId = '';
           if (chatPanelEl) chatPanelEl.classList.add('hidden');
           if (wasAssemblyChat && assemblyActive && !(opts && opts.keepAssembly)) {
             endAssembly({ silent: !!(opts && opts.silent) });
@@ -7792,6 +8058,8 @@
           houseHp = MAX_HOUSE_HP;
           houseRuined = false;
           combatEngaged = false;
+          huntEngageTimer = 0;
+          activeChatHouseId = '';
           combatGraceTimer = 0;
           lastManualAimTime = -10;
           selectedCrop = 0;
@@ -7867,6 +8135,9 @@
             trees[rt].hp = trees[rt].maxHp || 3;
             trees[rt].felled = false;
             trees[rt].regrowTimer = 0;
+            trees[rt].regrowRemainingMs = 0;
+            trees[rt].regrowDurationMs = TREE_REGROW_MS;
+            trees[rt].regrowAt = 0;
             trees[rt].chopFlash = 0;
           }
 
@@ -8070,6 +8341,7 @@
             chiefPlots: chiefPlots.map(function (cp) {
               return {
                 id: cp.id, status: cp.status, buildingType: cp.buildingType,
+                x: cp.x, y: cp.y, w: cp.w, h: cp.h,
                 houseId: cp.houseId || '',
                 houseName: cp.houseName || '',
                 ruined: !!cp.ruined,
@@ -8086,7 +8358,7 @@
                 houseId: st.houseId || '',
                 houseName: st.houseName || st.householdName || '',
                 householdName: st.houseName || st.householdName || '',
-                familyMembers: Array.isArray(st.familyMembers) ? st.familyMembers.slice(0, 4) : [],
+                familyMembers: Array.isArray(st.familyMembers) ? st.familyMembers.slice(0, MAX_FAMILY_MEMBERS_PER_HOUSE) : [],
                 coatColor: st.coatColor || '#5d788c',
                 x: st.x, y: st.y, hp: st.hp, maxHp: st.maxHp, mood: st.mood,
                 curfewIndoors: !!st.curfewIndoors,
@@ -8104,8 +8376,30 @@
               };
             }),
             treesState: trees.map(function (tr) {
-              return tr.felled ? { id: tr.id, f: 1, r: tr.regrowTimer } : (tr.hp < tr.maxHp ? { id: tr.id, h: tr.hp } : null);
+              return tr.felled
+                ? {
+                  id: tr.id, f: 1,
+                  r: tr.regrowTimer,
+                  rms: Math.round(tr.regrowRemainingMs || 0),
+                  rd: Math.round(tr.regrowDurationMs || TREE_REGROW_MS),
+                  rat: tr.regrowAt || 0,
+                  x: tr.x, y: tr.y
+                }
+                : (tr.hp < tr.maxHp ? { id: tr.id, h: tr.hp } : null);
             }),
+            chatHistories: (function () {
+              var out = {};
+              if (chatHistories && typeof chatHistories === 'object') {
+                var keys = Object.keys(chatHistories);
+                for (var ki = 0; ki < keys.length && ki < 40; ki++) {
+                  var k = keys[ki];
+                  if (Array.isArray(chatHistories[k]) && chatHistories[k].length) {
+                    out[k] = chatHistories[k].slice(-10);
+                  }
+                }
+              }
+              return out;
+            })(),
             caravan: {
               phase: caravan.phase, active: caravan.active,
               x: caravan.x, stayTimer: caravan.stayTimer, nextTimer: caravan.nextTimer
@@ -8446,6 +8740,12 @@
                 if (cpd.buildingType === 'house' || cpd.buildingType === 'shop') cp.buildingType = cpd.buildingType;
                 if (typeof cpd.houseId === 'string') cp.houseId = cpd.houseId;
                 if (typeof cpd.houseName === 'string') cp.houseName = cpd.houseName;
+                if (isFiniteNum(cpd.x) && isFiniteNum(cpd.y) && isFiniteNum(cpd.w) && isFiniteNum(cpd.h) && cpd.w >= 110 && cpd.h >= 84) {
+                  cp.x = clamp(cpd.x, 40, WORLD_W - cpd.w - 40);
+                  cp.y = clamp(cpd.y, 40, WORLD_H - cpd.h - 40);
+                  cp.w = clamp(cpd.w, 120, 200);
+                  cp.h = clamp(cpd.h, 90, 140);
+                }
                 if (cp.buildingType === 'shop') cp.maxHp = 140;
                 cp.hp = isFiniteNum(cpd.hp) ? clamp(cpd.hp, 0, cp.maxHp) : cp.maxHp;
                 cp.ruined = !!cpd.ruined || (!!cp.buildingType && cp.hp <= 0);
@@ -8476,7 +8776,7 @@
                   houseId: typeof stD.houseId === 'string' ? stD.houseId : '',
                   houseName: restoredHouseName,
                   householdName: restoredHouseName,
-                  familyMembers: Array.isArray(stD.familyMembers) ? stD.familyMembers.slice(0, 4) : [],
+                  familyMembers: Array.isArray(stD.familyMembers) ? stD.familyMembers.slice(0, MAX_FAMILY_MEMBERS_PER_HOUSE) : [],
                   coatColor: typeof stD.coatColor === 'string' ? stD.coatColor : '#5d788c',
                   x: isFiniteNum(stD.x) ? clamp(stD.x, 44, WORLD_W - 44) : HOUSE.doorX,
                   y: isFiniteNum(stD.y) ? clamp(stD.y, 50, WORLD_H - 44) : HOUSE.doorY + 90,
@@ -8520,11 +8820,26 @@
                 var tsObj = d.treesState[trI];
                 if (!tsObj || typeof tsObj !== 'object') continue;
                 if (tsObj.f) {
+                  var rDur = isFiniteNum(tsObj.rd) && tsObj.rd > 0 ? tsObj.rd : TREE_REGROW_MS;
+                  var rMs = isFiniteNum(tsObj.rms) ? Math.max(1000, tsObj.rms) : (isFiniteNum(tsObj.r) ? Math.max(5000, tsObj.r * 1000) : rDur);
                   trees[trI].felled = true;
                   trees[trI].hp = 0;
-                  trees[trI].regrowTimer = isFiniteNum(tsObj.r) ? Math.max(5, tsObj.r) : 90;
+                  trees[trI].regrowDurationMs = rDur;
+                  trees[trI].regrowRemainingMs = rMs;
+                  trees[trI].regrowTimer = rMs / 1000;
+                  trees[trI].regrowAt = isFiniteNum(tsObj.rat) && tsObj.rat > 0 ? tsObj.rat : (Date.now() + rMs);
                 } else if (isFiniteNum(tsObj.h)) {
                   trees[trI].hp = clamp(tsObj.h, 1, trees[trI].maxHp);
+                }
+              }
+            }
+            if (d.chatHistories && typeof d.chatHistories === 'object' && !Array.isArray(d.chatHistories)) {
+              chatHistories = {};
+              var chKeys = Object.keys(d.chatHistories);
+              for (var chki = 0; chki < chKeys.length && chki < 40; chki++) {
+                var chK = chKeys[chki];
+                if (Array.isArray(d.chatHistories[chK])) {
+                  chatHistories[chK] = d.chatHistories[chK].slice(-10);
                 }
               }
             }
@@ -9080,7 +9395,7 @@
             var instantKinds = {
               enter_warehouse: true, warehouse: true, loom: true, caravan: true,
               chief_plot: true, lease_board: true, mailbox: true, talk_citizen: true,
-              horse: true, hospital: true
+              horse: true, hospital: true, hunt_animal: true
             };
             if (instantKinds[hitTarget.kind] || dist(player.x, player.y, hitTarget.x, hitTarget.y) < 155) {
               interactWithTarget(hitTarget);
@@ -10561,6 +10876,7 @@
             var baseSeed = (cp.id || 0) * 3 + settlers.length;
             st.familyMembers.push(createFamilyMember('spouse', baseSeed, st.coatColor));
             st.familyMembers.push(createFamilyMember('child', baseSeed + 1, st.coatColor));
+            st.familyMembers.push(createFamilyMember(baseSeed % 2 === 0 ? 'adult' : 'child', baseSeed + 2, st.coatColor));
           }
         }
 
@@ -10596,7 +10912,7 @@
             var st = settlers[i];
             if (typeof st.plotId === 'number' && st.plotId >= 0 && chiefPlots[st.plotId] && chiefPlots[st.plotId].buildingType && !chiefPlots[st.plotId].ruined) {
               ensureHouseholdForSettler(st, chiefPlots[st.plotId]);
-              if (st.familyMembers.length < 4) candidates.push(st);
+              if (st.familyMembers.length < MAX_FAMILY_MEMBERS_PER_HOUSE) candidates.push(st);
             }
           }
           if (!candidates.length) return;
@@ -10677,6 +10993,9 @@
                   maxHp: 3,
                   felled: false,
                   regrowTimer: 0,
+                  regrowRemainingMs: 0,
+                  regrowDurationMs: TREE_REGROW_MS,
+                  regrowAt: 0,
                   chopFlash: 0,
                   tint: treeRng()
                 });
@@ -11333,6 +11652,33 @@
             });
           })(chiefTabBtns[ctb]);
         }
+        var cpSardarSummonBtnEl = document.getElementById('cpSardarSummonBtn');
+        if (cpSardarSummonBtnEl) {
+          cpSardarSummonBtnEl.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ensureAudio();
+            var sel = document.getElementById('cpSardarSelect');
+            var hId = sel ? sel.value : '';
+            if (!hId) {
+              showAlert('কোনো ভাড়া বাড়ির সরদার পাওয়া যায়নি।', '', 2.2);
+              return;
+            }
+            var targetCp = null;
+            for (var hi = 0; hi < chiefPlots.length; hi++) {
+              if (chiefPlots[hi] && (chiefPlots[hi].houseId === hId || ('house_' + chiefPlots[hi].id) === hId)) {
+                targetCp = chiefPlots[hi];
+                break;
+              }
+            }
+            if (!targetCp) return;
+            var sd = getHouseholdSardar(targetCp);
+            if (!sd || !sd.cid) {
+              showAlert('এই বাড়ির কোনো সক্রিয় সদস্য পাওয়া যায়নি।', '', 2.2);
+              return;
+            }
+            openChatPanel(sd.cid, { houseId: targetCp.houseId || ('house_' + targetCp.id), isSardarSummon: true });
+          });
+        }
 
         function findForeignCatalogItem(query) {
           var q = String(query || '').toLowerCase();
@@ -11671,6 +12017,7 @@
 
         function renderChiefPanel() {
           if (!chiefPanelOpen) return;
+          populateSardarSelect();
           for (var ti = 0; ti < chiefTabBtns.length; ti++) {
             chiefTabBtns[ti].classList.toggle('active', chiefTabBtns[ti].getAttribute('data-ctab') === chiefTab);
           }
@@ -12910,6 +13257,25 @@
             }
           }
 
+          // Check nearby outdoor wild animals for 24/7 hunting
+          var huntRange = Math.max(220, getPlayerEngageRange() * 0.85);
+          for (var ahi = 0; ahi < animals.length; ahi++) {
+            var han = animals[ahi];
+            var had = dist(player.x, player.y, han.x, han.y);
+            if (had < huntRange && had < bestDist + 90 && (!best || best.kind === 'tree_chop')) {
+              best = {
+                kind: 'hunt_animal',
+                animal: han,
+                x: han.x,
+                y: han.y - 12,
+                label: 'শিকার করুন — ' + (han.name || 'বন্য প্রাণী'),
+                shortLabel: 'শিকার',
+                ready: true
+              };
+              bestDist = had;
+            }
+          }
+
           return best;
         }
 
@@ -13286,6 +13652,12 @@
               return { kind: 'talk_citizen', cid: talkTap[tti].cid, x: tc.x, y: tc.y };
             }
           }
+          for (var hti = 0; hti < animals.length; hti++) {
+            var hAn = animals[hti];
+            if (dist(wx, wy, hAn.x, hAn.y) <= hAn.r + 22) {
+              return { kind: 'hunt_animal', animal: hAn, x: hAn.x, y: hAn.y };
+            }
+          }
           for (var tri = 0; tri < trees.length; tri++) {
             var tr = trees[tri];
             if (tr.felled) continue;
@@ -13429,16 +13801,17 @@
               var gained = 3 + Math.floor(Math.random() * 3);
               warehouse.wood += gained;
               syncWarehouseTotals();
-              tr.felled = true;
-              tr.regrowTimer = 115;
+              markTreeFelled(tr);
               spawnBurst(tr.x, tr.y, '#5a6e38', 16, 86);
               spawnFloatText(tr.x, tr.y - 20, '+' + gained + ' কাঠ (গুদামে)', '#f2cf84');
-              showAlert('🪵 গাছ কাটা হয়েছে: +' + gained + ' কাঠ গুদামে জমা হয়েছে!', 'good', 2.4);
+              showAlert('🪵 গাছ কাটা হয়েছে: +' + gained + ' কাঠ গুদামে জমা হয়েছে! (পুনর্জন্ম শুরু)', 'good', 2.4);
               saveProgress();
               syncHud();
             } else {
               spawnFloatText(tr.x, tr.y - 16, 'খট! (আরও ' + tr.hp + ' আঘাত)', '#e6d3b0');
             }
+          } else if (target.kind === 'hunt_animal') {
+            shootAtAnimal(target.animal);
           } else if (target.kind === 'chief_plot') {
             var targetCp = chiefPlots[target.plotId];
             if (targetCp && targetCp.buildingType) openHouseInspectCard(targetCp.id);
@@ -13876,13 +14249,19 @@
             }
           }
 
-          // Regrow one felled tree each dawn
+          // Advance natural timed regrowth slightly at dawn (no blind instant teleport over buildings)
           for (var ti = 0; ti < trees.length; ti++) {
-            if (trees[ti].felled) {
-              trees[ti].felled = false;
-              trees[ti].hp = trees[ti].maxHp || 3;
-              trees[ti].regrowTimer = 0;
-              break;
+            if (trees[ti].felled && trees[ti].regrowRemainingMs > 0) {
+              trees[ti].regrowRemainingMs = Math.max(0, trees[ti].regrowRemainingMs - 25000);
+              trees[ti].regrowTimer = trees[ti].regrowRemainingMs / 1000;
+              if (trees[ti].regrowRemainingMs <= 0 && !isSpotBlockedForRegrowth(trees[ti])) {
+                trees[ti].felled = false;
+                trees[ti].hp = trees[ti].maxHp || 3;
+                trees[ti].regrowTimer = 0;
+                trees[ti].regrowRemainingMs = 0;
+                trees[ti].regrowAt = 0;
+                break;
+              }
             }
           }
 
@@ -14580,8 +14959,7 @@
                     var gainedW = 3;
                     warehouse.wood += gainedW;
                     syncWarehouseTotals();
-                    bestTree.felled = true;
-                    bestTree.regrowTimer = 115;
+                    markTreeFelled(bestTree);
                     spawnFloatText(bestTree.x, bestTree.y - 16, '+' + gainedW + ' কাঠ (গুদামে · ' + ent.name + ')', '#f2cf84');
                   }
                 }
@@ -15167,17 +15545,32 @@
             }
           }
 
-          // Tree chop flash & stump regrowth
+          // Tree chop flash & timed stump regrowth (checks obstacles before restoring)
           if (player.chopSwing > 0) player.chopSwing = Math.max(0, player.chopSwing - dt);
           for (var trUp = 0; trUp < trees.length; trUp++) {
             var trU = trees[trUp];
             if (trU.chopFlash > 0) trU.chopFlash = Math.max(0, trU.chopFlash - dt);
-            if (trU.felled && trU.regrowTimer > 0) {
-              trU.regrowTimer -= dt;
-              if (trU.regrowTimer <= 0) {
-                trU.felled = false;
-                trU.hp = trU.maxHp || 3;
-                trU.regrowTimer = 0;
+            if (trU.felled) {
+              if (!isFiniteNum(trU.regrowRemainingMs) || trU.regrowRemainingMs <= 0) {
+                if (trU.regrowTimer > 0) {
+                  trU.regrowRemainingMs = trU.regrowTimer * 1000;
+                }
+              }
+              if (trU.regrowRemainingMs > 0) {
+                trU.regrowRemainingMs = Math.max(0, trU.regrowRemainingMs - dt * 1000);
+                trU.regrowTimer = trU.regrowRemainingMs / 1000;
+                if (trU.regrowRemainingMs <= 0) {
+                  if (!isSpotBlockedForRegrowth(trU)) {
+                    trU.felled = false;
+                    trU.hp = trU.maxHp || 3;
+                    trU.regrowTimer = 0;
+                    trU.regrowRemainingMs = 0;
+                    trU.regrowAt = 0;
+                  } else {
+                    trU.regrowRemainingMs = 15000;
+                    trU.regrowTimer = 15;
+                  }
+                }
               }
             }
           }
@@ -15918,14 +16311,15 @@
           }
           if (hurtVignette > 0) hurtVignette = Math.max(0, hurtVignette - dt * 1.8);
 
-          // Zombie-proximity auto-draw, auto-ammo, auto-aim & auto-fire (holstered when safe)
+          // Zombie-proximity auto-draw + 24/7 hunting engagement (holstered when idle & safe)
+          if (huntEngageTimer > 0) huntEngageTimer = Math.max(0, huntEngageTimer - dt);
           var engageRange = getPlayerEngageRange();
           var nearestEngageZ = scene === 'OUTDOOR' ? getNearestEngageZombie(engageRange) : null;
-          if (scene !== 'OUTDOOR' || zombies.length === 0) {
+          if (scene !== 'OUTDOOR' || (zombies.length === 0 && huntEngageTimer <= 0)) {
             combatEngaged = false;
             combatGraceTimer = 0;
             touchFire = false;
-          } else if (nearestEngageZ) {
+          } else if (nearestEngageZ || huntEngageTimer > 0) {
             if (!combatEngaged) {
               var drawGunId = getCombatGunId();
               if (equippedGun !== drawGunId) {
@@ -16082,12 +16476,11 @@
                   removeBullet = true;
                   if (anH.hp <= 0) {
                     sfx.kill();
-                    pickups.push({ x: anH.x - 10, y: anH.y, kind: 'meat', value: anH.meatDrop, bob: 0, life: 32 });
-                    pickups.push({ x: anH.x + 10, y: anH.y, kind: 'coin', value: anH.coinDrop, bob: 1.5, life: 32 });
-                    if (anH.clothDrop > 0) {
-                      pickups.push({ x: anH.x, y: anH.y + 10, kind: 'cloth', value: anH.clothDrop, bob: 2.6, life: 32 });
-                    }
-                    spawnFloatText(anH.x, anH.y - 16, '+' + anH.meatDrop + ' মাংস' + (anH.clothDrop > 0 ? (' · +' + anH.clothDrop + ' কাপড়') : ''), '#f2b89a');
+                    warehouse.meat += (anH.meatDrop || 0);
+                    if (anH.clothDrop > 0) warehouse.cloth += anH.clothDrop;
+                    syncWarehouseTotals();
+                    pickups.push({ x: anH.x + 8, y: anH.y, kind: 'coin', value: anH.coinDrop, bob: 1.5, life: 32 });
+                    spawnFloatText(anH.x, anH.y - 16, '+' + anH.meatDrop + ' মাংস (গুদামে)' + (anH.clothDrop > 0 ? (' · +' + anH.clothDrop + ' কাপড়') : ''), '#f2b89a');
                     animals.splice(aj, 1);
                   } else {
                     sfx.animalHit();
@@ -17732,6 +18125,40 @@
             ctx.beginPath();
             ctx.arc(t.x, t.y, 4.2, 0, Math.PI * 2);
             ctx.stroke();
+            var rDurDraw = (t.regrowDurationMs && t.regrowDurationMs > 0) ? t.regrowDurationMs : TREE_REGROW_MS;
+            var rRemDraw = isFiniteNum(t.regrowRemainingMs) ? Math.max(0, t.regrowRemainingMs) : (t.regrowTimer > 0 ? t.regrowTimer * 1000 : rDurDraw);
+            var progDraw = clamp(1 - (rRemDraw / rDurDraw), 0, 1);
+            if (progDraw >= 0.55) {
+              var sSway = Math.sin(time * 1.6 + (t.phase || 0)) * 2.0;
+              ctx.strokeStyle = '#5b4326';
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.moveTo(t.x + 4, t.y + 2);
+              ctx.lineTo(t.x + 4 + sSway * 0.4, t.y - 16);
+              ctx.stroke();
+              ctx.fillStyle = '#4c7e38';
+              ctx.beginPath();
+              ctx.arc(t.x + 4 + sSway, t.y - 18, 8.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#6ba649';
+              ctx.beginPath();
+              ctx.arc(t.x + 1 + sSway, t.y - 21, 5.2, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (progDraw >= 0.15) {
+              ctx.strokeStyle = '#4f7a34';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(t.x + 2, t.y);
+              ctx.lineTo(t.x + 2, t.y - 8);
+              ctx.stroke();
+              ctx.fillStyle = '#79b856';
+              ctx.beginPath();
+              ctx.ellipse(t.x - 1, t.y - 8, 4.2, 2.2, -0.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
+              ctx.ellipse(t.x + 6, t.y - 7, 4.2, 2.2, 0.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
             ctx.restore();
             return;
           }
@@ -18819,7 +19246,10 @@
           ctx.font = '600 11px "Noto Sans Bengali", "Nirmala UI", sans-serif';
           ctx.textAlign = 'center';
           ctx.fillStyle = cp.ruined ? '#ff9f90' : (isShop ? '#fae29e' : '#f2e7c8');
-          ctx.fillText(cp.ruined ? ('ক্ষতিগ্রস্ত: ' + (cp.houseName || 'ভবন')) : (cp.houseName || (isShop ? cp.shopName : 'ভাড়া বাড়ি')), cp.x + cp.w * 0.5, cp.y + cp.h + 10);
+          var plotResCnt = getHouseResidentCount(cp);
+          var plotLabelBase = cp.houseName || (isShop ? cp.shopName : 'ভাড়া বাড়ি');
+          var plotLabelTxt = cp.ruined ? ('ক্ষতিগ্রস্ত: ' + plotLabelBase) : (plotLabelBase + (plotResCnt > 0 ? (' · ' + plotResCnt + ' জন') : ''));
+          ctx.fillText(plotLabelTxt, cp.x + cp.w * 0.5, cp.y + cp.h + 10);
           if (isHl) {
             ctx.strokeStyle = 'rgba(246, 224, 148, 0.85)';
             ctx.lineWidth = 2;
