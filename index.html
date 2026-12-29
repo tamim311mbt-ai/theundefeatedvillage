@@ -2994,8 +2994,17 @@
         <button class="tp-action-btn" id="geminiKeyToggleBtn" type="button">দেখুন</button>
         <button class="tp-action-btn" id="geminiKeyClearBtn" type="button">মুছুন</button>
       </div>
+      <div class="wc-desc" style="margin-top:4px;">Gemini মডেল নির্বাচন (v1beta এন্ডপয়েন্ট):</div>
+      <div class="settings-input-row">
+        <select id="geminiModelSelect" class="bangla-input" aria-label="Gemini মডেল নির্বাচন">
+          <option value="gemini-2.5-flash">gemini-2.5-flash (প্রস্তাবিত · দ্রুত)</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (হালকা ও সাশ্রয়ী)</option>
+          <option value="gemini-2.0-flash">gemini-2.0-flash (বিকল্প ফ্ল্যাশ)</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro (উন্নত বিশ্লেষণ)</option>
+        </select>
+      </div>
       <div class="wc-btns">
-        <button class="tp-action-btn primary" id="geminiTestBtn" type="button">সংযোগ পরীক্ষা করুন</button>
+        <button class="tp-action-btn primary" id="geminiTestBtn" type="button">সংযোগ যাচাই</button>
       </div>
       <div class="settings-status" id="geminiTestStatus">স্থিতি: অফলাইন বা কী দেওয়া হয়নি।</div>
     </div>
@@ -3250,10 +3259,29 @@
         context.fillText(line, x, curY);
       }
 
+      function isNonFatalAsyncError(reason) {
+        if (!reason) return false;
+        var name = reason && reason.name ? String(reason.name) : '';
+        var msg = reason && reason.message ? String(reason.message) : String(reason || '');
+        if (name === 'AbortError' || name === 'TimeoutError') return true;
+        if (/AbortError|TimeoutError|signal is aborted|aborted without reason|The user aborted a request/i.test(name + ' ' + msg)) return true;
+        return false;
+      }
+
       window.addEventListener('error', function (ev) {
+        if (isNonFatalAsyncError(ev && (ev.error || ev.message))) {
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          console.warn('[Non-fatal runtime abort ignored]', ev.error || ev.message);
+          return;
+        }
         drawFatalError(ev.error || new Error(ev.message || 'Runtime script error'));
       });
       window.addEventListener('unhandledrejection', function (ev) {
+        if (isNonFatalAsyncError(ev && ev.reason)) {
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          console.warn('[Non-fatal async abort handled]', ev.reason);
+          return;
+        }
         drawFatalError(ev.reason || new Error('Unhandled promise rejection'));
       });
 
@@ -5356,9 +5384,16 @@
         }
         var MAX_ASSEMBLY_CITIZENS = 14;
         var WORKER_NAMES = ['হালিম', 'জাহিদ', 'রফিক', 'সাজ্জাদ'];
+        var VALID_GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-pro'];
+        function sanitizeGeminiModel(rawModel) {
+          var m = String(rawModel || '').trim().replace(/^models\//i, '');
+          if (VALID_GEMINI_MODELS.indexOf(m) !== -1) return m;
+          return 'gemini-2.5-flash';
+        }
         var aiSettings = {
           apiKey: '',
           useAi: true,
+          model: 'gemini-2.5-flash',
           testStatus: 'স্থিতি: অফলাইন বা কী দেওয়া হয়নি।',
           testState: 'idle'
         };
@@ -5374,13 +5409,25 @@
             if (obj && typeof obj === 'object') {
               if (typeof obj.apiKey === 'string') aiSettings.apiKey = obj.apiKey.trim();
               if (typeof obj.useAi === 'boolean') aiSettings.useAi = obj.useAi;
-              if (typeof obj.testStatus === 'string' && obj.testStatus) aiSettings.testStatus = obj.testStatus;
-              if (obj.testState === 'ok' || obj.testState === 'err' || obj.testState === 'idle') aiSettings.testState = obj.testState;
+              aiSettings.model = sanitizeGeminiModel(obj.model);
+              if (typeof obj.testStatus === 'string' && obj.testStatus) {
+                if (/gemini-helium|gemini-4-hydrogen/i.test(obj.testStatus)) {
+                  aiSettings.testStatus = 'স্থিতি: মডেল আপডেট হয়েছে (gemini-2.5-flash) — সংযোগ যাচাই করুন।';
+                  aiSettings.testState = 'idle';
+                } else {
+                  aiSettings.testStatus = obj.testStatus;
+                  if (obj.testState === 'ok' || obj.testState === 'err' || obj.testState === 'idle') aiSettings.testState = obj.testState;
+                }
+              } else if (obj.testState === 'ok' || obj.testState === 'err' || obj.testState === 'idle') {
+                aiSettings.testState = obj.testState;
+              }
             }
           } catch (e) {}
         }
         function saveAiSettings() {
           try {
+            aiSettings.apiKey = typeof aiSettings.apiKey === 'string' ? aiSettings.apiKey.trim() : '';
+            aiSettings.model = sanitizeGeminiModel(aiSettings.model);
             localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(aiSettings));
           } catch (e) {}
         }
@@ -5420,6 +5467,7 @@
         var geminiKeyInput = document.getElementById('geminiKeyInput');
         var geminiKeyToggleBtn = document.getElementById('geminiKeyToggleBtn');
         var geminiKeyClearBtn = document.getElementById('geminiKeyClearBtn');
+        var geminiModelSelectEl = document.getElementById('geminiModelSelect');
         var geminiTestBtn = document.getElementById('geminiTestBtn');
         var geminiTestStatusEl = document.getElementById('geminiTestStatus');
 
@@ -5915,6 +5963,10 @@
           if (geminiKeyInput && geminiKeyInput.value !== aiSettings.apiKey) {
             geminiKeyInput.value = aiSettings.apiKey;
           }
+          if (geminiModelSelectEl) {
+            var safeM = sanitizeGeminiModel(aiSettings.model);
+            if (geminiModelSelectEl.value !== safeM) geminiModelSelectEl.value = safeM;
+          }
           if (geminiTestStatusEl) {
             geminiTestStatusEl.textContent = aiSettings.testStatus || 'স্থিতি: অফলাইন বা কী দেওয়া হয়নি।';
             geminiTestStatusEl.className = 'settings-status' + (aiSettings.testState === 'ok' ? ' ok' : (aiSettings.testState === 'err' ? ' err' : ''));
@@ -6221,10 +6273,17 @@
           });
         }
         if (geminiKeyInput) {
-          geminiKeyInput.addEventListener('input', function () {
-            aiSettings.apiKey = (geminiKeyInput.value || '').trim();
+          var syncKeyFromInput = function () {
+            aiSettings.apiKey = String(geminiKeyInput.value || '').trim();
             saveAiSettings();
             if (chatPanelOpen) renderChatPanel();
+          };
+          geminiKeyInput.addEventListener('input', syncKeyFromInput);
+          geminiKeyInput.addEventListener('change', syncKeyFromInput);
+          geminiKeyInput.addEventListener('blur', function () {
+            var trimmed = String(geminiKeyInput.value || '').trim();
+            if (geminiKeyInput.value !== trimmed) geminiKeyInput.value = trimmed;
+            syncKeyFromInput();
           });
         }
         if (geminiKeyToggleBtn && geminiKeyInput) {
@@ -6232,6 +6291,13 @@
             var isPw = geminiKeyInput.type === 'password';
             geminiKeyInput.type = isPw ? 'text' : 'password';
             geminiKeyToggleBtn.textContent = isPw ? 'লুকান' : 'দেখুন';
+          });
+        }
+        if (geminiModelSelectEl) {
+          geminiModelSelectEl.addEventListener('change', function () {
+            aiSettings.model = sanitizeGeminiModel(geminiModelSelectEl.value);
+            saveAiSettings();
+            setSettingsStatus('মডেল নির্বাচিত: ' + aiSettings.model + ' — প্রয়োজনে সংযোগ যাচাই করুন।', 'idle');
           });
         }
         if (geminiKeyClearBtn && geminiKeyInput) {
@@ -6258,8 +6324,11 @@
             return 'model';
           }
           if (status === 401 || status === 403 || stLow === 'unauthenticated' || stLow === 'permission_denied' ||
-              msgLow.indexOf('api key') !== -1 || msgLow.indexOf('api_key') !== -1 || msgLow.indexOf('invalid key') !== -1 || msgLow.indexOf('key not valid') !== -1) {
+              msgLow.indexOf('api key') !== -1 || msgLow.indexOf('api_key') !== -1 || msgLow.indexOf('invalid key') !== -1 || msgLow.indexOf('key not valid') !== -1 || msgLow.indexOf('api_key_invalid') !== -1) {
             return 'invalid_key';
+          }
+          if (status === 400 || stLow === 'invalid_argument') {
+            return 'bad_request';
           }
           if (msgLow.indexOf('blocked') !== -1 || msgLow.indexOf('safety') !== -1) {
             return 'blocked';
@@ -6268,82 +6337,128 @@
         }
 
         function formatGeminiErrorBn(res) {
-          var r = res && res.reason ? res.reason : 'network';
-          var label = 'নেটওয়ার্ক বা সংযোগ ব্লক';
-          if (r === 'invalid_key' || r === 'auth') label = 'API Key ভুল বা অনুমতি নেই';
-          else if (r === 'quota') label = 'কোটা বা বিলিং সীমা শেষ';
-          else if (r === 'model') label = 'মডেল পাওয়া যায়নি';
-          else if (r === 'blocked') label = 'অনুরোধ বা উত্তর ব্লক হয়েছে';
-          else if (r === 'empty') label = 'ফাঁকা উত্তর এসেছে';
-          else if (r === 'http') label = 'সার্ভার বা অনুরোধ ত্রুটি';
-          else if (r === 'offline') label = 'অফলাইন বা ব্রাউজার ব্লক';
+          var r = res && res.reason ? res.reason : 'cors_network';
+          var stNum = res && typeof res.status === 'number' ? res.status : 0;
+          var tSec = res && typeof res.timeoutSec === 'number' && res.timeoutSec > 0 ? res.timeoutSec : 25;
+          var label = 'নেটওয়ার্ক ত্রুটি (TypeError): ইন্টারনেট, অ্যাড-ব্লকার বা Brave Shields পরীক্ষা করুন';
+          if (r === 'timeout') {
+            label = 'সংযোগ টাইমআউট (' + tSec + ' সেকেন্ড) — আবার চেষ্টা করুন';
+          } else if (r === 'invalid_key' || r === 'auth') {
+            label = (stNum === 403 || stNum === 401)
+              ? 'API Key সীমাবদ্ধ বা অনুমতি নেই'
+              : 'API Key অবৈধ বা ভুল ফরম্যাট';
+          } else if (r === 'bad_request') {
+            label = 'অবৈধ API Key বা অনুরোধ ত্রুটি';
+          } else if (r === 'quota') {
+            label = 'কোটা বা রেট লিমিট শেষ';
+          } else if (r === 'model') {
+            label = 'ভুল মডেল নাম বা API ভার্সন (মডেল পাওয়া যায়নি)';
+          } else if (r === 'blocked') {
+            label = 'অনুরোধ বা উত্তর নিরাপত্তা নীতিতে ব্লক হয়েছে';
+          } else if (r === 'empty') {
+            label = 'ফাঁকা উত্তর এসেছে';
+          } else if (r === 'http') {
+            label = 'সার্ভার ত্রুটি';
+          } else if (r === 'offline') {
+            label = 'ইন্টারনেট সংযোগ বিচ্ছিন্ন (অফলাইন)';
+          } else if (r === 'cors_network' || r === 'network') {
+            label = 'নেটওয়ার্ক ত্রুটি (TypeError): ইন্টারনেট, অ্যাড-ব্লকার বা Brave Shields পরীক্ষা করুন';
+          }
           var meta = [];
-          if (res && res.status) meta.push('HTTP ' + String(res.status));
+          if (stNum > 0) meta.push('HTTP ' + String(stNum));
+          else if (r === 'cors_network' || r === 'network') meta.push('TypeError / HTTP 0');
           if (res && res.model) meta.push(res.model);
           var detail = '';
-          if (res && res.errorMessage && (r === 'http' || r === 'invalid_key' || r === 'quota')) {
-            detail = ' — ' + String(res.errorMessage).replace(/key=[^&\s]+/gi, 'key=***').slice(0, 72);
+          if (res && res.errorMessage && r !== 'timeout' && r !== 'offline') {
+            detail = ' — ' + String(res.errorMessage).replace(/key=[^&\s]+/gi, 'key=***').slice(0, 90);
           }
-          return label + (meta.length ? ' (' + meta.join(' · ') + ')' : '') + detail;
+          return label + (meta.length ? ' [' + meta.join(' · ') + ']' : '') + detail;
         }
 
         function requestGeminiApi(apiKey, contents, systemText, maxTokens, onDone, options) {
+          function safeDone(payload) {
+            try {
+              if (typeof onDone === 'function') onDone(payload);
+            } catch (cbErr) {
+              console.error('[Gemini API] Callback error handled safely:', cbErr);
+            }
+          }
           if (typeof fetch !== 'function') {
             console.error('[Gemini API] fetch unavailable in browser context');
-            onDone({ ok: false, reason: 'offline', status: 0, model: '', errorMessage: 'fetch API unavailable', text: '' });
+            safeDone({ ok: false, reason: 'offline', status: 0, model: '', errorMessage: 'fetch API unavailable', text: '' });
             return;
           }
           var cleanKey = String(apiKey || '').trim();
           if (!cleanKey) {
-            onDone({ ok: false, reason: 'invalid_key', status: 0, model: '', errorMessage: 'Empty API Key', text: '' });
+            safeDone({ ok: false, reason: 'invalid_key', status: 0, model: '', errorMessage: 'Empty API Key', text: '' });
+            return;
+          }
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            safeDone({ ok: false, reason: 'offline', status: 0, model: '', errorMessage: 'Browser offline', text: '' });
             return;
           }
           var opts = options || {};
-          var models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-helium', 'gemini-4-hydrogen'];
-          var idx = 0;
-          var jsonModeRejected = false;
-          var lastErr = { reason: 'model', status: 0, model: '', errorMessage: 'No model responded' };
+          var preferredModel = sanitizeGeminiModel(opts.model || aiSettings.model);
+          var models = [];
+          if (opts.strictModel) {
+            models = [preferredModel];
+          } else {
+            var pool = [preferredModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+            for (var mp = 0; mp < pool.length; mp++) {
+              if (models.indexOf(pool[mp]) === -1) models.push(pool[mp]);
+            }
+          }
+          var timeoutMs = clamp(isFiniteNum(opts.timeoutMs) ? opts.timeoutMs : 25000, 20000, 30000);
+          var timeoutSec = Math.round(timeoutMs / 1000);
 
-          function tryModel() {
-            if (idx >= models.length) {
-              console.error('[Gemini API] All models failed', lastErr);
-              onDone({
-                ok: false,
-                reason: lastErr.reason || 'model',
-                status: lastErr.status || 0,
-                model: lastErr.model || '',
-                errorMessage: lastErr.errorMessage || '',
-                text: ''
-              });
-              return;
-            }
-            var mName = models[idx++];
-            var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + mName + ':generateContent?key=' + encodeURIComponent(cleanKey);
-            var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-            var timedOut = false;
-            var timer = ctrl ? setTimeout(function () { timedOut = true; try { ctrl.abort(); } catch (ae) {} }, 12000) : null;
-            var genCfg = {
-              temperature: opts.useJson ? 0.5 : 0.75,
-              maxOutputTokens: maxTokens || 240
-            };
-            if (opts.useJson && !jsonModeRejected) {
-              genCfg.responseMimeType = 'application/json';
-            }
-            var payload = {
-              contents: contents,
-              generationConfig: genCfg
-            };
-            if (systemText) {
-              payload.systemInstruction = { parts: [{ text: systemText }] };
-            }
-            fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload),
-              signal: ctrl ? ctrl.signal : undefined
-            }).then(function (res) {
-              if (timer) clearTimeout(timer);
-              return res.json().catch(function () { return {}; }).then(function (data) {
+          (async function runGeminiChain() {
+            var jsonModeRejected = false;
+            var lastErr = { reason: 'model', status: 0, model: preferredModel, errorMessage: 'No model responded' };
+
+            for (var idx = 0; idx < models.length; idx++) {
+              var mName = models[idx];
+              var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(mName) + ':generateContent?key=' + encodeURIComponent(cleanKey);
+              var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+              var timedOut = false;
+              var timer = ctrl ? setTimeout(function () {
+                timedOut = true;
+                try { ctrl.abort(); } catch (ae) {}
+              }, timeoutMs) : null;
+
+              var genCfg = {
+                temperature: opts.useJson ? 0.5 : 0.75,
+                maxOutputTokens: maxTokens || 240
+              };
+              if (opts.useJson && !jsonModeRejected) {
+                genCfg.responseMimeType = 'application/json';
+              }
+              var payload = {
+                contents: contents,
+                generationConfig: genCfg
+              };
+              if (systemText) {
+                payload.systemInstruction = { parts: [{ text: systemText }] };
+              }
+
+              try {
+                var res = await fetch(url, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload),
+                  signal: ctrl ? ctrl.signal : undefined
+                });
+                var rawText = '';
+                try {
+                  rawText = await res.text();
+                } catch (readErr) {
+                  if (readErr && (readErr.name === 'AbortError' || readErr.name === 'TimeoutError')) throw readErr;
+                  rawText = '';
+                }
+                var data = {};
+                if (rawText) {
+                  try { data = JSON.parse(rawText); } catch (jsonParseErr) { data = {}; }
+                }
+
                 if (!res.ok) {
                   var errObj = data && data.error ? data.error : {};
                   var errStatus = errObj.status || '';
@@ -6360,16 +6475,15 @@
                   if (res.status === 400 && opts.useJson && !jsonModeRejected && String(errMsg).toLowerCase().indexOf('responsemimetype') !== -1) {
                     jsonModeRejected = true;
                     idx--;
-                    tryModel();
-                    return null;
+                    continue;
                   }
-                  if ((reason === 'model' || res.status === 404 || res.status === 503) && idx < models.length) {
-                    tryModel();
-                    return null;
+                  if (!opts.strictModel && (reason === 'model' || res.status === 404 || res.status === 503) && idx < models.length - 1) {
+                    continue;
                   }
-                  onDone({ ok: false, reason: reason, status: res.status, model: mName, errorMessage: errMsg, text: '' });
-                  return null;
+                  safeDone({ ok: false, reason: reason, status: res.status, model: mName, errorMessage: errMsg, text: '' });
+                  return;
                 }
+
                 var blockReason = data && data.promptFeedback && data.promptFeedback.blockReason ? data.promptFeedback.blockReason : '';
                 var cand = data && data.candidates && data.candidates[0];
                 var parts = cand && cand.content && cand.content.parts;
@@ -6392,41 +6506,91 @@
                     blockReason: blockReason
                   });
                   lastErr = { reason: emptyReason, status: res.status, model: mName, errorMessage: emptyMsg };
-                  onDone({ ok: false, reason: emptyReason, status: res.status, model: mName, errorMessage: emptyMsg, text: '' });
-                  return null;
+                  safeDone({ ok: false, reason: emptyReason, status: res.status, model: mName, errorMessage: emptyMsg, text: '' });
+                  return;
                 }
-                onDone({ ok: true, reason: 'ok', status: res.status, text: txt, model: mName });
-                return null;
-              });
-            }).catch(function (fetchErr) {
-              if (timer) clearTimeout(timer);
-              var isAbort = timedOut || (fetchErr && fetchErr.name === 'AbortError');
-              var msg = isAbort ? 'Request timed out (12s)' : ((fetchErr && fetchErr.message) ? fetchErr.message : String(fetchErr || 'Network error'));
-              console.error('[Gemini API] Network/fetch failure', {
-                model: mName,
-                httpStatus: 0,
-                reason: 'network',
-                timedOut: isAbort,
-                message: msg
-              });
-              lastErr = { reason: 'network', status: 0, model: mName, errorMessage: msg };
-              onDone({ ok: false, reason: 'network', status: 0, model: mName, errorMessage: msg, text: '' });
-            });
-          }
 
-          tryModel();
+                safeDone({ ok: true, reason: 'ok', status: res.status, text: txt, model: mName });
+                return;
+              } catch (fetchErr) {
+                var errName = fetchErr && fetchErr.name ? String(fetchErr.name) : '';
+                var errMsgStr = fetchErr && fetchErr.message ? String(fetchErr.message) : String(fetchErr || 'Network error');
+                var isAbort = timedOut || errName === 'AbortError' || errName === 'TimeoutError' || /abort|timed out|timeout/i.test(errName + ' ' + errMsgStr);
+                if (isAbort) {
+                  console.warn('[Gemini API] Request aborted/timed out', { model: mName, timeoutSec: timeoutSec, errName: errName });
+                  safeDone({
+                    ok: false,
+                    reason: 'timeout',
+                    status: 0,
+                    timeoutSec: timeoutSec,
+                    model: mName,
+                    errorMessage: 'সংযোগ টাইমআউট (' + timeoutSec + ' সেকেন্ড)',
+                    text: ''
+                  });
+                  return;
+                }
+                var isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+                var netReason = isOffline ? 'offline' : 'cors_network';
+                console.error('[Gemini API] Network/TypeError failure', {
+                  model: mName,
+                  errName: errName,
+                  reason: netReason,
+                  message: errMsgStr
+                });
+                safeDone({
+                  ok: false,
+                  reason: netReason,
+                  status: 0,
+                  model: mName,
+                  errorMessage: (errName ? errName + ': ' : '') + errMsgStr,
+                  text: ''
+                });
+                return;
+              } finally {
+                if (timer) {
+                  clearTimeout(timer);
+                  timer = null;
+                }
+              }
+            }
+
+            console.error('[Gemini API] All models failed', lastErr);
+            safeDone({
+              ok: false,
+              reason: lastErr.reason || 'model',
+              status: lastErr.status || 0,
+              model: lastErr.model || preferredModel,
+              errorMessage: lastErr.errorMessage || '',
+              text: ''
+            });
+          })().catch(function (unexpectedErr) {
+            console.warn('[Gemini API] Unexpected async failure handled safely:', unexpectedErr);
+            safeDone({
+              ok: false,
+              reason: isNonFatalAsyncError(unexpectedErr) ? 'timeout' : 'cors_network',
+              status: 0,
+              timeoutSec: timeoutSec,
+              model: preferredModel,
+              errorMessage: unexpectedErr && unexpectedErr.message ? unexpectedErr.message : String(unexpectedErr || 'Error'),
+              text: ''
+            });
+          });
         }
 
         function testGeminiConnection() {
-          var key = (geminiKeyInput ? geminiKeyInput.value : aiSettings.apiKey || '').trim();
+          var rawVal = geminiKeyInput ? geminiKeyInput.value : (aiSettings.apiKey || '');
+          var key = String(rawVal || '').trim();
+          var chosenModel = sanitizeGeminiModel(geminiModelSelectEl ? geminiModelSelectEl.value : aiSettings.model);
+          if (geminiKeyInput && geminiKeyInput.value !== key) geminiKeyInput.value = key;
           aiSettings.apiKey = key;
+          aiSettings.model = chosenModel;
           saveAiSettings();
           if (!key) {
             setSettingsStatus('অনুগ্রহ করে আগে একটি বৈধ Gemini API Key লিখুন।', 'err');
             return;
           }
           if (geminiTestBtn) geminiTestBtn.disabled = true;
-          setSettingsStatus('সংযোগ পরীক্ষা চলছে...', 'idle');
+          setSettingsStatus('সংযোগ যাচাই চলছে (' + chosenModel + ')...', 'idle');
           requestGeminiApi(
             key,
             [{ role: 'user', parts: [{ text: 'একটি শব্দে উত্তর দিন: প্রস্তুত' }] }],
@@ -6437,13 +6601,14 @@
               if (res.ok) {
                 lastGeminiChatError = '';
                 lastForeignTradeError = '';
-                setSettingsStatus('সংযোগ সফল! (' + (res.model || 'gemini-2.5-flash') + ') — AI সংলাপ ও আদেশ ব্যবস্থা প্রস্তুত।', 'ok');
+                setSettingsStatus('সংযোগ সফল! [HTTP ' + (res.status || 200) + ' · ' + (res.model || chosenModel) + '] — AI সংলাপ ও বাণিজ্য প্রস্তুত।', 'ok');
               } else {
                 var detailBn = formatGeminiErrorBn(res);
                 setSettingsStatus('সংযোগ ব্যর্থ: ' + detailBn + ' — আপাতত অফলাইন উত্তর ব্যবহার হবে।', 'err');
               }
               if (chatPanelOpen) renderChatPanel();
-            }
+            },
+            { model: chosenModel, strictModel: true }
           );
         }
         if (geminiTestBtn) geminiTestBtn.addEventListener('click', function () { ensureAudio(); testGeminiConnection(); });
@@ -7598,14 +7763,23 @@
               }
             } else {
               var fallback = parseOfflineCommandAndRespond(clean, targetCid);
-              var reasonLabel = 'অফলাইন ফলব্যাক · ' + formatGeminiErrorBn(res);
-              lastGeminiChatError = 'Gemini সংযোগ ত্রুটি: ' + formatGeminiErrorBn(res);
+              var isTimeout = res && res.reason === 'timeout';
+              var reasonLabel = isTimeout
+                ? ('অফলাইন ফলব্যাক · টাইমআউট (' + (res.timeoutSec || 25) + 'সে)')
+                : ('অফলাইন ফলব্যাক · ' + formatGeminiErrorBn(res));
+              lastGeminiChatError = isTimeout
+                ? ('সংযোগ টাইমআউট (' + (res.timeoutSec || 25) + ' সেকেন্ড), আবার চেষ্টা করুন — অফলাইন বাংলা উত্তর চালু আছে।')
+                : ('Gemini সংযোগ ত্রুটি: ' + formatGeminiErrorBn(res));
+              if (isTimeout && fallback && fallback.reply_bn) {
+                fallback.reply_bn = 'সংযোগে সময় লাগছে (' + (res.timeoutSec || 25) + 'সে) — অফলাইনে জানাচ্ছি: ' + fallback.reply_bn;
+              }
               applyParsedReplyToChat(chatKey, targetCid, targetSt, clean, fallback, reasonLabel);
             }
             if (targetHouseId && (!chatPanelOpen || getActiveChatKey() !== chatKey)) {
               houseThreadUnread[targetHouseId] = (houseThreadUnread[targetHouseId] || 0) + 1;
             }
             if (chatPanelOpen && activeChatCid === targetCid) renderChatPanel();
+            if (chiefPanelOpen && chiefTab === 'mobile') { lastChiefKey = ''; renderChiefPanel(); }
           }, { useJson: true });
         }
 
@@ -12766,8 +12940,15 @@
                 foreignChatHistory.push({ who: 'agent', text: parseOfflineForeignNegotiation(clean) });
               }
             } else {
-              lastForeignTradeError = 'Gemini সংযোগ ত্রুটি: ' + formatGeminiErrorBn(res);
-              foreignChatHistory.push({ who: 'agent', text: parseOfflineForeignNegotiation(clean) });
+              var isFtTimeout = res && res.reason === 'timeout';
+              lastForeignTradeError = isFtTimeout
+                ? ('সংযোগ টাইমআউট (' + (res.timeoutSec || 25) + ' সেকেন্ড), আবার চেষ্টা করুন — অফলাইন দরদাম চালু আছে।')
+                : ('Gemini সংযোগ ত্রুটি: ' + formatGeminiErrorBn(res));
+              var offFtReply = parseOfflineForeignNegotiation(clean);
+              foreignChatHistory.push({
+                who: 'agent',
+                text: (isFtTimeout ? ('সংযোগে সময় লাগছে (' + (res.timeoutSec || 25) + 'সে), তাই অফলাইনে জানাচ্ছি: ') : '') + offFtReply
+              });
             }
             lastChiefKey = '';
             if (chiefPanelOpen && (chiefTab === 'import' || (chiefTab === 'mobile' && mobileSubTab === 'import'))) renderChiefPanel();
