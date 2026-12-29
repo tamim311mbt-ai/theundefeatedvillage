@@ -4131,6 +4131,89 @@
           w.fish = w.fishItems[0] + w.fishItems[1] + w.fishItems[2];
           return w;
         }
+        function getTotalWood() {
+          syncWarehouseTotals();
+          return Math.max(0, Math.floor(wood || 0)) + Math.max(0, Math.floor(warehouse.wood || 0));
+        }
+        function consumeWood(amount) {
+          var need = Math.max(0, Math.floor(amount || 0));
+          if (need <= 0) return true;
+          syncWarehouseTotals();
+          if (getTotalWood() < need) return false;
+          var fromHand = Math.min(wood, need);
+          wood -= fromHand;
+          need -= fromHand;
+          if (need > 0) warehouse.wood = Math.max(0, warehouse.wood - need);
+          syncWarehouseTotals();
+          return true;
+        }
+        function isSalesLocked() {
+          return !!salesLocked || !allowAutoSales;
+        }
+        function getWarehouseSellCatalog() {
+          syncWarehouseTotals();
+          var sMult = getCurrentSeason().id === 'sharad' ? 1.15 : 1.0;
+          return [
+            { key: 'crop_0', label: 'গম (ফসল)', stock: warehouse.cropItems[0], unitPrice: Math.round(CROPS[0].sell * sMult), kind: 'crop', idx: 0 },
+            { key: 'crop_1', label: 'গাজর (ফসল)', stock: warehouse.cropItems[1], unitPrice: Math.round(CROPS[1].sell * sMult), kind: 'crop', idx: 1 },
+            { key: 'crop_2', label: 'ভুট্টা (ফসল)', stock: warehouse.cropItems[2], unitPrice: Math.round(CROPS[2].sell * sMult), kind: 'crop', idx: 2 },
+            { key: 'crop_3', label: 'কুমড়া (ফসল)', stock: warehouse.cropItems[3], unitPrice: Math.round(CROPS[3].sell * sMult), kind: 'crop', idx: 3 },
+            { key: 'fish_0', label: 'পুঁটি মাছ', stock: warehouse.fishItems[0], unitPrice: Math.round(FISH_TYPES[0].sell * sMult), kind: 'fish', idx: 0 },
+            { key: 'fish_1', label: 'রুই মাছ', stock: warehouse.fishItems[1], unitPrice: Math.round(FISH_TYPES[1].sell * sMult), kind: 'fish', idx: 1 },
+            { key: 'fish_2', label: 'কাতলা মাছ', stock: warehouse.fishItems[2], unitPrice: Math.round(FISH_TYPES[2].sell * sMult), kind: 'fish', idx: 2 },
+            { key: 'meat', label: 'শিকারের মাংস', stock: warehouse.meat, unitPrice: Math.round(CARAVAN_MEAT_PRICE * sMult), kind: 'meat' },
+            { key: 'wood', label: 'কাঠ', stock: warehouse.wood, unitPrice: Math.round(CARAVAN_WOOD_PRICE * sMult), kind: 'wood' },
+            { key: 'cloth', label: 'কাপড়', stock: warehouse.cloth, unitPrice: Math.round(CARAVAN_CLOTH_PRICE * sMult), kind: 'cloth' },
+            { key: 'medicine', label: 'ওষুধ', stock: Math.max(0, Math.floor(medicine || 0)), unitPrice: Math.round(MEDICINE_PRICE * 0.75 * sMult), kind: 'medicine' }
+          ];
+        }
+        function executeConfirmedManualSale(itemKey, reqQty) {
+          syncWarehouseTotals();
+          var cat = getWarehouseSellCatalog();
+          var def = null;
+          for (var i = 0; i < cat.length; i++) {
+            if (cat[i].key === itemKey) { def = cat[i]; break; }
+          }
+          if (!def) {
+            showAlert('বিক্রির জন্য একটি বৈধ পণ্য নির্বাচন করুন।', '', 2.4);
+            return 0;
+          }
+          var qty = Math.min(def.stock, Math.max(0, Math.floor(reqQty || 0)));
+          if (qty <= 0) {
+            showAlert('গুদামে পর্যাপ্ত ' + def.label + ' নেই।', '', 2.4);
+            return 0;
+          }
+          if (def.kind === 'crop') {
+            warehouse.cropItems[def.idx] = Math.max(0, warehouse.cropItems[def.idx] - qty);
+            cropsSold += qty;
+          } else if (def.kind === 'fish') {
+            warehouse.fishItems[def.idx] = Math.max(0, warehouse.fishItems[def.idx] - qty);
+          } else if (def.kind === 'meat') {
+            warehouse.meat = Math.max(0, warehouse.meat - qty);
+          } else if (def.kind === 'wood') {
+            warehouse.wood = Math.max(0, warehouse.wood - qty);
+          } else if (def.kind === 'cloth') {
+            warehouse.cloth = Math.max(0, warehouse.cloth - qty);
+          } else if (def.kind === 'medicine') {
+            medicine = Math.max(0, medicine - qty);
+          }
+          syncWarehouseTotals();
+          var earn = Math.round(qty * def.unitPrice);
+          coins += earn;
+          totalCoinsEarned += earn;
+          sfx.sell();
+          var msg = 'নিশ্চিত বিক্রি: ' + qty + '× ' + def.label + ' → +' + earn + ' কয়েন';
+          addDiaryLog('trade', msg);
+          showAlert('🪙 ' + msg, 'good', 2.8);
+          spawnFloatText(WAREHOUSE.cx, WAREHOUSE.y - 10, '+' + earn + ' কয়েন', '#ffe285');
+          pendingManualSale = null;
+          lastTradeKey = '';
+          lastChiefKey = '';
+          saveProgress();
+          if (tradePanelOpen) renderTradePanel();
+          syncHud();
+          return earn;
+        }
         function getSafeReserves() {
           var hh = Math.max(1, typeof getHouseholdCount === 'function' ? getHouseholdCount() : 1);
           return {
@@ -4333,12 +4416,18 @@
           if (chiefPanelOpen) lastChiefKey = '';
         }
         function sellSurplusGoods(isAuto) {
+          // Strict manual-sale gate: never auto-sell surplus or background goods without explicit player approval
+          if (isAuto || salesLocked || !allowAutoSales) {
+            if (!isAuto) {
+              showAlert('🔒 অটো-বিক্রি লক করা আছে। গুদাম থেকে পণ্য ও পরিমাণ বেছে নিজে বিক্রি নিশ্চিত করুন।', '', 3.0);
+            }
+            return 0;
+          }
           syncWarehouseTotals();
           var res = getSafeReserves();
           var sMult = getCurrentSeason().id === 'sharad' ? 1.15 : 1.0;
           var earn = 0;
           var soldParts = [];
-          // Crops above reserve (sell highest value surplus first? sell excess keeping reserve across total)
           var cropExcess = warehouse.crops - res.crops;
           if (cropExcess > 0) {
             var cropSold = 0;
@@ -4381,14 +4470,14 @@
           }
           syncWarehouseTotals();
           if (earn <= 0) {
-            if (!isAuto) showAlert('নিরাপদ মজুদের বাইরে বিক্রির মতো কোনো উদ্বৃত্ত পণ্য নেই।', '', 2.5);
+            showAlert('নিরাপদ মজুদের বাইরে বিক্রির মতো কোনো উদ্বৃত্ত পণ্য নেই।', '', 2.5);
             return 0;
           }
           coins += earn;
           totalCoinsEarned += earn;
           sfx.sell();
           var msg = soldParts.join(', ') + ' বিক্রি: +' + earn + ' কয়েন';
-          showAlert((isAuto ? '🪙 স্বয়ংক্রিয় উদ্বৃত্ত বিক্রি: ' : '🪙 উদ্বৃত্ত বিক্রি: ') + msg, 'good', 2.8);
+          showAlert('🪙 উদ্বৃত্ত বিক্রি: ' + msg, 'good', 2.8);
           lastTradeKey = '';
           saveProgress();
           if (tradePanelOpen) renderTradePanel();
@@ -4396,7 +4485,13 @@
           return earn;
         }
         var warehouse = createEmptyWarehouse();
-        var autoSurplusSell = true;
+        var salesLocked = true;
+        var allowAutoSales = false;
+        var autoSurplusSell = false;
+        var manualSaleKey = 'crop_0';
+        var manualSaleQty = 1;
+        var pendingManualSale = null;
+        var pendingCaravanSaleKind = '';
         var consumptionTimer = 42;
         var surplusSaleTimer = 95;
         var alertScanTimer = 3;
@@ -5904,7 +5999,12 @@
             meat: meat,
             warehouse: warehouse,
             warehouseItemized: getItemizedWarehouseSnapshot(),
-            autoSurplusSell: !!autoSurplusSell,
+            salesLocked: !!salesLocked,
+            allowAutoSales: !!allowAutoSales,
+            autoSurplusSell: false,
+            salesPolicyBn: (salesLocked || !allowAutoSales)
+              ? 'অটো-বিক্রি সম্পূর্ণ বন্ধ (salesLocked: true, allowAutoSales: false)। কৃষক বা কর্মীরা কখনোই ফসল/পণ্য নিজে থেকে বিক্রি করবে না; সব ফসল, মাছ, মাংস, কাঠ, কাপড় ও ওষুধ সরাসরি গুদামে জমা থাকবে। একমাত্র সর্দার গুদাম/বাণিজ্য প্যানেল থেকে আইটেম ও পরিমাণ বেছে স্পষ্ট নিশ্চিত করলে তবেই বিক্রি হবে।'
+              : 'বিক্রি অনুমোদিত',
             activeAlerts: villageAlerts.slice(0, 6).map(function (a) { return a.title + ': ' + a.msg; }),
             hungryCitizens: all.filter(function (x) { return (isFiniteNum(x.ref.hunger) ? x.ref.hunger : 100) < 60; }).map(function (x) {
               return { name: x.ref.name, hunger: Math.round(x.ref.hunger), zombieDmgMult: getCitizenZombieDmgMultiplier(x.ref) };
@@ -6198,6 +6298,7 @@
             if (!a || typeof a !== 'object') continue;
             var tKey = typeof a.task === 'string' ? a.task.trim().toLowerCase() : 'custom';
             if (!VALID_AI_TASKS[tKey]) continue;
+            if (tKey === 'sell_stall' && (salesLocked || !allowAutoSales)) tKey = 'store_goods';
             var cType = typeof a.commandType === 'string' ? a.commandType.trim().toLowerCase() : 'work';
             if (!VALID_AI_CMD_TYPES[cType]) cType = 'work';
             var norm = {
@@ -6319,7 +6420,11 @@
           } else if (text.indexOf('গুদাম') !== -1 || text.indexOf('জমা') !== -1 || text.indexOf('মাল রাখ') !== -1) {
             task = 'store_goods'; noteBn = 'গুদামে মাল জমা দেওয়া';
           } else if (text.indexOf('বিক্রি') !== -1 || text.indexOf('বাজার') !== -1 || text.indexOf('স্টল') !== -1) {
-            task = 'sell_stall'; noteBn = 'বাজারে পণ্য বিক্রি';
+            if (salesLocked || !allowAutoSales) {
+              task = 'store_goods'; noteBn = 'গুদামে মাল জমা (বিক্রি লক)';
+            } else {
+              task = 'sell_stall'; noteBn = 'বাজারে পণ্য বিক্রি';
+            }
           } else if (text.indexOf('অফিস') !== -1 || text.indexOf('সভা') !== -1 || text.indexOf('মিটিং') !== -1 || (matchedHouses.length > 0 && text.indexOf('ডাক') !== -1)) {
             task = 'gather_office'; noteBn = 'অফিস সভায় জড়ো হওয়া';
           } else if (text.indexOf('পেছনে') !== -1 || text.indexOf('সাথে আসো') !== -1 || text.indexOf('সঙ্গে আসো') !== -1 || text.indexOf('অনুসরণ') !== -1) {
@@ -6491,7 +6596,7 @@
             ' Answer the EXACT latest question or command directly in natural Bangla using ONLY real facts and exact numbers from the live JSON context below. NEVER give generic template greetings, NEVER ignore what the user specifically asked, and NEVER invent counts or house names. ' +
             'You MUST respond ONLY with a valid JSON object matching this exact schema (no markdown fences, no prose outside JSON): ' +
             '{"speaker":"<Bangla name or গ্রামসভা>","reply_bn":"<1-3 direct, specific Bangla sentences answering the exact user prompt using live numbers/names>","advice_bn":"<1 concise realistic Bangla suggestion tied to current deficits/season/alerts/economyCycle, or empty string if unnecessary>","actions":[{"target":"<citizen id, citizen name, houseId, houseName, ALL, FAMILIES, GUARDS, FARMERS, WEAVERS, MEDICS, SHOPKEEPERS, VILLAGERS, or comma-separated names>","houseName":"<optional exact tenant-chosen houseName from context.houses>","commandType":"<work|move|patrol|gather|follow|rest|custom>","task":"<farm|plow|chop_wood|fish|weave|repair|guard|patrol|heal_citizens|store_goods|sell_stall|drain_canal|dig_canal|gather_office|follow_chief|rest|custom>","targetPos":{"x":1200,"y":600},"note_bn":"<short Bangla label under 24 chars>"}]}. ' +
-            'Rules: report exact itemized counts from context.warehouseItemized (গম/গাজর/ভুট্টা/কুমড়া, পুঁটি/রুই/কাতলা, মাংস, কাঠ, কাপড়, ওষুধ), exact coins, season, day/night phase, activeAlerts, hungryCitizens, hospitalPatientsDetail, economySummary, pendingForeignOrders, and real context.houses names. If the user only asks a question (no order given), set actions to []. Clamp any targetPos within 60..' + (WORLD_W - 60) + ' x 60..' + (WORLD_H - 60) + '. Live settlement HUD context: ' +
+            'Rules: report exact itemized counts from context.warehouseItemized (গম/গাজর/ভুট্টা/কুমড়া, পুঁটি/রুই/কাতলা, মাংস, কাঠ, কাপড়, ওষুধ), exact coins, season, day/night phase, activeAlerts, hungryCitizens, hospitalPatientsDetail, economySummary, pendingForeignOrders, and real context.houses names. IMPORTANT SALES POLICY: auto-selling is DISABLED (salesLocked=true, allowAutoSales=false); ALL harvested crops, caught fish, hunted meat, wood, cloth, and medicine go directly into the warehouse and stay there until the Chief explicitly selects an item/quantity and confirms a sale inside the Warehouse UI. Never emit sell_stall actions or claim farmers auto-sold goods. If the user only asks a question (no order given), set actions to []. Clamp any targetPos within 60..' + (WORLD_W - 60) + ' x 60..' + (WORLD_H - 60) + '. Live settlement HUD context: ' +
             JSON.stringify(ctxObj);
         }
 
@@ -6866,8 +6971,8 @@
           var cx = cn.x + cn.w * 0.5;
           var cy = cn.y + cn.h * 0.5;
           if (!byWorker) {
-            if (wood >= 1) {
-              wood -= 1;
+            if (getTotalWood() >= 1) {
+              consumeWood(1);
               cn.progress = 100;
             } else if (coins >= 10) {
               coins -= 10;
@@ -7736,7 +7841,13 @@
           medicine = 1;
           rareRelics = 0;
           warehouse = createEmptyWarehouse();
-          autoSurplusSell = true;
+          salesLocked = true;
+          allowAutoSales = false;
+          autoSurplusSell = false;
+          manualSaleKey = 'crop_0';
+          manualSaleQty = 1;
+          pendingManualSale = null;
+          pendingCaravanSaleKind = '';
           consumptionTimer = 42;
           surplusSaleTimer = 95;
           alertScanTimer = 3;
@@ -7908,7 +8019,9 @@
               cropItems: warehouse.cropItems.slice(),
               fishItems: warehouse.fishItems.slice()
             }),
-            autoSurplusSell: !!autoSurplusSell,
+            salesLocked: !!salesLocked,
+            allowAutoSales: !!allowAutoSales,
+            autoSurplusSell: false,
             villageAlerts: villageAlerts.slice(0, 10),
             hunger: hunger,
             lampOn: lampOn,
@@ -8300,7 +8413,12 @@
             if (d.warehouse && typeof d.warehouse === 'object') {
               warehouse = normalizeWarehouse(d.warehouse);
             }
-            if (typeof d.autoSurplusSell === 'boolean') autoSurplusSell = d.autoSurplusSell;
+            if (typeof d.salesLocked === 'boolean') salesLocked = d.salesLocked;
+            else salesLocked = true;
+            if (typeof d.allowAutoSales === 'boolean') allowAutoSales = d.allowAutoSales && !salesLocked;
+            else allowAutoSales = false;
+            autoSurplusSell = false;
+            if (salesLocked) allowAutoSales = false;
             if (Array.isArray(d.villageAlerts)) {
               villageAlerts = d.villageAlerts.slice(0, 10).filter(function (a) { return a && typeof a.title === 'string' && typeof a.msg === 'string'; });
             }
@@ -9460,14 +9578,15 @@
             var fType = FISH_TYPES[0];
             if (roll > 0.84) fType = FISH_TYPES[2];
             else if (roll > 0.50) fType = FISH_TYPES[1];
-            fishBag[fType.id]++;
+            warehouse.fishItems[fType.id] += 1;
+            syncWarehouseTotals();
             fishing.active = false;
             fishing.phase = 'idle';
             fishing.cooldown = 1.1;
             sfx.catchFish();
             spawnBurst(fishing.bobberX, fishing.bobberY, '#9be0f5', 14, 78);
-            spawnFloatText(player.x, player.y - 30, '+১ ' + fType.name + ' মাছ!', '#a5e8ff');
-            showAlert('ধরেছেন: ১টি ' + fType.name + ' মাছ!', 'good', 2.4);
+            spawnFloatText(player.x, player.y - 30, '+১ ' + fType.name + ' মাছ (গুদামে)', '#a5e8ff');
+            showAlert('ধরেছেন: ১টি ' + fType.name + ' মাছ (গুদামে জমা)!', 'good', 2.4);
             saveProgress();
             syncHud();
             return;
@@ -10814,12 +10933,12 @@
           }
           var feeC = Math.min(cp.leaseCost, req.leaseCost);
           var feeW = Math.min(cp.leaseWood, req.leaseWood);
-          if (coins < feeC || wood < feeW) {
+          if (coins < feeC || getTotalWood() < feeW) {
             showAlert('জমি প্রস্তুতিতে প্রয়োজন: ' + feeC + ' কয়েন ও ' + feeW + ' কাঠ।', '', 2.6);
             return;
           }
           coins -= feeC;
-          wood -= feeW;
+          consumeWood(feeW);
           cp.status = 'leased';
           cp.buildingType = 'house';
           cp.ruined = false;
@@ -10875,12 +10994,12 @@
         function leaseChiefPlot(plotId) {
           var cp = chiefPlots[plotId];
           if (!cp || cp.status !== 'available') return;
-          if (coins < cp.leaseCost || wood < cp.leaseWood) {
+          if (coins < cp.leaseCost || getTotalWood() < cp.leaseWood) {
             showAlert('প্রয়োজন: ' + cp.leaseCost + ' কয়েন ও ' + cp.leaseWood + ' কাঠ।', '', 2.6);
             return;
           }
           coins -= cp.leaseCost;
-          wood -= cp.leaseWood;
+          consumeWood(cp.leaseWood);
           cp.status = 'leased';
           cp.buildingType = 'house';
           cp.ruined = false;
@@ -10906,12 +11025,12 @@
         function sellChiefPlot(plotId) {
           var cp = chiefPlots[plotId];
           if (!cp || cp.status !== 'available') return;
-          if (coins < cp.sellCost || wood < cp.sellWood) {
+          if (coins < cp.sellCost || getTotalWood() < cp.sellWood) {
             showAlert('বিক্রি ও বসতি নির্মাণে প্রয়োজন: ' + cp.sellCost + ' কয়েন ও ' + cp.sellWood + ' কাঠ।', '', 2.8);
             return;
           }
           coins -= cp.sellCost;
-          wood -= cp.sellWood;
+          consumeWood(cp.sellWood);
           cp.status = 'sold';
           cp.buildingType = 'shop';
           cp.ruined = false;
@@ -10941,12 +11060,12 @@
         function upgradeChiefPlotToShop(plotId) {
           var cp = chiefPlots[plotId];
           if (!cp || cp.buildingType !== 'house') return;
-          if (coins < SHOP_UPGRADE_COST || wood < SHOP_UPGRADE_WOOD) {
+          if (coins < SHOP_UPGRADE_COST || getTotalWood() < SHOP_UPGRADE_WOOD) {
             showAlert('দোকান খুলতে লাগবে: ' + SHOP_UPGRADE_COST + ' কয়েন ও ' + SHOP_UPGRADE_WOOD + ' কাঠ।', '', 2.8);
             return;
           }
           coins -= SHOP_UPGRADE_COST;
-          wood -= SHOP_UPGRADE_WOOD;
+          consumeWood(SHOP_UPGRADE_WOOD);
           cp.buildingType = 'shop';
           cp.ruined = false;
           cp.hp = 140;
@@ -10972,13 +11091,13 @@
           var cp = chiefPlots[plotId];
           if (!cp || !cp.buildingType || cp.hp >= cp.maxHp) return;
           var woodCost = 2;
-          var coinCost = wood >= woodCost ? 12 : 26;
+          var coinCost = getTotalWood() >= woodCost ? 12 : 26;
           if (coins < coinCost) {
             showAlert('মেরামতে ' + coinCost + ' কয়েন লাগবে।', '', 2.4);
             return;
           }
           coins -= coinCost;
-          if (wood >= woodCost) wood -= woodCost;
+          if (getTotalWood() >= woodCost) consumeWood(woodCost);
           cp.hp = cp.maxHp;
           cp.ruined = false;
           cp.hitFlash = 0;
@@ -11611,8 +11730,8 @@
               if (cp.status === 'available') {
                 desc = 'ভাড়া: ' + cp.leaseCost + ' কয়েন + ' + cp.leaseWood + ' কাঠ (ভাড়া +' + cp.rentAmt + '/দিন)<br>বিক্রি: ' + cp.sellCost + ' কয়েন + ' + cp.sellWood + ' কাঠ (সরাসরি ' + cp.shopName + ')';
                 btns =
-                  '<button class="tp-action-btn primary cp-lease-btn" data-id="' + cp.id + '" type="button"' + (coins < cp.leaseCost || wood < cp.leaseWood ? ' disabled' : '') + '>ভাড়া দিন</button>' +
-                  '<button class="tp-action-btn cp-sell-btn" data-id="' + cp.id + '" type="button"' + (coins < cp.sellCost || wood < cp.sellWood ? ' disabled' : '') + '>বিক্রি (' + cp.shopName + ')</button>';
+                  '<button class="tp-action-btn primary cp-lease-btn" data-id="' + cp.id + '" type="button"' + (coins < cp.leaseCost || getTotalWood() < cp.leaseWood ? ' disabled' : '') + '>ভাড়া দিন</button>' +
+                  '<button class="tp-action-btn cp-sell-btn" data-id="' + cp.id + '" type="button"' + (coins < cp.sellCost || getTotalWood() < cp.sellWood ? ' disabled' : '') + '>বিক্রি (' + cp.shopName + ')</button>';
               } else {
                 ensurePlotHouseIdentity(cp, null);
                 var hResCard = getHouseResidents(cp);
@@ -11624,10 +11743,10 @@
                 desc = 'জমি: ' + cp.name + ' · সদস্য: <strong>' + memTotal + '</strong> · মজবুতি: ' + hpPct + '%<br>' + (cp.residentName || 'বাসিন্দা') + (cp.ruined ? ' · অচল (আয় বন্ধ)' : (cp.buildingType === 'shop' ? ' · আয় +' + (cp.rentAmt + 12) : ' · ভাড়া +' + cp.rentAmt));
                 btns += '<button class="tp-action-btn primary cp-inspect-btn" data-id="' + cp.id + '" type="button">বাড়ি / আদেশ</button>';
                 if (cp.buildingType === 'house' && !cp.ruined) {
-                  btns += '<button class="tp-action-btn cp-up-btn" data-id="' + cp.id + '" type="button"' + (coins < SHOP_UPGRADE_COST || wood < SHOP_UPGRADE_WOOD ? ' disabled' : '') + '>দোকান (' + SHOP_UPGRADE_COST + 'ক+' + SHOP_UPGRADE_WOOD + 'কাঠ)</button>';
+                  btns += '<button class="tp-action-btn cp-up-btn" data-id="' + cp.id + '" type="button"' + (coins < SHOP_UPGRADE_COST || getTotalWood() < SHOP_UPGRADE_WOOD ? ' disabled' : '') + '>দোকান (' + SHOP_UPGRADE_COST + 'ক+' + SHOP_UPGRADE_WOOD + 'কাঠ)</button>';
                 }
                 if (damaged) {
-                  btns += '<button class="tp-action-btn cp-rep-btn" data-id="' + cp.id + '" type="button"' + (coins < (wood >= 2 ? 12 : 26) ? ' disabled' : '') + '>মেরামত (' + (wood >= 2 ? '12ক+2কাঠ' : '26ক') + ')</button>';
+                  btns += '<button class="tp-action-btn cp-rep-btn" data-id="' + cp.id + '" type="button"' + (coins < (getTotalWood() >= 2 ? 12 : 26) ? ' disabled' : '') + '>মেরামত (' + (getTotalWood() >= 2 ? '12ক+2কাঠ' : '26ক') + ')</button>';
                 }
               }
               html +=
@@ -11728,6 +11847,10 @@
               '</div>' +
               '<div class="int-row">' +
                 '<div><div>সর্বশেষ আয়-ব্যয়</div><div class="int-row-meta">' + escapeHtml(lastRentSummary || 'প্রতি ভোরে ভাড়া ও কর এবং প্রতি ৭ম দিনে অটো বেতন সমন্বয় হয়।') + '</div></div>' +
+              '</div>' +
+              '<div class="int-row">' +
+                '<div><div>🔒 বিক্রি সুরক্ষা (অটো-বিক্রি বন্ধ)</div><div class="int-row-meta">সব ফসল, মাছ, মাংস, কাঠ, কাপড় ও ওষুধ সরাসরি গুদামে জমা হয়। সর্দার নিজে গুদাম থেকে নিশ্চিত না করা পর্যন্ত কিছুই বিক্রি হয় না।</div></div>' +
+                '<span class="chief-badge leased">লক সক্রিয়</span>' +
               '</div>' +
               '<div class="payroll-card' + (guardStrike ? ' strike' : '') + '">' +
                 '<div class="wc-head"><span>সাপ্তাহিক বেতন (সিপাহি ও ডাক্তার)</span><span class="chief-badge ' + (guardStrike ? 'hosp' : 'leased') + '">' + (guardStrike ? 'ধর্মঘট' : ('মনোবল ' + Math.round(guardMorale) + '%')) + '</span></div>' +
@@ -11929,7 +12052,10 @@
           sfx.sell();
           spawnBurst(CARAVAN_POST.x, CARAVAN_POST.y - 10, '#f5d26a', 14, 72);
           spawnFloatText(CARAVAN_POST.x, CARAVAN_POST.y - 34, '+' + earn + ' কয়েন', '#ffe88a');
-          showAlert('🐪 কাফেলার কাছে ' + qty + 'টি ' + nm + ' বিক্রি: +' + earn + ' কয়েন!' + (seasonBonus > 1 ? ' (শরৎ +১৫% বোনাস)' : ''), 'good', 2.8);
+          var carMsg = 'কাফেলার কাছে ' + qty + 'টি ' + nm + ' বিক্রি: +' + earn + ' কয়েন';
+          addDiaryLog('trade', carMsg);
+          showAlert('🐪 ' + carMsg + '!' + (seasonBonus > 1 ? ' (শরৎ +১৫% বোনাস)' : ''), 'good', 2.8);
+          pendingCaravanSaleKind = '';
           lastTradeKey = '';
           saveProgress();
           renderTradePanel();
@@ -12017,6 +12143,8 @@
 
         function closeTradePanel() {
           tradePanelOpen = false;
+          pendingManualSale = null;
+          pendingCaravanSaleKind = '';
           tradePanelEl.classList.add('hidden');
           tradeToggleBtn.classList.remove('active');
         }
@@ -12060,7 +12188,9 @@
           var key = [
             tradeTab, curSeasonId, warmGearOwned ? 1 : 0, coins, wood, cloth, meat, medicine, rareRelics, bagC, fc,
             warehouse.cropItems.join(','), warehouse.fishItems.join(','), warehouse.meat, warehouse.wood, warehouse.cloth,
-            bag.join(','), fishBag.join(','), autoSurplusSell ? 1 : 0, villageAlerts.length, hhCount,
+            bag.join(','), fishBag.join(','), salesLocked ? 1 : 0, allowAutoSales ? 1 : 0,
+            manualSaleKey, manualSaleQty, pendingManualSale ? (pendingManualSale.key + ':' + pendingManualSale.qty) : '',
+            pendingCaravanSaleKind, villageAlerts.length, hhCount,
             caravan.phase, Math.ceil(caravan.stayTimer), Math.ceil(caravan.nextTimer)
           ].join('|');
           if (key === lastTradeKey && trBody.innerHTML !== '') return;
@@ -12162,30 +12292,102 @@
                 '<button class="tp-action-btn primary" id="buyWarmGearBtn" type="button"' + (warmGearOwned || coins < 45 || (cloth + warehouse.cloth) < 2 ? ' disabled' : '') + '>' + (warmGearOwned ? 'আছে' : 'তৈরি করুন') + '</button>' +
               '</div>';
 
-            // Surplus Selling & Auto-Sell
-            html += '<div class="inv-cat-head"><span>উদ্বৃত্ত বিক্রি ও অটো-বিক্রি</span>' +
-              '<span class="int-row-meta">নিরাপদ রিজার্ভ: ফসল ' + res.crops + ', মাছ ' + res.fish + ', মাংস ' + res.meat + '</span></div>';
+            // Manual Sale Gate (auto-sell is strictly disabled!)
+            var sellCat = getWarehouseSellCatalog();
+            var selDef = null;
+            for (var sci = 0; sci < sellCat.length; sci++) {
+              if (sellCat[sci].key === manualSaleKey) { selDef = sellCat[sci]; break; }
+            }
+            if (!selDef || selDef.stock <= 0) {
+              for (var sci2 = 0; sci2 < sellCat.length; sci2++) {
+                if (sellCat[sci2].stock > 0) { selDef = sellCat[sci2]; manualSaleKey = selDef.key; break; }
+              }
+            }
+            if (!selDef) selDef = sellCat[0];
+            var maxSellQty = Math.max(0, selDef ? selDef.stock : 0);
+            if (maxSellQty > 0) {
+              manualSaleQty = clamp(Math.floor(manualSaleQty || 1), 1, maxSellQty);
+            } else {
+              manualSaleQty = 0;
+            }
+            var previewEarn = Math.round(manualSaleQty * (selDef ? selDef.unitPrice : 0));
+            var sellOptsHtml = '';
+            for (var soi = 0; soi < sellCat.length; soi++) {
+              var so = sellCat[soi];
+              sellOptsHtml += '<option value="' + escapeHtml(so.key) + '"' + (so.key === manualSaleKey ? ' selected' : '') + '>' + escapeHtml(so.label) + ' — মজুদ: ' + so.stock + ' (' + so.unitPrice + ' কয়েন/টি)</option>';
+            }
+            html += '<div class="inv-cat-head"><span>🔒 নিশ্চিত বিক্রি (অটো-বিক্রি বন্ধ)</span>' +
+              '<span class="inv-ok-badge">salesLocked: চালু</span></div>';
             html +=
-              '<div class="int-row">' +
-                '<div><div>উদ্বৃত্ত পণ্য বিক্রি</div><div class="int-row-meta">বিক্রিযোগ্য উদ্বৃত্ত: <strong>' + surplusCount + '</strong>টি · অটো-বিক্রি: ' + (autoSurplusSell ? 'চালু' : 'বন্ধ') + '</div></div>' +
-                '<div class="int-row-btns">' +
-                  '<button class="tp-action-btn primary" id="sellSurplusBtn" type="button"' + (surplusCount <= 0 ? ' disabled' : '') + '>উদ্বৃত্ত বিক্রি</button>' +
-                  '<button class="tp-action-btn" id="autoSurplusToggleBtn" type="button">' + (autoSurplusSell ? 'অটো বন্ধ' : 'অটো চালু') + '</button>' +
-                '</div>' +
-              '</div>';
+              '<div class="int-row" style="flex-direction:column;align-items:stretch;gap:7px;">' +
+                '<div class="int-row-meta">সব ফসল, মাছ, মাংস, কাঠ, কাপড় ও ওষুধ সরাসরি গুদামে জমা থাকে। আপনার স্পষ্ট অনুমতি ছাড়া কোনো কৃষক বা অটো-সিস্টেম কিছুই বিক্রি করবে না।</div>' +
+                '<select id="whManualSellSelect" style="width:100%;padding:6px 8px;border-radius:7px;background:rgba(12,18,13,.88);color:#f3ebd2;border:1px solid rgba(201,182,135,.32);font-size:12px;">' + sellOptsHtml + '</select>' +
+                '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                  '<input id="whManualSellQty" type="number" min="' + (maxSellQty > 0 ? 1 : 0) + '" max="' + maxSellQty + '" value="' + manualSaleQty + '" style="width:74px;padding:5px 7px;border-radius:7px;background:rgba(12,18,13,.88);color:#f3ebd2;border:1px solid rgba(201,182,135,.32);font-size:12px;"' + (maxSellQty <= 0 ? ' disabled' : '') + ' />' +
+                  '<button class="tp-action-btn wh-qty-preset" data-q="1" type="button"' + (maxSellQty < 1 ? ' disabled' : '') + '>১</button>' +
+                  '<button class="tp-action-btn wh-qty-preset" data-q="5" type="button"' + (maxSellQty < 1 ? ' disabled' : '') + '>৫</button>' +
+                  '<button class="tp-action-btn wh-qty-preset" data-q="all" type="button"' + (maxSellQty < 1 ? ' disabled' : '') + '>সব (' + maxSellQty + ')</button>' +
+                  '<button class="tp-action-btn primary" id="whManualSellStartBtn" type="button" style="margin-left:auto;"' + (maxSellQty <= 0 || manualSaleQty <= 0 ? ' disabled' : '') + '>বিক্রি (+' + previewEarn + ' কয়েন)</button>' +
+                '</div>';
+            if (pendingManualSale && pendingManualSale.key === manualSaleKey && maxSellQty > 0) {
+              var confQty = Math.min(maxSellQty, Math.max(1, Math.floor(pendingManualSale.qty || manualSaleQty)));
+              var confEarn = Math.round(confQty * selDef.unitPrice);
+              html +=
+                '<div style="padding:7px 9px;border-radius:8px;background:rgba(212,162,76,.14);border:1px solid rgba(235,190,104,.48);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+                  '<span style="font-size:12px;color:#ffe6a1;">নিশ্চিত? <strong>' + confQty + '× ' + escapeHtml(selDef.label) + '</strong> বিক্রি → <strong>+' + confEarn + ' কয়েন</strong></span>' +
+                  '<span style="display:flex;gap:6px;">' +
+                    '<button class="tp-action-btn primary" id="whManualSellConfirmBtn" type="button">হ্যাঁ, বিক্রি করুন</button>' +
+                    '<button class="tp-action-btn" id="whManualSellCancelBtn" type="button">বাতিল</button>' +
+                  '</span>' +
+                '</div>';
+            }
+            html += '</div>';
             html += '</div>';
 
             trBody.innerHTML = html;
             document.getElementById('weaveClothBtn').addEventListener('click', function () { ensureAudio(); weaveClothBatch(); });
-            var ssBtn = document.getElementById('sellSurplusBtn');
-            if (ssBtn) ssBtn.addEventListener('click', function () { ensureAudio(); sellSurplusGoods(false); });
-            var asBtn = document.getElementById('autoSurplusToggleBtn');
-            if (asBtn) asBtn.addEventListener('click', function () {
-              ensureAudio();
-              autoSurplusSell = !autoSurplusSell;
-              showAlert('অটো উদ্বৃত্ত বিক্রি ' + (autoSurplusSell ? 'চালু হয়েছে।' : 'বন্ধ করা হয়েছে।'), 'good', 2.0);
+            var msSel = document.getElementById('whManualSellSelect');
+            if (msSel) msSel.addEventListener('change', function () {
+              manualSaleKey = this.value;
+              manualSaleQty = 1;
+              pendingManualSale = null;
               lastTradeKey = '';
-              saveProgress();
+              renderTradePanel();
+            });
+            var msQty = document.getElementById('whManualSellQty');
+            if (msQty) msQty.addEventListener('change', function () {
+              var v = parseInt(this.value, 10);
+              manualSaleQty = maxSellQty > 0 ? clamp(isNaN(v) ? 1 : v, 1, maxSellQty) : 0;
+              pendingManualSale = null;
+              lastTradeKey = '';
+              renderTradePanel();
+            });
+            var qpBtns = trBody.querySelectorAll('.wh-qty-preset');
+            for (var qi = 0; qi < qpBtns.length; qi++) qpBtns[qi].addEventListener('click', function () {
+              var qMode = this.getAttribute('data-q');
+              manualSaleQty = qMode === 'all' ? maxSellQty : clamp(parseInt(qMode, 10) || 1, 1, Math.max(1, maxSellQty));
+              pendingManualSale = null;
+              lastTradeKey = '';
+              renderTradePanel();
+            });
+            var msStart = document.getElementById('whManualSellStartBtn');
+            if (msStart) msStart.addEventListener('click', function () {
+              ensureAudio();
+              if (maxSellQty <= 0 || manualSaleQty <= 0) return;
+              pendingManualSale = { key: manualSaleKey, qty: Math.min(maxSellQty, Math.max(1, manualSaleQty)) };
+              lastTradeKey = '';
+              renderTradePanel();
+            });
+            var msConf = document.getElementById('whManualSellConfirmBtn');
+            if (msConf) msConf.addEventListener('click', function () {
+              ensureAudio();
+              if (!pendingManualSale) return;
+              executeConfirmedManualSale(pendingManualSale.key, pendingManualSale.qty);
+            });
+            var msCancel = document.getElementById('whManualSellCancelBtn');
+            if (msCancel) msCancel.addEventListener('click', function () {
+              pendingManualSale = null;
+              lastTradeKey = '';
               renderTradePanel();
             });
             var warmBtn = document.getElementById('buyWarmGearBtn');
@@ -12233,8 +12435,23 @@
             var woodP = Math.round(CARAVAN_WOOD_PRICE * sMult);
             var fishP = Math.round(CARAVAN_FISH_PRICE * sMult);
             var meatP = Math.round(CARAVAN_MEAT_PRICE * sMult);
+            var carConfHtml = '';
+            if (pendingCaravanSaleKind && parked) {
+              var cNm = pendingCaravanSaleKind === 'cloth' ? 'কাপড়' : (pendingCaravanSaleKind === 'crops' ? 'ফসল' : (pendingCaravanSaleKind === 'wood' ? 'কাঠ' : (pendingCaravanSaleKind === 'fish' ? 'মাছ' : 'মাংস')));
+              var cQty = warehouse[pendingCaravanSaleKind] || 0;
+              var cUnit = pendingCaravanSaleKind === 'cloth' ? CARAVAN_CLOTH_PRICE : (pendingCaravanSaleKind === 'crops' ? CARAVAN_CROP_PRICE : (pendingCaravanSaleKind === 'wood' ? CARAVAN_WOOD_PRICE : (pendingCaravanSaleKind === 'fish' ? CARAVAN_FISH_PRICE : CARAVAN_MEAT_PRICE)));
+              if (cQty > 0) {
+                carConfHtml = '<div style="margin-bottom:8px;padding:7px 9px;border-radius:8px;background:rgba(212,162,76,.14);border:1px solid rgba(235,190,104,.48);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+                  '<span style="font-size:12px;color:#ffe6a1;">কাফেলার কাছে <strong>' + cQty + '× ' + cNm + '</strong> (+' + Math.round(cQty * cUnit * sMult) + ' কয়েন) বিক্রি নিশ্চিত?</span>' +
+                  '<span style="display:flex;gap:6px;">' +
+                    '<button class="tp-action-btn primary" id="carSellConfirmBtn" type="button">হ্যাঁ, বিক্রি</button>' +
+                    '<button class="tp-action-btn" id="carSellCancelBtn" type="button">বাতিল</button>' +
+                  '</span></div>';
+              }
+            }
             trBody.innerHTML =
-              '<div class="int-row-meta" style="margin-bottom:8px;color:' + (parked ? '#f5d988' : '#b7c2b0') + ';">' + statusMsg + (sharadBonus ? ' · শরৎ বোনাস (+১৫%)' : '') + '</div>' +
+              '<div class="int-row-meta" style="margin-bottom:8px;color:' + (parked ? '#f5d988' : '#b7c2b0') + ';">' + statusMsg + (sharadBonus ? ' · শরৎ বোনাস (+১৫%)' : '') + ' · বিক্রি লক সক্রিয়</div>' +
+              carConfHtml +
               '<div class="int-list">' +
                 '<div class="int-row"><div><div>কাপড় বিক্রি</div><div class="int-row-meta">গুদাম: ' + warehouse.cloth + ' × ' + clothP + ' কয়েন</div></div><button class="tp-action-btn primary tr-sell" data-kind="cloth" type="button"' + (!parked || warehouse.cloth <= 0 ? ' disabled' : '') + '>বিক্রি (+' + Math.round(warehouse.cloth * CARAVAN_CLOTH_PRICE * sMult) + ')</button></div>' +
                 '<div class="int-row"><div><div>ফসল বিক্রি</div><div class="int-row-meta">গুদাম: ' + warehouse.crops + ' × ' + cropP + ' কয়েন</div></div><button class="tp-action-btn primary tr-sell" data-kind="crops" type="button"' + (!parked || warehouse.crops <= 0 ? ' disabled' : '') + '>বিক্রি (+' + Math.round(warehouse.crops * CARAVAN_CROP_PRICE * sMult) + ')</button></div>' +
@@ -12248,7 +12465,16 @@
                 '<div class="int-row"><div><div>প্রতিরক্ষা স্মারক ★</div><div class="int-row-meta">বিরল পণ্য · গ্রামবাসীর শক্তি বাড়ায় (আছে: ' + rareRelics + ')</div></div><button class="tp-action-btn tr-buy" data-item="relic" type="button"' + (!parked || coins < 120 ? ' disabled' : '') + '>কিনুন 120</button></div>' +
               '</div>';
             var sBtns = trBody.querySelectorAll('.tr-sell');
-            for (var s = 0; s < sBtns.length; s++) sBtns[s].addEventListener('click', function () { ensureAudio(); sellWarehouseToCaravan(this.getAttribute('data-kind')); });
+            for (var s = 0; s < sBtns.length; s++) sBtns[s].addEventListener('click', function () {
+              ensureAudio();
+              pendingCaravanSaleKind = this.getAttribute('data-kind') || '';
+              lastTradeKey = '';
+              renderTradePanel();
+            });
+            var csConf = document.getElementById('carSellConfirmBtn');
+            if (csConf) csConf.addEventListener('click', function () { ensureAudio(); sellWarehouseToCaravan(pendingCaravanSaleKind); });
+            var csCancel = document.getElementById('carSellCancelBtn');
+            if (csCancel) csCancel.addEventListener('click', function () { pendingCaravanSaleKind = ''; lastTradeKey = ''; renderTradePanel(); });
             var bBtns = trBody.querySelectorAll('.tr-buy');
             for (var b = 0; b < bBtns.length; b++) bBtns[b].addEventListener('click', function () { ensureAudio(); buyCaravanItem(this.getAttribute('data-item')); });
           }
@@ -12490,7 +12716,7 @@
               Math.max(cn.y - player.y, 0, player.y - (cn.y + cn.h))
             ));
             if (cnd < 52 && cnd < bestDist + 8) {
-              var costLbl = wood >= 1 ? '১ কাঠ' : (coins >= 10 ? '১০ কয়েন' : 'হাতে খনন');
+              var costLbl = getTotalWood() >= 1 ? '১ কাঠ' : (coins >= 10 ? '১০ কয়েন' : 'হাতে খনন');
               best = {
                 kind: 'canal_dig',
                 canal: cn,
@@ -12519,8 +12745,7 @@
           if (sd < 92 && sd < bestDist + 24) {
             var bc = getBagCount() + getFishCount() + meat;
             if (bc > 0) {
-              var bv = getBagValue();
-              best = { kind: 'sell', x: STALL.cx, y: STALL.y + STALL.h, label: 'সব বিক্রি · +' + bv + ' কয়েন', shortLabel: 'বিক্রি', ready: true };
+              best = { kind: 'sell', x: STALL.cx, y: STALL.y + STALL.h, label: 'গুদামে নিয়ে বিক্রি নিশ্চিত করুন', shortLabel: 'গুদাম', ready: true };
               bestDist = sd;
             } else {
               best = { kind: 'upgrade', x: STALL.cx, y: STALL.y + STALL.h, label: 'অস্ত্রশালা খুলুন (কেনা ও উন্নয়ন)', shortLabel: 'অস্ত্রশালা', ready: true };
@@ -12539,7 +12764,7 @@
           var repDist = Math.hypot(player.x - (HOUSE.porchX + 26), player.y - (HOUSE.porchY + HOUSE.porchH));
           if (repDist < 58 && repDist < bestDist + 14) {
             if (houseHp < MAX_HOUSE_HP || houseRuined) {
-              var useWoodRep = wood >= 2;
+              var useWoodRep = getTotalWood() >= 2;
               best = {
                 kind: 'repair_house',
                 x: HOUSE.porchX + 26, y: HOUSE.porchY + 14,
@@ -13202,12 +13427,13 @@
             spawnBurst(tr.x, tr.y, '#9c7242', 9, 64);
             if (tr.hp <= 0) {
               var gained = 3 + Math.floor(Math.random() * 3);
-              wood += gained;
+              warehouse.wood += gained;
+              syncWarehouseTotals();
               tr.felled = true;
               tr.regrowTimer = 115;
               spawnBurst(tr.x, tr.y, '#5a6e38', 16, 86);
-              spawnFloatText(tr.x, tr.y - 20, '+' + gained + ' কাঠ', '#f2cf84');
-              showAlert('🪵 গাছ কাটা হয়েছে: +' + gained + ' কাঠ সংগ্রহ করেছেন!', 'good', 2.4);
+              spawnFloatText(tr.x, tr.y - 20, '+' + gained + ' কাঠ (গুদামে)', '#f2cf84');
+              showAlert('🪵 গাছ কাটা হয়েছে: +' + gained + ' কাঠ গুদামে জমা হয়েছে!', 'good', 2.4);
               saveProgress();
               syncHud();
             } else {
@@ -13268,44 +13494,33 @@
           } else if (target.kind === 'plot_harvest') {
             var p = target.plot;
             var cr = CROPS[p.cropId];
-            bag[p.cropId] += cr.yieldCount;
+            warehouse.cropItems[p.cropId] += cr.yieldCount;
+            syncWarehouseTotals();
             p.cropId = -1;
             p.growth = 0;
             p.hp = p.maxHp || 100;
             p.needsTill = false;
             sfx.harvest();
             spawnBurst(p.x + p.w / 2, p.y + p.h / 2, cr.color, 14, 72);
-            spawnFloatText(p.x + p.w / 2, p.y + 18, '+' + cr.yieldCount + ' ' + cr.name, '#f3d277');
-            syncHud();
-          } else if (target.kind === 'sell') {
-            var count = getBagCount();
-            var soldFish = getFishCount();
-            var soldMeat = meat;
-            if (count <= 0 && soldFish <= 0 && soldMeat <= 0) return;
-            var val = getBagValue();
-            coins += val;
-            totalCoinsEarned += val;
-            cropsSold += count;
-            bag = [0, 0, 0, 0];
-            fishBag = [0, 0, 0];
-            meat = 0;
-            sfx.sell();
-            spawnBurst(STALL.cx, STALL.y + 56, '#e5bd5a', 14, 80);
-            spawnFloatText(STALL.cx, STALL.y + 20, '+' + val + ' কয়েন', '#f7d87c');
-            showAlert('বিক্রি সম্পন্ন: +' + val + ' কয়েন!', 'good', 2.2);
+            spawnFloatText(p.x + p.w / 2, p.y + 18, '+' + cr.yieldCount + ' ' + cr.name + ' (গুদামে)', '#f3d277');
+            lastTradeKey = '';
             saveProgress();
             syncHud();
+          } else if (target.kind === 'sell') {
+            // Strict manual-sale gate: never instant-sell at stall without explicit Warehouse UI confirmation
+            showAlert('🔒 সরাসরি বিক্রি লক করা আছে। গুদাম খুলে পণ্য ও পরিমাণ বেছে বিক্রি নিশ্চিত করুন।', '', 3.0);
+            openTradePanel('warehouse');
           } else if (target.kind === 'upgrade') {
             openGunPanel();
           } else if (target.kind === 'repair_house') {
-            var useWood = wood >= 2;
+            var useWood = getTotalWood() >= 2;
             var rCost = useWood ? 10 : 20;
             if (coins < rCost) {
               spawnFloatText(HOUSE.porchX + 26, HOUSE.porchY, rCost + ' কয়েন লাগবে', '#e58e7c');
               return;
             }
             coins -= rCost;
-            if (useWood) wood -= 2;
+            if (useWood) consumeWood(2);
             houseHp = Math.min(MAX_HOUSE_HP, houseHp + (useWood ? 45 : 40));
             houseRuined = false;
             sfx.upgrade();
@@ -13615,7 +13830,7 @@
             }
           }
 
-          // Automated 7-Day Economy Cycle (Tax, Rent & Guard/Doctor Salaries)
+          // Automated 7-Day Economy Cycle (Tax, Rent & Guard/Doctor Salaries ONLY — sales remain locked)
           if (dayNum >= 7 && (dayNum - lastEconomyCycleDay) >= 7) {
             lastEconomyCycleDay = dayNum;
             nextPayrollDay = dayNum + 7;
@@ -14305,11 +14520,12 @@
                     ent.orderActionCd = 1.4;
                   } else if (targetPlot.cropId !== -1 && targetPlot.growth >= 1) {
                     var cInfo = CROPS[targetPlot.cropId];
-                    bag[targetPlot.cropId] += cInfo.yieldCount;
+                    warehouse.cropItems[targetPlot.cropId] += cInfo.yieldCount;
+                    syncWarehouseTotals();
                     targetPlot.cropId = -1;
                     targetPlot.growth = 0;
                     sfx.harvest();
-                    spawnFloatText(pc2.x, pc2.y - 10, '+' + cInfo.yieldCount + ' ' + cInfo.name + ' (' + ent.name + ')', '#f3d277');
+                    spawnFloatText(pc2.x, pc2.y - 10, '+' + cInfo.yieldCount + ' ' + cInfo.name + ' (গুদামে · ' + ent.name + ')', '#f3d277');
                     ent.orderActionCd = 1.6;
                   } else if (targetPlot.cropId === -1 && !targetPlot.needsTill) {
                     var seedIdx = coins >= CROPS[1].cost + 12 ? 1 : 0;
@@ -14362,10 +14578,11 @@
                   spawnBurst(bestTree.x, bestTree.y, '#9c7242', 6, 42);
                   if (bestTree.hp <= 0) {
                     var gainedW = 3;
-                    wood += gainedW;
+                    warehouse.wood += gainedW;
+                    syncWarehouseTotals();
                     bestTree.felled = true;
                     bestTree.regrowTimer = 115;
-                    spawnFloatText(bestTree.x, bestTree.y - 16, '+' + gainedW + ' কাঠ (' + ent.name + ')', '#f2cf84');
+                    spawnFloatText(bestTree.x, bestTree.y - 16, '+' + gainedW + ' কাঠ (গুদামে · ' + ent.name + ')', '#f2cf84');
                   }
                 }
               }
@@ -14384,9 +14601,10 @@
               if (ent.orderActionCd <= 0) {
                 ent.orderActionCd = 5.2;
                 var fIdx = Math.random() < 0.55 ? 0 : (Math.random() < 0.72 ? 1 : 2);
-                fishBag[fIdx] += 1;
+                warehouse.fishItems[fIdx] += 1;
+                syncWarehouseTotals();
                 sfx.catchFish();
-                spawnFloatText(ent.x, ent.y - 22, '+' + FISH_TYPES[fIdx].name + ' (' + ent.name + ')', '#a4e6ff');
+                spawnFloatText(ent.x, ent.y - 22, '+' + FISH_TYPES[fIdx].name + ' (গুদামে · ' + ent.name + ')', '#a4e6ff');
               }
             }
             return true;
@@ -14444,8 +14662,8 @@
                 ent.workAnim = 'tend';
                 if (ent.orderActionCd <= 0) {
                   ent.orderActionCd = 2.2;
-                  var useW = wood > 0;
-                  if (useW) wood -= 1;
+                  var useW = getTotalWood() > 0;
+                  if (useW) consumeWood(1);
                   var healAmt = useW ? 26 : 14;
                   if (repGoal.kind === 'house') {
                     houseHp = Math.min(MAX_HOUSE_HP, houseHp + healAmt);
@@ -14573,6 +14791,31 @@
           }
 
           if (task === 'sell_stall') {
+            // Strict manual-sale gate: NPCs must NEVER auto-sell crops or goods; store them in warehouse instead
+            if (salesLocked || !allowAutoSales) {
+              var dLockWh = steerEntityTo(ent, WAREHOUSE.doorX, WAREHOUSE.doorY + 18, spd, dt);
+              if (dLockWh > 26) {
+                ent.workAnim = 'carry';
+              } else {
+                ent.workAnim = 'weave';
+                if (ent.orderActionCd <= 0) {
+                  ent.orderActionCd = 4.2;
+                  var movedLock = 0;
+                  for (var lbi = 0; lbi < bag.length; lbi++) {
+                    if (bag[lbi] > 0) { warehouse.cropItems[lbi] += bag[lbi]; movedLock += bag[lbi]; bag[lbi] = 0; }
+                  }
+                  for (var lfi = 0; lfi < fishBag.length; lfi++) {
+                    if (fishBag[lfi] > 0) { warehouse.fishItems[lfi] += fishBag[lfi]; movedLock += fishBag[lfi]; fishBag[lfi] = 0; }
+                  }
+                  if (meat > 0) { warehouse.meat += meat; movedLock += meat; meat = 0; }
+                  if (cloth > 0) { warehouse.cloth += cloth; movedLock += cloth; cloth = 0; }
+                  syncWarehouseTotals();
+                  spawnFloatText(WAREHOUSE.cx, WAREHOUSE.y - 6, movedLock > 0 ? ('গুদামে +' + movedLock + ' (বিক্রি লক)') : 'বিক্রি লক — গুদামে নিরাপদ', '#efe2c0');
+                  ent.orderTask = '';
+                }
+              }
+              return true;
+            }
             var dst = steerEntityTo(ent, STALL.cx, STALL.y + STALL.h + 18, spd, dt);
             if (dst > 26) {
               ent.workAnim = 'carry';
@@ -15101,7 +15344,8 @@
             alertScanTimer = 4.0;
             scanVillageProblemAlerts();
           }
-          if (autoSurplusSell) {
+          // Automatic background surplus sales are strictly gated by salesLocked / allowAutoSales
+          if (!salesLocked && allowAutoSales && autoSurplusSell) {
             surplusSaleTimer -= dt;
             if (surplusSaleTimer <= 0) {
               surplusSaleTimer = 95;
@@ -15256,19 +15500,17 @@
                 wk.curfewWalkTimer = 0;
                 if (wk.carrying >= 0) {
                   wk.workAnim = 'carry';
-                  var sd = steerEntityTo(wk, STALL.cx, STALL.y + STALL.h + 12, fSpd, dt);
+                  var sd = steerEntityTo(wk, WAREHOUSE.doorX, WAREHOUSE.doorY + 14, fSpd, dt);
                   if (sd < 30) {
-                    var deposit = wk.carryVal;
-                    coins += deposit;
-                    totalCoinsEarned += deposit;
-                    cropsSold += 1 + farmerLevel;
                     var wkCropIdx = (wk.carrying >= 0 && wk.carrying < warehouse.cropItems.length) ? wk.carrying : 0;
-                    warehouse.cropItems[wkCropIdx] += 1;
+                    var wkQty = Math.max(1, Math.floor(wk.carryQty || (CROPS[wkCropIdx] ? CROPS[wkCropIdx].yieldCount : 1)));
+                    warehouse.cropItems[wkCropIdx] += wkQty;
                     syncWarehouseTotals();
-                    sfx.coin();
-                    spawnFloatText(STALL.cx, STALL.y + 18, 'কর্মী +' + deposit + ' কয়েন', '#e6cf7a');
+                    sfx.plant();
+                    spawnFloatText(WAREHOUSE.cx, WAREHOUSE.y - 6, '+' + wkQty + ' ' + (CROPS[wkCropIdx] ? CROPS[wkCropIdx].name : 'ফসল') + ' (গুদামে)', '#efe2c0');
                     wk.carrying = -1;
                     wk.carryVal = 0;
+                    wk.carryQty = 0;
                   }
                 } else {
                   var bestPlot = null;
@@ -15302,12 +15544,14 @@
                     } else if (bestPlot.cropId !== -1 && bestPlot.growth >= 1) {
                       var cDef = CROPS[bestPlot.cropId];
                       wk.carrying = bestPlot.cropId;
-                      wk.carryVal = Math.round(cDef.sell * cDef.yieldCount * (1 + farmerLevel * 0.2));
+                      wk.carryQty = Math.max(1, cDef.yieldCount + (farmerLevel > 0 ? farmerLevel : 0));
+                      wk.carryVal = 0;
                       bestPlot.cropId = -1;
                       bestPlot.growth = 0;
                       bestPlot.needsTill = false;
                       sfx.harvest();
                       spawnBurst(pc.x, pc.y, cDef.color, 8, 42);
+                      spawnFloatText(pc.x, pc.y - 10, wk.carryQty + ' ' + cDef.name + ' → গুদাম', '#f3d277');
                     } else if (bestPlot.cropId === -1 && !bestPlot.needsTill && wk.workTimer > 1.2) {
                       wk.workTimer = 0;
                       var seedChoice = coins >= CROPS[1].cost + 15 ? 1 : 0;
@@ -16289,13 +16533,15 @@
             }
             if (pd < 22) {
               if (pk.kind === 'meat') {
-                meat += pk.value;
+                warehouse.meat += pk.value;
+                syncWarehouseTotals();
                 sfx.harvest();
-                spawnFloatText(pk.x, pk.y - 12, '+' + pk.value + ' মাংস', '#f2b498');
+                spawnFloatText(pk.x, pk.y - 12, '+' + pk.value + ' মাংস (গুদামে)', '#f2b498');
               } else if (pk.kind === 'cloth') {
-                cloth += pk.value;
+                warehouse.cloth += pk.value;
+                syncWarehouseTotals();
                 sfx.harvest();
-                spawnFloatText(pk.x, pk.y - 12, '+' + pk.value + ' কাপড়', '#e6d8b4');
+                spawnFloatText(pk.x, pk.y - 12, '+' + pk.value + ' কাপড় (গুদামে)', '#e6d8b4');
               } else {
                 coins += pk.value;
                 totalCoinsEarned += pk.value;
@@ -16406,12 +16652,12 @@
           var seasonTimeStr = sMins + ':' + (sSecs < 10 ? '0' + sSecs : sSecs);
           var whFoodTotal = getWarehouseFoodTotal();
           var whLowFood = whFoodTotal < 4;
-          var key = [coins, wood, cloth, warehouse.cloth, warehouse.meat, warehouse.cropItems.join(','), warehouse.fishItems.join(','), villageAlerts.length, medicine, settlers.length, getTotalPopulation(), mapTier, tenantRequests.length, pCount, unreadMail, openMail, payrollDue, guardStrike, caravan.phase, Math.ceil(player.hp), Math.ceil(hunger), Math.ceil(houseHp), houseRuined, getBagCount(), fc, meat, wc, ownedCount, dayNum, isNight, timeStr, sObj.id, seasonTimeStr, stormActive, getBuiltCanalsCount(), warmGearOwned, ammoStr, equippedGun, gun.level, weaponActive, scene].join('|');
+          var key = [coins, wood, warehouse.wood, cloth, warehouse.cloth, warehouse.meat, warehouse.cropItems.join(','), warehouse.fishItems.join(','), villageAlerts.length, medicine, settlers.length, getTotalPopulation(), mapTier, tenantRequests.length, pCount, unreadMail, openMail, payrollDue, guardStrike, caravan.phase, Math.ceil(player.hp), Math.ceil(hunger), Math.ceil(houseHp), houseRuined, getBagCount(), fc, meat, wc, ownedCount, dayNum, isNight, timeStr, sObj.id, seasonTimeStr, stormActive, getBuiltCanalsCount(), warmGearOwned, ammoStr, equippedGun, gun.level, weaponActive, scene].join('|');
           if (key === lastHudKey) return;
           lastHudKey = key;
 
           hudCoins.textContent = String(coins);
-          if (hudWood) hudWood.textContent = String(wood);
+          if (hudWood) hudWood.textContent = String(getTotalWood());
           if (hudCloth) hudCloth.textContent = String(warehouse.cloth + cloth);
           if (hudSettlerCount) {
             hudSettlerCount.textContent = String(getTotalPopulation()) + (tenantRequests.length > 0 ? (' +' + tenantRequests.length) : '') + ((pCount > 0 || villageAlerts.length > 0) ? '!' : '');
