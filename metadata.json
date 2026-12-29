@@ -1,0 +1,6 @@
+{
+  "name": "Hollowstead",
+  "description": "A grounded top-down 2D day-night farming and zombie survival defense game built in a single self-contained HTML5 Canvas file.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
