@@ -2761,13 +2761,14 @@
     }
 
     #blueprintPromptModal,
-    #blueprintZoneCard {
+    #blueprintZoneCard,
+    #polyActionModal {
       position: fixed;
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
       z-index: 62;
-      width: min(410px, calc(100vw - 20px));
+      width: min(430px, calc(100vw - 20px));
       max-height: calc(100dvh - 24px);
       overflow-y: auto;
       padding: 13px 14px;
@@ -2781,8 +2782,125 @@
     }
 
     #blueprintPromptModal.hidden,
-    #blueprintZoneCard.hidden {
+    #blueprintZoneCard.hidden,
+    #polyActionModal.hidden,
+    #polyToolbar.hidden {
       display: none;
+    }
+
+    #polyToolbar {
+      position: fixed;
+      top: calc(var(--hud-h, 52px) + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 58;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      max-width: calc(100vw - 16px);
+      padding: 6px 9px;
+      background: rgba(17, 22, 17, 0.95);
+      border: 1px solid rgba(236, 192, 92, 0.65);
+      border-radius: 10px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56);
+      pointer-events: auto;
+      color: #f6ecd2;
+      font-size: 11.5px;
+    }
+
+    #polyToolbar .poly-count-badge {
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(232, 190, 92, 0.16);
+      border: 1px solid rgba(232, 190, 92, 0.42);
+      color: #ffe399;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .poly-list-sec {
+      margin: 7px 0;
+      padding: 7px 8px;
+      border-radius: 7px;
+      background: rgba(28, 34, 26, 0.78);
+      border: 1px solid rgba(226, 204, 152, 0.22);
+    }
+
+    .poly-list-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #f2d998;
+      margin-bottom: 4px;
+    }
+
+    .poly-chk-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 3px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 11.8px;
+      color: #ece4cf;
+      cursor: pointer;
+    }
+
+    .poly-chk-row:last-child {
+      border-bottom: none;
+    }
+
+    .poly-chk-row input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: #d9a441;
+      flex-shrink: 0;
+    }
+
+    .job-card {
+      padding: 8px 9px;
+      margin-bottom: 7px;
+      border-radius: 7px;
+      background: rgba(26, 33, 25, 0.84);
+      border: 1px solid rgba(214, 184, 118, 0.26);
+    }
+
+    .job-card.due {
+      border-color: rgba(235, 106, 86, 0.65);
+      background: rgba(54, 26, 22, 0.82);
+    }
+
+    .job-form-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 5px;
+    }
+
+    .job-form-grid .bangla-input,
+    .job-form-grid .bangla-select {
+      flex: 1;
+      min-width: 110px;
+    }
+
+    .specialist-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .specialist-card {
+      padding: 7px 8px;
+      border-radius: 7px;
+      background: rgba(23, 31, 30, 0.86);
+      border: 1px solid rgba(130, 198, 178, 0.28);
+      font-size: 11.2px;
+      line-height: 1.38;
     }
 
     .bp-modal-head {
@@ -3286,6 +3404,24 @@
     <div id="bzcBody"></div>
   </div>
 
+  <!-- Custom Anchor-Point Polygon Selection Toolbar -->
+  <div id="polyToolbar" class="hidden" role="toolbar" data-zone-modal="true" aria-label="পলিগন সিলেকশন টুলবার">
+    <span class="poly-count-badge" id="polyCountBadge">পয়েন্ট: ০</span>
+    <button class="tp-action-btn" id="polyUndoBtn" type="button" disabled>↩ শেষ পয়েন্ট বাদ</button>
+    <button class="tp-action-btn" id="polyClearBtn" type="button" disabled>✕ মুছুন</button>
+    <button class="tp-action-btn primary" id="polyCloseShapeBtn" type="button" disabled>✓ শেপ বন্ধ করুন</button>
+    <button class="tp-action-btn" id="polyExitBtn" type="button">বন্ধ</button>
+  </div>
+
+  <!-- Polygon Action & Targeted Removal Popover -->
+  <div id="polyActionModal" class="hidden" role="dialog" aria-modal="true" data-zone-modal="true" aria-label="সিলেক্টেড এলাকা ও অপসারণ">
+    <div class="bp-modal-head">
+      <span class="tp-title" id="pamTitle">⬡ নির্বাচিত এলাকা</span>
+      <button class="tp-close" id="pamCloseBtn" type="button" aria-label="বন্ধ করুন">&times;</button>
+    </div>
+    <div id="pamBody"></div>
+  </div>
+
   <!-- Mobile Landscape Hint Banner (non-blocking) -->
   <div id="rotateHintBanner" role="status" aria-live="polite">
     <span>ভালোভাবে খেলতে ফোনটি আড়াআড়ি (Landscape) করুন</span>
@@ -3487,7 +3623,7 @@
           'titleOverlay', 'pauseOverlay', 'gameOverOverlay',
           'turretPanel', 'workerPanel', 'gunPanel', 'interiorPanel',
           'chiefPanel', 'houseInspectCard', 'tradePanel', 'mailPanel', 'diaryPanel', 'settingsPanel', 'chatPanel',
-          'farmCropPicker', 'blueprintPromptModal', 'blueprintZoneCard'
+          'farmCropPicker', 'blueprintPromptModal', 'blueprintZoneCard', 'polyToolbar', 'polyActionModal'
         ];
         for (var i = 0; i < idsToHide.length; i++) {
           var el = document.getElementById(idsToHide[i]);
@@ -4004,13 +4140,16 @@
           });
         }
 
+        var mainPondRemoved = false;
         function isInsidePond(px, py, pad) {
           var p = pad || 0;
-          var dx = (px - POND.cx) / (POND.rx + p);
-          var dy = (py - POND.cy) / (POND.ry + p);
-          var ang = Math.atan2(dy, dx);
-          var wob = 1 + Math.sin(ang * 3 + 0.5) * 0.08 + Math.cos(ang * 5 - 0.8) * 0.045;
-          if ((dx * dx + dy * dy) < (wob * wob)) return true;
+          if (!mainPondRemoved) {
+            var dx = (px - POND.cx) / (POND.rx + p);
+            var dy = (py - POND.cy) / (POND.ry + p);
+            var ang = Math.atan2(dy, dx);
+            var wob = 1 + Math.sin(ang * 3 + 0.5) * 0.08 + Math.cos(ang * 5 - 0.8) * 0.045;
+            if ((dx * dx + dy * dy) < (wob * wob)) return true;
+          }
           for (var op = 0; op < outerPonds.length; op++) {
             var opd = outerPonds[op];
             var odx = (px - opd.cx) / (opd.rx + p);
@@ -4763,7 +4902,10 @@
         var MIN_HOSPITAL_STAY_MS = 120000;
         var CARAVAN_MEAT_PRICE = 24;
         function createEmptyUpgradeGoods() {
-          return { iron_fence: 0, stone_brick: 0, lantern_oil: 0, watchtower_kit: 0, masonry_kit: 0 };
+          return {
+            iron_fence: 0, stone_brick: 0, lantern_oil: 0, watchtower_kit: 0, masonry_kit: 0,
+            cement: 0, steel_rod: 0, glass: 0, machinery: 0
+          };
         }
         var foodTableRendering = false;
         function refreshOpenFoodTable() {
@@ -4822,7 +4964,7 @@
           if (!warehouse.upgradeGoods || typeof warehouse.upgradeGoods !== 'object') {
             warehouse.upgradeGoods = createEmptyUpgradeGoods();
           }
-          var ugKeys = ['iron_fence', 'stone_brick', 'lantern_oil', 'watchtower_kit', 'masonry_kit'];
+          var ugKeys = ['iron_fence', 'stone_brick', 'lantern_oil', 'watchtower_kit', 'masonry_kit', 'cement', 'steel_rod', 'glass', 'machinery'];
           for (var ugi = 0; ugi < ugKeys.length; ugi++) {
             var uk = ugKeys[ugi];
             warehouse.upgradeGoods[uk] = Math.max(0, Math.floor(isFiniteNum(warehouse.upgradeGoods[uk]) ? warehouse.upgradeGoods[uk] : 0));
@@ -4903,7 +5045,7 @@
             w.fishItems[0] = Math.max(0, Math.floor(isFiniteNum(raw.fish) ? raw.fish : 0));
           }
           if (raw.upgradeGoods && typeof raw.upgradeGoods === 'object') {
-            var ugKeys2 = ['iron_fence', 'stone_brick', 'lantern_oil', 'watchtower_kit', 'masonry_kit'];
+            var ugKeys2 = ['iron_fence', 'stone_brick', 'lantern_oil', 'watchtower_kit', 'masonry_kit', 'cement', 'steel_rod', 'glass', 'machinery'];
             for (var k = 0; k < ugKeys2.length; k++) {
               var uKey = ugKeys2[k];
               w.upgradeGoods[uKey] = Math.max(0, Math.floor(isFiniteNum(raw.upgradeGoods[uKey]) ? raw.upgradeGoods[uKey] : 0));
@@ -5413,6 +5555,10 @@
         var guardMorale = 100;
         var guardStrike = false;
         var payrollDue = 0;
+        var payrollCycleDays = 1;
+        var lastJobPayrollDay = 0;
+        var pendingMissingOrderList = [];
+        var lastBlueprintStockSigCheck = 0;
         var payrollMissed = 0;
         var nextPayrollDay = 7;
         var lastEconomyCycleDay = 0;
@@ -5517,6 +5663,10 @@
           { key: 'lantern_oil', name: 'রাতের লণ্ঠন সেট', unit: 'সেট', baseUnitPrice: 30, defaultQty: 2, kind: 'surroundings_good' },
           { key: 'watchtower_kit', name: 'টাওয়ার খুঁটি', unit: 'সেট', baseUnitPrice: 46, defaultQty: 1, kind: 'surroundings_good' },
           { key: 'masonry_kit', name: 'গাঁথুনি সরঞ্জাম', unit: 'সেট', baseUnitPrice: 38, defaultQty: 1, kind: 'surroundings_good' },
+          { key: 'cement', name: 'সিমেন্ট', unit: 'বস্তা', baseUnitPrice: 30, defaultQty: 3, kind: 'surroundings_good' },
+          { key: 'steel_rod', name: 'রড/ইস্পাত', unit: 'বান্ডিল', baseUnitPrice: 40, defaultQty: 2, kind: 'surroundings_good' },
+          { key: 'glass', name: 'কাচ', unit: 'সেট', baseUnitPrice: 36, defaultQty: 2, kind: 'surroundings_good' },
+          { key: 'machinery', name: 'যন্ত্রপাতি', unit: 'সেট', baseUnitPrice: 65, defaultQty: 1, kind: 'surroundings_good' },
           { key: 'warm_gear', name: 'শীতের বুট ও চাদর', unit: 'সেট', baseUnitPrice: 60, defaultQty: 1, kind: 'upgrade' },
           { key: 'repair_kit', name: 'মেরামত কিট', unit: 'টি', baseUnitPrice: 42, defaultQty: 1, kind: 'upgrade' },
           { key: 'defense_relic', name: 'প্রতিরক্ষা স্মারক', unit: 'টি', baseUnitPrice: 130, defaultQty: 1, kind: 'upgrade' }
@@ -6037,12 +6187,483 @@
         var farmCropPickerOpen = false;
         var activeFarmPickerPlotId = -1;
 
+        // ---- CUSTOM ANCHOR-POINT POLYGON SELECTION & TARGETED REMOVAL ----
+        var polyToolbarEl = document.getElementById('polyToolbar');
+        var polyCountBadgeEl = document.getElementById('polyCountBadge');
+        var polyUndoBtnEl = document.getElementById('polyUndoBtn');
+        var polyClearBtnEl = document.getElementById('polyClearBtn');
+        var polyCloseShapeBtnEl = document.getElementById('polyCloseShapeBtn');
+        var polyExitBtnEl = document.getElementById('polyExitBtn');
+        var polyActionModalEl = document.getElementById('polyActionModal');
+        var pamTitleEl = document.getElementById('pamTitle');
+        var pamBodyEl = document.getElementById('pamBody');
+        var pamCloseBtnEl = document.getElementById('pamCloseBtn');
+
+        var polyPoints = [];
+        var polyClosed = false;
+        var polyDragIdx = -1;
+        var polyDragTouchId = null;
+        var polyActionOpen = false;
+        var polyHitsCache = null;
+
+        function isPointInPolygon(px, py, poly) {
+          if (!Array.isArray(poly) || poly.length < 3) return false;
+          var inside = false;
+          for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            var xi = poly[i].x, yi = poly[i].y;
+            var xj = poly[j].x, yj = poly[j].y;
+            var intersect = ((yi > py) !== (yj > py)) &&
+              (px < (xj - xi) * (py - yi) / ((yj - yi) || 0.00001) + xi);
+            if (intersect) inside = !inside;
+          }
+          return inside;
+        }
+
+        function getPolygonBounds(poly) {
+          if (!Array.isArray(poly) || poly.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
+          var minX = poly[0].x, maxX = poly[0].x, minY = poly[0].y, maxY = poly[0].y;
+          for (var i = 1; i < poly.length; i++) {
+            if (poly[i].x < minX) minX = poly[i].x;
+            if (poly[i].x > maxX) maxX = poly[i].x;
+            if (poly[i].y < minY) minY = poly[i].y;
+            if (poly[i].y > maxY) maxY = poly[i].y;
+          }
+          return {
+            x: clamp(Math.round(minX), 48, WORLD_W - 60),
+            y: clamp(Math.round(minY), 52, WORLD_H - 60),
+            w: clamp(Math.round(maxX - minX), 48, WORLD_W - 100),
+            h: clamp(Math.round(maxY - minY), 44, WORLD_H - 100)
+          };
+        }
+
+        function doesRectHitPolygon(rx, ry, rw, rh, poly) {
+          var cx = rx + rw * 0.5, cy = ry + rh * 0.5;
+          if (isPointInPolygon(cx, cy, poly)) return true;
+          var corners = [
+            { x: rx, y: ry }, { x: rx + rw, y: ry },
+            { x: rx + rw, y: ry + rh }, { x: rx, y: ry + rh }
+          ];
+          for (var ci = 0; ci < corners.length; ci++) {
+            if (isPointInPolygon(corners[ci].x, corners[ci].y, poly)) return true;
+          }
+          for (var pi = 0; pi < poly.length; pi++) {
+            var pt = poly[pi];
+            if (pt.x >= rx && pt.x <= rx + rw && pt.y >= ry && pt.y <= ry + rh) return true;
+          }
+          return false;
+        }
+
+        function syncPolyToolbar() {
+          if (!polyToolbarEl) return;
+          if (blueprintMode && scene === 'OUTDOOR' && state === 'PLAYING') {
+            polyToolbarEl.classList.remove('hidden');
+          } else {
+            polyToolbarEl.classList.add('hidden');
+          }
+          if (polyCountBadgeEl) {
+            polyCountBadgeEl.textContent = 'পয়েন্ট: ' + polyPoints.length;
+          }
+          if (polyUndoBtnEl) polyUndoBtnEl.disabled = polyPoints.length === 0;
+          if (polyClearBtnEl) polyClearBtnEl.disabled = polyPoints.length === 0;
+          if (polyCloseShapeBtnEl) polyCloseShapeBtnEl.disabled = polyPoints.length < 3;
+        }
+
+        function clearPolygonSelection() {
+          polyPoints = [];
+          polyClosed = false;
+          polyDragIdx = -1;
+          polyDragTouchId = null;
+          syncPolyToolbar();
+        }
+
+        function findPolyHandleAtPoint(wx, wy) {
+          var hitR = Math.max(15, 20 / Math.max(0.45, (view && view.scale) ? view.scale : 1));
+          for (var i = 0; i < polyPoints.length; i++) {
+            if (dist(wx, wy, polyPoints[i].x, polyPoints[i].y) <= hitR) return i;
+          }
+          return -1;
+        }
+
+        function findPolygonContents(poly) {
+          var hits = {
+            houses: [],
+            ponds: [],
+            farms: [],
+            zones: [],
+            villagers: [],
+            households: []
+          };
+          if (!Array.isArray(poly) || poly.length < 3) return hits;
+
+          // Houses / chief plots
+          var houseSet = {};
+          for (var ci = 0; ci < chiefPlots.length; ci++) {
+            var cp = chiefPlots[ci];
+            if (!cp || !cp.buildingType || cp.status === 'removed') continue;
+            if (doesRectHitPolygon(cp.x + 8, cp.y + 6, cp.w - 16, cp.h - 14, poly)) {
+              ensurePlotHouseIdentity(cp, null);
+              hits.houses.push({ plotId: cp.id, label: (cp.houseName || cp.name || 'বাড়ি') + (cp.buildingType === 'shop' ? ' (দোকান)' : ' (বাড়ি)') });
+              houseSet[cp.id] = cp.houseName || cp.name || ('জমি #' + (cp.id + 1));
+            }
+          }
+
+          // Main pond
+          if (!mainPondRemoved) {
+            if (isPointInPolygon(POND.cx, POND.cy, poly) || doesRectHitPolygon(POND.cx - POND.rx * 0.7, POND.cy - POND.ry * 0.7, POND.rx * 1.4, POND.ry * 1.4, poly)) {
+              hits.ponds.push({ kind: 'main_pond', index: -1, label: 'প্রধান পুকুর' });
+            }
+          }
+          // Outer ponds
+          for (var op = 0; op < outerPonds.length; op++) {
+            var opd = outerPonds[op];
+            if (!opd) continue;
+            if (isPointInPolygon(opd.cx, opd.cy, poly) || doesRectHitPolygon(opd.cx - opd.rx * 0.7, opd.cy - opd.ry * 0.7, opd.rx * 1.4, opd.ry * 1.4, poly)) {
+              hits.ponds.push({ kind: 'outer_pond', index: op, label: 'বাইরের পুকুর #' + (op + 1) });
+            }
+          }
+
+          // Farmland plots
+          for (var fi = 0; fi < plots.length; fi++) {
+            var pl = plots[fi];
+            if (!pl || !isFarmPlot(pl)) continue;
+            if (doesRectHitPolygon(pl.x, pl.y, pl.w, pl.h, poly)) {
+              hits.farms.push({ plotId: pl.id, label: (pl.isCustom ? 'কাস্টম চাষের জমি #' : 'চাষের জমি #') + (pl.id + 1) });
+            }
+          }
+
+          // Blueprint zones & completed custom structures (incl. constructed ponds)
+          for (var zi = 0; zi < blueprintZones.length; zi++) {
+            var bz = blueprintZones[zi];
+            if (!bz) continue;
+            if (doesRectHitPolygon(bz.x, bz.y, bz.w, bz.h, poly)) {
+              var zLbl = (bz.label || bz.instructionBn || bz.buildNameBn || 'নকশা');
+              var tag = bz.status === 'completed' ? (bz.buildKind === 'pond' ? ' (নির্মিত পুকুর)' : ' (নির্মিত স্থাপনা)') : ' (চলমান নকশা)';
+              hits.zones.push({ zoneId: bz.id, label: zLbl + tag, buildKind: bz.buildKind });
+            }
+          }
+
+          // Villagers (settlers, hired workers, permanent/contract hires) — NEVER player
+          var hhCount = {};
+          for (var si = 0; si < settlers.length; si++) {
+            var st = settlers[si];
+            if (!st) continue;
+            if (isPointInPolygon(st.x, st.y, poly)) {
+              hits.villagers.push({
+                kind: 'settler',
+                id: st.id,
+                label: (st.name || 'গ্রামবাসী') + (st.jobTitle ? (' — ' + st.jobTitle) : (' (' + (ROLE_LABELS_BN[st.role] || 'গ্রামবাসী') + ')')),
+                housePlotId: typeof st.plotId === 'number' ? st.plotId : -1
+              });
+              if (typeof st.plotId === 'number' && st.plotId >= 0) {
+                hhCount[st.plotId] = (hhCount[st.plotId] || 0) + 1;
+              }
+            }
+          }
+          for (var wi = 0; wi < workers.length; wi++) {
+            var wk = workers[wi];
+            if (!wk) continue;
+            if (isPointInPolygon(wk.x, wk.y, poly)) {
+              hits.villagers.push({
+                kind: 'worker',
+                id: wk.id,
+                label: (wk.name || 'কর্মী') + (wk.jobTitle ? (' — ' + wk.jobTitle) : (wk.kind === 'guard' ? ' (রক্ষী)' : ' (কৃষক)'))
+              });
+            }
+          }
+          for (var cwi = 0; cwi < contractWorkers.length; cwi++) {
+            var cw = contractWorkers[cwi];
+            if (!cw) continue;
+            if (isPointInPolygon(cw.x, cw.y, poly)) {
+              hits.villagers.push({
+                kind: 'contract',
+                id: cw.id,
+                label: (cw.name || 'কর্মী') + (cw.isPermanent ? (' — ' + (cw.jobTitle || 'স্থায়ী বিশেষজ্ঞ')) : ' (ঠিকা শ্রমিক)')
+              });
+            }
+          }
+
+          var hhKeys = Object.keys(houseSet);
+          for (var hk = 0; hk < hhKeys.length; hk++) {
+            var pid = parseInt(hhKeys[hk], 10);
+            hits.households.push({ plotId: pid, label: houseSet[pid] + ' (পুরো পরিবার)' });
+          }
+          return hits;
+        }
+
+        function closePolygonActionModal(keepPoly) {
+          polyActionOpen = false;
+          if (polyActionModalEl) polyActionModalEl.classList.add('hidden');
+          if (!keepPoly) {
+            polyHitsCache = null;
+            clearPolygonSelection();
+          }
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
+        }
+
+        function openPolygonActionModal() {
+          if (!polyActionModalEl || !pamBodyEl || polyPoints.length < 3) return;
+          polyClosed = true;
+          setBlueprintMode(false);
+          closeBlueprintPromptModal();
+          closeBlueprintZoneCard();
+          closeFarmCropPicker();
+          closeChatPanel();
+          closeHouseInspectCard();
+          var snapshotPoly = polyPoints.map(function (p) { return { x: Math.round(p.x), y: Math.round(p.y) }; });
+          var bounds = getPolygonBounds(snapshotPoly);
+          var hits = findPolygonContents(snapshotPoly);
+          polyHitsCache = { poly: snapshotPoly, bounds: bounds, hits: hits };
+          polyActionOpen = true;
+          if (pamTitleEl) pamTitleEl.textContent = '⬡ নির্বাচিত এলাকা (' + snapshotPoly.length + ' পয়েন্ট)';
+
+          var html =
+            '<div class="int-row-meta" style="margin-bottom:8px;">আকার: ~' + bounds.w + '×' + bounds.h + ' · নতুন কিছু তৈরি করুন অথবা ভেতরের নির্বাচিত স্থাপনা/জমি/গ্রামবাসী অপসারণ করে সবুজ ভূমিতে ফিরিয়ে আনুন।</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px;">' +
+              '<button class="tp-action-btn primary" id="pamBuildBtn" type="button">📐 এখানে নকশা / নির্মাণ দিন</button>' +
+              '<button class="tp-action-btn" id="pamToFarmBtn" type="button">🌾 চাষের জমি বানান</button>' +
+            '</div>';
+
+          var totalHits = hits.houses.length + hits.ponds.length + hits.farms.length + hits.zones.length + hits.villagers.length;
+          if (totalHits === 0) {
+            html += '<div class="bp-ok-box">এই শেপের ভেতরে কোনো বাড়ি, পুকুর, চাষের জমি বা গ্রামবাসী নেই। সরাসরি নতুন নির্মাণ বা চাষের জমি বানাতে পারেন!</div>';
+          } else {
+            function buildGroup(title, arr, prefix, extraNote) {
+              if (!arr || !arr.length) return '';
+              var s = '<div class="poly-list-sec"><div class="poly-list-head"><span>' + title + ' (' + arr.length + ')</span><button class="tp-action-btn poly-sel-all" data-grp="' + prefix + '" type="button" style="padding:2px 6px;font-size:10.5px;">সব বাছাই</button></div>';
+              for (var gi = 0; gi < arr.length; gi++) {
+                var item = arr[gi];
+                var val = prefix === 'house' ? String(item.plotId)
+                  : (prefix === 'pond' ? (item.kind + ':' + item.index)
+                  : (prefix === 'farm' ? String(item.plotId)
+                  : (prefix === 'zone' ? item.zoneId
+                  : (prefix === 'hh' ? String(item.plotId)
+                  : (item.kind + ':' + item.id)))));
+                s += '<label class="poly-chk-row"><input type="checkbox" class="poly-rm-chk" data-grp="' + prefix + '" value="' + escapeHtml(val) + '" /><span>' + escapeHtml(item.label) + '</span></label>';
+              }
+              if (extraNote) s += '<div class="int-row-meta" style="margin-top:3px;">' + extraNote + '</div>';
+              return s + '</div>';
+            }
+            html += buildGroup('🏠 বাড়ি / দোকান', hits.houses, 'house', 'অপসারণ করলে সবুজ জমি হয়ে যাবে; বাসিন্দারা শহরে স্থানান্তরিত হবে।');
+            html += buildGroup('💧 পুকুর', hits.ponds, 'pond', 'অপসারণ করলে সবুজ ঘাসের জমি হয়ে যাবে।');
+            html += buildGroup('🌾 চাষের জমি', hits.farms, 'farm', 'অপসারণ করলে ফসল পরিষ্কার হয়ে সবুজ ঘাসের জমি হবে।');
+            html += buildGroup('📐 নকশা / নির্মিত স্থাপনা', hits.zones, 'zone', 'অপসারণ করলে দাগ, লেখা ও ব্লকার মুছে সবুজ জমি হবে।');
+            html += buildGroup('👨‍👩‍👧 পুরো পরিবার সরান', hits.households, 'hh', 'নির্বাচিত পরিবারের সব সদস্যকে সরানো হবে (খেলোয়াড় নিরাপদ থাকবে)।');
+            html += buildGroup('👤 নির্দিষ্ট গ্রামবাসী / কর্মী', hits.villagers, 'vill', 'খেলোয়াড় চরিত্র কখনোই মুছে যাবে না।');
+            html += '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:9px;flex-wrap:wrap;">' +
+              '<button class="tp-action-btn" id="pamRedrawBtn" type="button">আবার আঁকুন</button>' +
+              '<button class="tp-action-btn danger" id="pamRemoveSelectedBtn" type="button">🗑 নির্বাচিতগুলো অপসারণ করুন</button>' +
+            '</div>';
+          }
+          pamBodyEl.innerHTML = html;
+          polyActionModalEl.classList.remove('hidden');
+
+          var selAllBtns = pamBodyEl.querySelectorAll('.poly-sel-all');
+          for (var sb = 0; sb < selAllBtns.length; sb++) {
+            selAllBtns[sb].addEventListener('click', function (e) {
+              e.stopPropagation();
+              var grp = this.getAttribute('data-grp');
+              var chks = pamBodyEl.querySelectorAll('.poly-rm-chk[data-grp="' + grp + '"]');
+              var allOn = true;
+              for (var k = 0; k < chks.length; k++) { if (!chks[k].checked) allOn = false; }
+              for (var k2 = 0; k2 < chks.length; k2++) chks[k2].checked = !allOn;
+            });
+          }
+
+          var buildBtn = document.getElementById('pamBuildBtn');
+          if (buildBtn) {
+            buildBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              ensureAudio();
+              var draft = { x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h, polygon: snapshotPoly };
+              closePolygonActionModal(false);
+              openBlueprintPromptModal(draft);
+            });
+          }
+          var toFarmBtn = document.getElementById('pamToFarmBtn');
+          if (toFarmBtn) {
+            toFarmBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              ensureAudio();
+              var created = addFarmPlotFromRect(bounds);
+              if (created) closePolygonActionModal(false);
+            });
+          }
+          var redrawBtn = document.getElementById('pamRedrawBtn');
+          if (redrawBtn) {
+            redrawBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              ensureAudio();
+              closePolygonActionModal(false);
+              setBlueprintMode(true);
+            });
+          }
+          var rmBtn = document.getElementById('pamRemoveSelectedBtn');
+          if (rmBtn) {
+            rmBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              ensureAudio();
+              var checked = pamBodyEl.querySelectorAll('.poly-rm-chk:checked');
+              if (!checked || checked.length === 0) {
+                showAlert('অপসারণের জন্য অন্তত একটি আইটেম নির্বাচন করুন।', '', 2.2);
+                return;
+              }
+              executePolygonRemoval(checked);
+            });
+          }
+        }
+
+        function executePolygonRemoval(checkedNodes) {
+          var rmCounts = { house: 0, pond: 0, farm: 0, zone: 0, people: 0 };
+          var outerPondIndices = [];
+          var hhRemovePlots = {};
+          var removeSettlerIds = {};
+          var removeWorkerIds = {};
+          var removeContractIds = {};
+          var zoneIdsToRemove = [];
+
+          for (var i = 0; i < checkedNodes.length; i++) {
+            var grp = checkedNodes[i].getAttribute('data-grp');
+            var val = checkedNodes[i].value || '';
+            if (grp === 'house') {
+              var pid = parseInt(val, 10);
+              var cp = chiefPlots[pid];
+              if (cp && cp.buildingType) {
+                var cx = cp.x + cp.w * 0.5, cy = cp.y + cp.h * 0.5;
+                cp.buildingType = '';
+                cp.status = 'removed';
+                cp.ruined = false;
+                cp.hp = 0;
+                cp.residentName = '';
+                cp.houseName = '';
+                // Relocate residents cleanly to town unless also marked for removal
+                for (var si = 0; si < settlers.length; si++) {
+                  if (settlers[si] && settlers[si].plotId === pid) {
+                    settlers[si].plotId = -1;
+                    settlers[si].residentKind = 'town';
+                    settlers[si].houseId = '';
+                    settlers[si].curfewIndoors = false;
+                  }
+                }
+                spawnBurst(cx, cy, '#6e9a4b', 16, 66);
+                rmCounts.house++;
+              }
+            } else if (grp === 'pond') {
+              if (val.indexOf('main_pond:') === 0 && !mainPondRemoved) {
+                mainPondRemoved = true;
+                spawnBurst(POND.cx, POND.cy, '#6e9a4b', 22, 78);
+                rmCounts.pond++;
+              } else if (val.indexOf('outer_pond:') === 0) {
+                var opIdx = parseInt(val.split(':')[1], 10);
+                if (!isNaN(opIdx) && opIdx >= 0 && opIdx < outerPonds.length) {
+                  outerPondIndices.push(opIdx);
+                }
+              }
+            } else if (grp === 'farm') {
+              var fpid = parseInt(val, 10);
+              for (var fi = 0; fi < plots.length; fi++) {
+                var pl = plots[fi];
+                if (pl && pl.id === fpid) {
+                  var fx = pl.x + pl.w * 0.5, fy = pl.y + pl.h * 0.5;
+                  pl.terrain = 'grass';
+                  pl.cropId = -1;
+                  pl.growth = 0;
+                  pl.watered = false;
+                  pl.needsTill = false;
+                  pl.waterlog = 0;
+                  pl._hasPlantedOnce = false;
+                  spawnBurst(fx, fy, '#6e9a4b', 14, 58);
+                  rmCounts.farm++;
+                  break;
+                }
+              }
+            } else if (grp === 'zone') {
+              zoneIdsToRemove.push(val);
+            } else if (grp === 'hh') {
+              hhRemovePlots[parseInt(val, 10)] = true;
+            } else if (grp === 'vill') {
+              var splitAt = val.indexOf(':');
+              var vKind = splitAt >= 0 ? val.slice(0, splitAt) : '';
+              var vId = splitAt >= 0 ? val.slice(splitAt + 1) : '';
+              if (vKind === 'settler' && vId) removeSettlerIds[vId] = true;
+              else if (vKind === 'worker' && vId) removeWorkerIds[vId] = true;
+              else if (vKind === 'contract' && vId) removeContractIds[vId] = true;
+            }
+          }
+
+          // Remove outer ponds from high index down
+          outerPondIndices.sort(function (a, b) { return b - a; });
+          for (var oi = 0; oi < outerPondIndices.length; oi++) {
+            var idx = outerPondIndices[oi];
+            var opObj = outerPonds[idx];
+            if (opObj) {
+              spawnBurst(opObj.cx, opObj.cy, '#6e9a4b', 16, 66);
+              outerPonds.splice(idx, 1);
+              rmCounts.pond++;
+            }
+          }
+
+          // Remove blueprint zones/structures cleanly
+          for (var zr = 0; zr < zoneIdsToRemove.length; zr++) {
+            var zid = zoneIdsToRemove[zr];
+            var zObj = findBlueprintZoneById(zid);
+            if (zObj) {
+              flattenBlueprintZoneToGrass(zObj, true);
+              rmCounts.zone++;
+            }
+          }
+
+          // Remove selected villagers / household members (NEVER player)
+          for (var s2 = settlers.length - 1; s2 >= 0; s2--) {
+            var st = settlers[s2];
+            if (!st) continue;
+            if (removeSettlerIds[st.id] || (typeof st.plotId === 'number' && hhRemovePlots[st.plotId])) {
+              spawnBurst(st.x, st.y, '#dfd6be', 8, 42);
+              settlers.splice(s2, 1);
+              rmCounts.people++;
+            }
+          }
+          for (var w2 = workers.length - 1; w2 >= 0; w2--) {
+            if (workers[w2] && removeWorkerIds[workers[w2].id]) {
+              spawnBurst(workers[w2].x, workers[w2].y, '#dfd6be', 8, 42);
+              workers.splice(w2, 1);
+              rmCounts.people++;
+            }
+          }
+          for (var c2 = contractWorkers.length - 1; c2 >= 0; c2--) {
+            if (contractWorkers[c2] && removeContractIds[contractWorkers[c2].id]) {
+              spawnBurst(contractWorkers[c2].x, contractWorkers[c2].y, '#dfd6be', 8, 42);
+              contractWorkers.splice(c2, 1);
+              rmCounts.people++;
+            }
+          }
+
+          var parts = [];
+          if (rmCounts.house) parts.push(rmCounts.house + 'টি বাড়ি/দোকান');
+          if (rmCounts.pond) parts.push(rmCounts.pond + 'টি পুকুর');
+          if (rmCounts.farm) parts.push(rmCounts.farm + 'টি চাষের জমি');
+          if (rmCounts.zone) parts.push(rmCounts.zone + 'টি নকশা/স্থাপনা');
+          if (rmCounts.people) parts.push(rmCounts.people + ' জন গ্রামবাসী/কর্মী');
+          var sumMsg = parts.length ? (parts.join(', ') + ' অপসারণ করে সবুজ ভূমিতে ফিরিয়ে আনা হয়েছে।') : 'কিছু অপসারণ করা হয়নি।';
+          showAlert('🌿 ' + sumMsg, 'good', 3.4);
+          addDiaryLog('build', sumMsg);
+          lastChiefKey = '';
+          lastWorkerKey = '';
+          closePolygonActionModal(false);
+          saveProgress();
+          syncHud();
+        }
+
         function setBlueprintMode(on) {
           blueprintMode = !!on && scene === 'OUTDOOR' && state === 'PLAYING';
-          if (!blueprintMode) bpDrag.active = false;
+          if (!blueprintMode) {
+            bpDrag.active = false;
+            polyDragIdx = -1;
+            polyDragTouchId = null;
+          }
           if (blueprintToggleBtn) blueprintToggleBtn.classList.toggle('blueprint-active', blueprintMode);
           if (oqBlueprintBtn) oqBlueprintBtn.classList.toggle('blueprint-active', blueprintMode);
           if (canvas) canvas.style.cursor = blueprintMode ? 'cell' : 'crosshair';
+          syncPolyToolbar();
         }
         function toggleBlueprintMode() {
           if (state !== 'PLAYING') return;
@@ -6053,8 +6674,10 @@
           setBlueprintMode(!blueprintMode);
           if (blueprintMode) {
             closeFarmCropPicker();
-            showAlert('📐 নকশা মোড চালু — ম্যাপে টেনে জায়গা দাগিয়ে কাজ দিন (বন্ধ করতে আবার চাপুন বা Esc)', 'good', 3.4);
+            clearPolygonSelection();
+            showAlert('⬡ পলিগন নকশা মোড চালু — ম্যাপে ট্যাপ করে অ্যাংকর পয়েন্ট বসান (৩+ পয়েন্ট হলে প্রথম পয়েন্টে বা "শেপ বন্ধ করুন"-এ চাপুন)', 'good', 3.8);
           } else {
+            clearPolygonSelection();
             showAlert('📐 নকশা মোড বন্ধ করা হয়েছে।', '', 1.8);
           }
         }
@@ -6094,7 +6717,11 @@
         // ---- BLUEPRINT ZONE PARSING, MATERIALS, HOUSEHOLD DISPATCH & MODAL LOGIC ----
         var BLUEPRINT_MATERIAL_META = {
           wood: { label: 'কাঠ', importQuery: 'কাঠ', defaultQty: 8 },
-          stone_brick: { label: 'পাথরের ইট', importQuery: 'পাথরের ইট', defaultQty: 2 },
+          stone_brick: { label: 'পাথরের ইট', importQuery: 'পাথরের ইট', defaultQty: 3 },
+          cement: { label: 'সিমেন্ট', importQuery: 'সিমেন্ট', defaultQty: 3 },
+          steel_rod: { label: 'রড/ইস্পাত', importQuery: 'রড/ইস্পাত', defaultQty: 2 },
+          glass: { label: 'কাচ', importQuery: 'কাচ', defaultQty: 2 },
+          machinery: { label: 'যন্ত্রপাতি', importQuery: 'যন্ত্রপাতি', defaultQty: 1 },
           iron_fence: { label: 'লোহার বেড়া', importQuery: 'লোহার বেড়া', defaultQty: 2 },
           lantern_oil: { label: 'রাতের লণ্ঠন সেট', importQuery: 'রাতের লণ্ঠন সেট', defaultQty: 1 },
           watchtower_kit: { label: 'টাওয়ার খুঁটি', importQuery: 'টাওয়ার খুঁটি', defaultQty: 1 },
@@ -6105,6 +6732,13 @@
         var BLUEPRINT_KIND_LABELS_BN = {
           pond: 'নতুন পুকুর',
           house: 'নতুন ঘর/স্থাপনা',
+          hospital: 'শহর হাসপাতাল',
+          school: 'স্কুল / বিদ্যাপীঠ',
+          factory: 'কারখানা / মিল',
+          bridge: 'সেতু / ব্রিজ',
+          palace: 'রাজপ্রাসাদ / দুর্গ',
+          market: 'নগর বাজার',
+          mosque: 'উপাসনালয় / মসজিদ',
           fence: 'সুরক্ষা বেড়া',
           watchtower: 'প্রহরা টাওয়ার',
           road: 'পাকা সড়ক/রাস্তা',
@@ -6120,10 +6754,45 @@
           var low = txt.toLowerCase();
           var buildKind = 'custom';
           var buildNameBn = txt ? txt.slice(0, 34) : 'কাস্টম নির্মাণ';
-          var durationSec = 20;
-          var req = { wood: 3, stone_brick: 1 };
+          var durationSec = 22;
+          var req = { wood: 3, stone_brick: 2, cement: 1 };
 
-          if (txt.indexOf('পুকুর') !== -1 || txt.indexOf('দিঘি') !== -1 || txt.indexOf('জলাশয়') !== -1 || low.indexOf('pond') !== -1) {
+          if (txt.indexOf('রাজপ্রাসাদ') !== -1 || txt.indexOf('প্রাসাদ') !== -1 || txt.indexOf('দুর্গ') !== -1 || low.indexOf('palace') !== -1 || low.indexOf('castle') !== -1) {
+            buildKind = 'palace';
+            buildNameBn = txt ? txt.slice(0, 34) : 'রাজপ্রাসাদ';
+            durationSec = 36;
+            req = { wood: 6, stone_brick: 5, cement: 4, steel_rod: 3, glass: 3, masonry_kit: 1 };
+          } else if (txt.indexOf('হাসপাতাল') !== -1 || txt.indexOf('ক্লিনিক') !== -1 || txt.indexOf('ডাক্তারখানা') !== -1 || low.indexOf('hospital') !== -1 || low.indexOf('clinic') !== -1) {
+            buildKind = 'hospital';
+            buildNameBn = txt ? txt.slice(0, 34) : 'শহর হাসপাতাল';
+            durationSec = 30;
+            req = { wood: 4, stone_brick: 3, cement: 2, steel_rod: 2, glass: 2 };
+          } else if (txt.indexOf('স্কুল') !== -1 || txt.indexOf('বিদ্যালয়') !== -1 || txt.indexOf('বিদ্যালয়') !== -1 || txt.indexOf('কলেজ') !== -1 || txt.indexOf('মাদ্রাসা') !== -1 || txt.indexOf('বিশ্ববিদ্যালয়') !== -1 || low.indexOf('school') !== -1 || low.indexOf('college') !== -1) {
+            buildKind = 'school';
+            buildNameBn = txt ? txt.slice(0, 34) : 'স্কুল / বিদ্যাপীঠ';
+            durationSec = 28;
+            req = { wood: 4, stone_brick: 2, cement: 2, glass: 2 };
+          } else if (txt.indexOf('কারখানা') !== -1 || txt.indexOf('মিল') !== -1 || txt.indexOf('ফ্যাক্টরি') !== -1 || txt.indexOf('শিল্প') !== -1 || low.indexOf('factory') !== -1 || low.indexOf('mill') !== -1) {
+            buildKind = 'factory';
+            buildNameBn = txt ? txt.slice(0, 34) : 'কারখানা';
+            durationSec = 32;
+            req = { wood: 3, stone_brick: 3, cement: 2, steel_rod: 3, machinery: 2 };
+          } else if (txt.indexOf('সেতু') !== -1 || txt.indexOf('ব্রিজ') !== -1 || txt.indexOf('পুল') !== -1 || low.indexOf('bridge') !== -1) {
+            buildKind = 'bridge';
+            buildNameBn = txt ? txt.slice(0, 34) : 'সেতু / ব্রিজ';
+            durationSec = 24;
+            req = { wood: 3, stone_brick: 2, cement: 3, steel_rod: 2 };
+          } else if (txt.indexOf('বাজার') !== -1 || txt.indexOf('মার্কেট') !== -1 || txt.indexOf('হাট') !== -1 || low.indexOf('market') !== -1) {
+            buildKind = 'market';
+            buildNameBn = txt ? txt.slice(0, 34) : 'নগর বাজার';
+            durationSec = 24;
+            req = { wood: 4, stone_brick: 2, cement: 1, glass: 1 };
+          } else if (txt.indexOf('মসজিদ') !== -1 || txt.indexOf('মন্দির') !== -1 || txt.indexOf('গির্জা') !== -1 || txt.indexOf('উপাসনালয়') !== -1 || low.indexOf('mosque') !== -1 || low.indexOf('temple') !== -1) {
+            buildKind = 'mosque';
+            buildNameBn = txt ? txt.slice(0, 34) : 'উপাসনালয়';
+            durationSec = 28;
+            req = { wood: 4, stone_brick: 3, cement: 2, glass: 1 };
+          } else if (txt.indexOf('পুকুর') !== -1 || txt.indexOf('দিঘি') !== -1 || txt.indexOf('জলাশয়') !== -1 || low.indexOf('pond') !== -1) {
             buildKind = 'pond';
             buildNameBn = txt ? txt.slice(0, 34) : 'নতুন পুকুর';
             durationSec = 22;
@@ -6132,22 +6801,22 @@
             buildKind = 'watchtower';
             buildNameBn = txt ? txt.slice(0, 34) : 'প্রহরা টাওয়ার';
             durationSec = 26;
-            req = { wood: 4, watchtower_kit: 1 };
+            req = { wood: 4, watchtower_kit: 1, steel_rod: 1 };
           } else if (txt.indexOf('বেড়া') !== -1 || txt.indexOf('বেড়া') !== -1 || txt.indexOf('প্রাচীর') !== -1 || txt.indexOf('দেয়াল') !== -1 || low.indexOf('fence') !== -1 || low.indexOf('wall') !== -1) {
             buildKind = 'fence';
             buildNameBn = txt ? txt.slice(0, 34) : 'সুরক্ষা বেড়া';
             durationSec = 18;
             req = { wood: 3, iron_fence: 1 };
-          } else if (txt.indexOf('বাড়ি') !== -1 || txt.indexOf('বাড়ি') !== -1 || txt.indexOf('ঘর') !== -1 || txt.indexOf('দোকান') !== -1 || txt.indexOf('কুটির') !== -1 || low.indexOf('house') !== -1 || low.indexOf('shop') !== -1) {
+          } else if (txt.indexOf('বাড়ি') !== -1 || txt.indexOf('বাড়ি') !== -1 || txt.indexOf('ঘর') !== -1 || txt.indexOf('দোকান') !== -1 || txt.indexOf('কুটির') !== -1 || txt.indexOf('ভবন') !== -1 || low.indexOf('house') !== -1 || low.indexOf('shop') !== -1) {
             buildKind = 'house';
-            buildNameBn = txt ? txt.slice(0, 34) : 'নতুন বাড়ি/কুটির';
-            durationSec = 28;
-            req = { wood: 5, stone_brick: 1, masonry_kit: 1 };
-          } else if (txt.indexOf('রাস্তা') !== -1 || txt.indexOf('সড়ক') !== -1 || txt.indexOf('পথ') !== -1 || low.indexOf('road') !== -1 || low.indexOf('path') !== -1) {
+            buildNameBn = txt ? txt.slice(0, 34) : 'নতুন বাড়ি/ভবন';
+            durationSec = 26;
+            req = { wood: 4, stone_brick: 2, cement: 1 };
+          } else if (txt.indexOf('রাস্তা') !== -1 || txt.indexOf('সড়ক') !== -1 || txt.indexOf('মহাসড়ক') !== -1 || txt.indexOf('পথ') !== -1 || low.indexOf('road') !== -1 || low.indexOf('path') !== -1) {
             buildKind = 'road';
             buildNameBn = txt ? txt.slice(0, 34) : 'পাকা রাস্তা';
-            durationSec = 15;
-            req = { stone_brick: 1 };
+            durationSec = 16;
+            req = { stone_brick: 2, cement: 1 };
           } else if (txt.indexOf('নালা') !== -1 || txt.indexOf('খাল') !== -1 || txt.indexOf('ড্রেন') !== -1 || low.indexOf('canal') !== -1) {
             buildKind = 'canal';
             buildNameBn = txt ? txt.slice(0, 34) : 'জল নিষ্কাশন নালা';
@@ -6168,6 +6837,12 @@
             buildNameBn = txt ? txt.slice(0, 34) : 'সবুজ বাগান';
             durationSec = 16;
             req = { wood: 2, crop_0: 2 };
+          } else {
+            // Smart keyword enrichment for any freeform city structure
+            if (/কাচ|glass|জানালা|স্টুডিও/i.test(txt)) req.glass = 1;
+            if (/রড|লোহা|স্টিল|steel|iron|ইস্পাত/i.test(txt)) req.steel_rod = 1;
+            if (/যন্ত্র|মেশিন|বিদ্যুৎ|পাওয়ার|প্ল্যান্ট|station|plant/i.test(txt)) req.machinery = 1;
+            if (/বড়|বিশাল|মহান|mega|grand/i.test(txt)) { req.stone_brick = (req.stone_brick || 0) + 2; req.cement = (req.cement || 0) + 1; durationSec = 30; }
           }
           return {
             buildKind: buildKind,
@@ -6268,10 +6943,11 @@
           closeBlueprintZoneCard();
           closeChatPanel();
           closeHouseInspectCard();
+          pendingMissingOrderList = Array.isArray(missingList) ? missingList.slice(0, 8) : [];
           mobileSubTab = 'import';
           openChiefPanel('mobile');
-          if (Array.isArray(missingList) && missingList.length > 0) {
-            var first = missingList[0];
+          if (pendingMissingOrderList.length > 0) {
+            var first = pendingMissingOrderList[0];
             sendForeignTradeMessage(first.shortage + 'টি ' + first.importQuery + ' অর্ডার করব', {
               name: first.importQuery,
               qty: Math.max(1, first.shortage)
@@ -6604,7 +7280,11 @@
             Math.max(0, Math.floor(isFiniteNum(ug.stone_brick) ? ug.stone_brick : 0)) +
             Math.max(0, Math.floor(isFiniteNum(ug.lantern_oil) ? ug.lantern_oil : 0)) +
             Math.max(0, Math.floor(isFiniteNum(ug.watchtower_kit) ? ug.watchtower_kit : 0)) +
-            Math.max(0, Math.floor(isFiniteNum(ug.masonry_kit) ? ug.masonry_kit : 0))
+            Math.max(0, Math.floor(isFiniteNum(ug.masonry_kit) ? ug.masonry_kit : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(ug.cement) ? ug.cement : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(ug.steel_rod) ? ug.steel_rod : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(ug.glass) ? ug.glass : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(ug.machinery) ? ug.machinery : 0))
           );
         }
 
@@ -6894,8 +7574,11 @@
           pendingBlueprintDraft = {
             x: clamp(Math.round(draftRect.x), 52, WORLD_W - 104),
             y: clamp(Math.round(draftRect.y), 56, WORLD_H - 104),
-            w: clamp(Math.round(draftRect.w), 52, 360),
-            h: clamp(Math.round(draftRect.h), 48, 300)
+            w: clamp(Math.round(draftRect.w), 52, 420),
+            h: clamp(Math.round(draftRect.h), 48, 360),
+            polygon: Array.isArray(draftRect.polygon) && draftRect.polygon.length >= 3
+              ? draftRect.polygon.map(function (p) { return { x: Math.round(p.x), y: Math.round(p.y) }; })
+              : null
           };
           pendingBlueprintDraft.w = Math.min(pendingBlueprintDraft.w, WORLD_W - 52 - pendingBlueprintDraft.x);
           pendingBlueprintDraft.h = Math.min(pendingBlueprintDraft.h, WORLD_H - 52 - pendingBlueprintDraft.y);
@@ -7127,6 +7810,51 @@
         }
         attachZoneModalEventIsolation(blueprintPromptModalEl);
         attachZoneModalEventIsolation(blueprintZoneCardEl);
+        attachZoneModalEventIsolation(polyToolbarEl);
+        attachZoneModalEventIsolation(polyActionModalEl);
+        if (polyUndoBtnEl) {
+          polyUndoBtnEl.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ensureAudio();
+            if (polyPoints.length > 0) {
+              polyPoints.pop();
+              polyClosed = false;
+              syncPolyToolbar();
+            }
+          });
+        }
+        if (polyClearBtnEl) {
+          polyClearBtnEl.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ensureAudio();
+            clearPolygonSelection();
+          });
+        }
+        if (polyCloseShapeBtnEl) {
+          polyCloseShapeBtnEl.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ensureAudio();
+            if (polyPoints.length >= 3) {
+              openPolygonActionModal();
+            } else {
+              showAlert('শেপ বন্ধ করতে অন্তত ৩টি অ্যাংকর পয়েন্ট বসান।', '', 2.2);
+            }
+          });
+        }
+        if (polyExitBtnEl) {
+          polyExitBtnEl.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ensureAudio();
+            clearPolygonSelection();
+            setBlueprintMode(false);
+          });
+        }
+        if (pamCloseBtnEl) {
+          pamCloseBtnEl.addEventListener('click', function (e) {
+            e.stopPropagation();
+            closePolygonActionModal(false);
+          });
+        }
         if (bpInstructionInputEl) {
           bpInstructionInputEl.addEventListener('input', refreshBlueprintModalPreview);
           bpInstructionInputEl.addEventListener('keydown', function (e) {
@@ -7153,6 +7881,7 @@
               y: pendingBlueprintDraft.y,
               w: pendingBlueprintDraft.w,
               h: pendingBlueprintDraft.h,
+              polygon: Array.isArray(pendingBlueprintDraft.polygon) && pendingBlueprintDraft.polygon.length >= 3 ? pendingBlueprintDraft.polygon : null,
               instructionBn: rawInstr,
               label: rawInstr,
               buildKind: plan.buildKind,
@@ -10515,10 +11244,12 @@
 
         function isNearPondShore(px, py) {
           if (scene !== 'OUTDOOR') return false;
-          var nx = (px - POND.cx) / POND.rx;
-          var ny = (py - POND.cy) / POND.ry;
-          var nd = Math.hypot(nx, ny);
-          if (nd >= 0.92 && nd <= 1.54) return true;
+          if (!mainPondRemoved) {
+            var nx = (px - POND.cx) / POND.rx;
+            var ny = (py - POND.cy) / POND.ry;
+            var nd = Math.hypot(nx, ny);
+            if (nd >= 0.92 && nd <= 1.54) return true;
+          }
           if (Array.isArray(blueprintZones)) {
             for (var i = 0; i < blueprintZones.length; i++) {
               var bz = blueprintZones[i];
@@ -11132,6 +11863,12 @@
           blueprintZones = [];
           blueprintSeq = 1;
           bpDrag.active = false;
+          mainPondRemoved = false;
+          payrollCycleDays = 1;
+          lastJobPayrollDay = 0;
+          pendingMissingOrderList = [];
+          try { if (typeof clearPolygonSelection === 'function') clearPolygonSelection(); } catch (ePoly) {}
+          try { if (typeof closePolygonActionModal === 'function') closePolygonActionModal(false); } catch (ePam) {}
           setBlueprintMode(false);
           houseThreadUnread = {};
           lastGeminiChatError = '';
@@ -11347,6 +12084,10 @@
             seasonIndex: seasonIndex,
             seasonTime: seasonTime,
             mapTier: mapTier,
+            mainPondRemoved: !!mainPondRemoved,
+            outerPonds: Array.isArray(outerPonds) ? outerPonds.map(function (op) {
+              return { tier: op.tier || 1, cx: Math.round(op.cx), cy: Math.round(op.cy), rx: Math.round(op.rx), ry: Math.round(op.ry) };
+            }) : [],
             stormActive: !!stormActive,
             stormTimer: stormTimer,
             stormCooldown: stormCooldown,
@@ -11403,7 +12144,11 @@
                 stone_brick: warehouse.upgradeGoods.stone_brick,
                 lantern_oil: warehouse.upgradeGoods.lantern_oil,
                 watchtower_kit: warehouse.upgradeGoods.watchtower_kit,
-                masonry_kit: warehouse.upgradeGoods.masonry_kit
+                masonry_kit: warehouse.upgradeGoods.masonry_kit,
+                cement: warehouse.upgradeGoods.cement || 0,
+                steel_rod: warehouse.upgradeGoods.steel_rod || 0,
+                glass: warehouse.upgradeGoods.glass || 0,
+                machinery: warehouse.upgradeGoods.machinery || 0
               },
               customItems: JSON.parse(JSON.stringify(warehouse.customItems || {}))
             }),
@@ -11418,6 +12163,7 @@
             blueprintZones: blueprintZones.map(function (z) {
               return {
                 id: z.id, x: Math.round(z.x), y: Math.round(z.y), w: Math.round(z.w), h: Math.round(z.h),
+                polygon: Array.isArray(z.polygon) ? z.polygon.map(function (pt) { return { x: Math.round(pt.x), y: Math.round(pt.y) }; }) : null,
                 instructionBn: z.instructionBn || z.label || '',
                 label: z.label || z.instructionBn || '',
                 buildKind: z.buildKind || 'custom',
@@ -11438,6 +12184,12 @@
             contractWorkers: contractWorkers.map(function (cw) {
               return {
                 id: cw.id, name: cw.name, task: cw.task, taskBn: cw.taskBn,
+                jobTitle: cw.jobTitle || '',
+                salary: Math.max(0, Math.floor(cw.salary || 0)),
+                salaryDue: Math.max(0, Math.floor(cw.salaryDue || 0)),
+                isPermanent: !!cw.isPermanent,
+                isForeignHire: !!cw.isForeignHire,
+                attireStyle: cw.attireStyle || '',
                 x: cw.x, y: cw.y, angle: cw.angle || 0,
                 remainingSec: Math.max(0, cw.remainingSec || 0),
                 durationSec: cw.durationSec || 80,
@@ -11465,6 +12217,8 @@
             payrollDue: payrollDue,
             payrollMissed: payrollMissed,
             nextPayrollDay: nextPayrollDay,
+            payrollCycleDays: (payrollCycleDays === 7 ? 7 : 1),
+            lastJobPayrollDay: Math.max(0, Math.floor(lastJobPayrollDay || 0)),
             lastEconomyCycleDay: lastEconomyCycleDay,
             diaryLogs: diaryLogs.slice(0, 18),
             foreignOrderSeq: foreignOrderSeq,
@@ -11532,6 +12286,9 @@
                 curfewIndoors: !!st.curfewIndoors,
                 memory: Array.isArray(st.memory) ? st.memory.slice(0, 5) : [],
                 assignedTask: st.assignedTask || '',
+                jobTitle: st.jobTitle || '',
+                salary: Math.max(0, Math.floor(st.salary || 0)),
+                salaryDue: Math.max(0, Math.floor(st.salaryDue || 0)),
                 customOrderBn: st.customOrderBn || '',
                 orderTimer: st.orderTimer || 0,
                 orderTargetPos: st.orderTargetPos || null,
@@ -11593,6 +12350,9 @@
                 memory: Array.isArray(w.memory) ? w.memory.slice(0, 5) : [],
                 curfewIndoors: !!w.curfewIndoors,
                 assignedTask: w.assignedTask || '',
+                jobTitle: w.jobTitle || '',
+                salary: Math.max(0, Math.floor(w.salary || 0)),
+                salaryDue: Math.max(0, Math.floor(w.salaryDue || 0)),
                 customOrderBn: w.customOrderBn || '',
                 orderTimer: w.orderTimer || 0,
                 orderTargetPos: w.orderTargetPos || null,
@@ -11776,6 +12536,8 @@
             payrollDue = Math.max(0, Math.floor(isFiniteNum(d.payrollDue) ? d.payrollDue : 0));
             payrollMissed = Math.max(0, Math.floor(isFiniteNum(d.payrollMissed) ? d.payrollMissed : 0));
             nextPayrollDay = Math.max(dayNum + 1, Math.floor(isFiniteNum(d.nextPayrollDay) ? d.nextPayrollDay : (Math.ceil(dayNum / 7) * 7 || 7)));
+            payrollCycleDays = d.payrollCycleDays === 7 ? 7 : 1;
+            lastJobPayrollDay = Math.max(0, Math.floor(isFiniteNum(d.lastJobPayrollDay) ? d.lastJobPayrollDay : 0));
             lastEconomyCycleDay = Math.max(0, Math.floor(isFiniteNum(d.lastEconomyCycleDay) ? d.lastEconomyCycleDay : 0));
             diaryLogs = Array.isArray(d.diaryLogs) ? d.diaryLogs.slice(0, 18).filter(function (l) { return l && typeof l.text === 'string'; }) : [];
             foreignOrderSeq = Math.max(1, Math.floor(isFiniteNum(d.foreignOrderSeq) ? d.foreignOrderSeq : 1));
@@ -11806,6 +12568,21 @@
             var savedTier = isFiniteNum(d.mapTier) ? clamp(Math.floor(d.mapTier), 0, MAP_EXPANSION_TIERS.length - 1) : 0;
             if (savedTier > 0) {
               applyMapTier(savedTier, false);
+            }
+            mainPondRemoved = !!d.mainPondRemoved;
+            if (Array.isArray(d.outerPonds)) {
+              outerPonds = [];
+              for (var opri = 0; opri < d.outerPonds.length; opri++) {
+                var opr = d.outerPonds[opri];
+                if (!opr || !isFiniteNum(opr.cx) || !isFiniteNum(opr.cy)) continue;
+                outerPonds.push({
+                  tier: isFiniteNum(opr.tier) ? Math.floor(opr.tier) : 1,
+                  cx: clamp(opr.cx, 60, WORLD_W - 60),
+                  cy: clamp(opr.cy, 60, WORLD_H - 60),
+                  rx: clamp(isFiniteNum(opr.rx) ? opr.rx : 105, 40, 240),
+                  ry: clamp(isFiniteNum(opr.ry) ? opr.ry : 68, 30, 180)
+                });
+              }
             }
             if (d.horse && typeof d.horse === 'object') {
               horse.x = clamp(isFiniteNum(d.horse.x) ? d.horse.x : HORSE_PEN.spawnX, 44, WORLD_W - 44);
@@ -11943,6 +12720,11 @@
                   y: clamp(bzd.y, 50, WORLD_H - bh - 46),
                   w: bw,
                   h: bh,
+                  polygon: (Array.isArray(bzd.polygon) && bzd.polygon.length >= 3)
+                    ? bzd.polygon.slice(0, 32).filter(function (pt) { return pt && isFiniteNum(pt.x) && isFiniteNum(pt.y); }).map(function (pt) {
+                      return { x: clamp(pt.x, 40, WORLD_W - 40), y: clamp(pt.y, 44, WORLD_H - 40) };
+                    })
+                    : null,
                   instructionBn: (typeof bzd.instructionBn === 'string' && bzd.instructionBn.trim()) ? bzd.instructionBn.trim() : ((typeof bzd.label === 'string' && bzd.label.trim()) ? bzd.label.trim() : ((typeof bzd.instruction === 'string' && bzd.instruction.trim()) ? bzd.instruction.trim() : 'নির্মাণ নকশা')),
                   label: (typeof bzd.label === 'string' && bzd.label.trim()) ? bzd.label.trim() : ((typeof bzd.instructionBn === 'string' && bzd.instructionBn.trim()) ? bzd.instructionBn.trim() : ((typeof bzd.instruction === 'string' && bzd.instruction.trim()) ? bzd.instruction.trim() : 'নির্মাণ নকশা')),
                   buildKind: typeof bzd.buildKind === 'string' ? bzd.buildKind : 'custom',
@@ -11963,23 +12745,32 @@
             contractWorkerSeq = Math.max(1, Math.floor(isFiniteNum(d.contractWorkerSeq) ? d.contractWorkerSeq : 1));
             contractWorkers = [];
             if (Array.isArray(d.contractWorkers)) {
-              for (var cwi = 0; cwi < Math.min(8, d.contractWorkers.length); cwi++) {
+              for (var cwi = 0; cwi < Math.min(24, d.contractWorkers.length); cwi++) {
                 var cwd = d.contractWorkers[cwi];
-                if (!cwd || typeof cwd !== 'object' || !CONTRACT_WORKER_TASKS[cwd.task]) continue;
-                var cRem = isFiniteNum(cwd.remainingSec) ? Math.max(0, cwd.remainingSec) : 0;
-                if (cRem <= 1) continue;
+                if (!cwd || typeof cwd !== 'object') continue;
+                var cwTask = CONTRACT_WORKER_TASKS[cwd.task] ? cwd.task : (cwd.isPermanent ? 'guard' : '');
+                if (!cwTask) continue;
+                var cwPerm = !!cwd.isPermanent;
+                var cRem = isFiniteNum(cwd.remainingSec) ? Math.max(0, cwd.remainingSec) : (cwPerm ? 999999 : 0);
+                if (!cwPerm && cRem <= 1) continue;
                 contractWorkers.push({
                   id: cwd.id || ('cw_' + (contractWorkerSeq++)),
-                  name: typeof cwd.name === 'string' && cwd.name ? cwd.name : 'ঠিকা শ্রমিক',
-                  task: cwd.task,
-                  taskBn: CONTRACT_WORKER_TASKS[cwd.task].short,
+                  name: typeof cwd.name === 'string' && cwd.name ? cwd.name : (cwPerm ? 'বিদেশি বিশেষজ্ঞ' : 'ঠিকা শ্রমিক'),
+                  task: cwTask,
+                  taskBn: (typeof cwd.jobTitle === 'string' && cwd.jobTitle) ? cwd.jobTitle.slice(0, 14) : (typeof cwd.taskBn === 'string' && cwd.taskBn ? cwd.taskBn : CONTRACT_WORKER_TASKS[cwTask].short),
+                  jobTitle: typeof cwd.jobTitle === 'string' ? cwd.jobTitle : '',
+                  salary: Math.max(0, Math.floor(isFiniteNum(cwd.salary) ? cwd.salary : 0)),
+                  salaryDue: Math.max(0, Math.floor(isFiniteNum(cwd.salaryDue) ? cwd.salaryDue : 0)),
+                  isPermanent: cwPerm,
+                  isForeignHire: !!cwd.isForeignHire,
+                  attireStyle: typeof cwd.attireStyle === 'string' ? cwd.attireStyle : '',
                   x: clamp(isFiniteNum(cwd.x) ? cwd.x : HOUSE.doorX, 54, WORLD_W - 54),
                   y: clamp(isFiniteNum(cwd.y) ? cwd.y : HOUSE.doorY + 46, 54, WORLD_H - 54),
                   r: 12,
                   angle: isFiniteNum(cwd.angle) ? cwd.angle : 0,
                   walkPhase: 0,
-                  remainingSec: cRem,
-                  durationSec: isFiniteNum(cwd.durationSec) ? Math.max(cRem, cwd.durationSec) : CONTRACT_WORKER_TASKS[cwd.task].durationSec,
+                  remainingSec: cwPerm ? 999999 : cRem,
+                  durationSec: cwPerm ? 999999 : (isFiniteNum(cwd.durationSec) ? Math.max(cRem, cwd.durationSec) : CONTRACT_WORKER_TASKS[cwTask].durationSec),
                   actionCd: 0.6,
                   fireCd: 0.25,
                   muzzleTimer: 0,
@@ -12020,6 +12811,15 @@
                 var cpd = d.chiefPlots[cpi];
                 if (!cpd || typeof cpd !== 'object') continue;
                 var cp = chiefPlots[cpi];
+                if (cpd.status === 'removed') {
+                  cp.status = 'removed';
+                  cp.buildingType = '';
+                  cp.residentName = '';
+                  cp.houseName = '';
+                  cp.ruined = false;
+                  cp.hp = cp.maxHp;
+                  continue;
+                }
                 if (cpd.status === 'leased' || cpd.status === 'sold') cp.status = cpd.status;
                 if (cpd.buildingType === 'house' || cpd.buildingType === 'shop') cp.buildingType = cpd.buildingType;
                 if (typeof cpd.houseId === 'string') cp.houseId = cpd.houseId;
@@ -12071,6 +12871,9 @@
                   memory: Array.isArray(stD.memory) ? stD.memory.slice(0, 5) : [],
                   curfewIndoors: isNight && !!stD.curfewIndoors,
                   assignedTask: typeof stD.assignedTask === 'string' ? stD.assignedTask : '',
+                  jobTitle: typeof stD.jobTitle === 'string' ? stD.jobTitle : '',
+                  salary: Math.max(0, Math.floor(isFiniteNum(stD.salary) ? stD.salary : 0)),
+                  salaryDue: Math.max(0, Math.floor(isFiniteNum(stD.salaryDue) ? stD.salaryDue : 0)),
                   customOrderBn: typeof stD.customOrderBn === 'string' ? stD.customOrderBn : '',
                   orderTimer: isFiniteNum(stD.orderTimer) ? Math.max(0, stD.orderTimer) : 0,
                   orderTargetPos: (stD.orderTargetPos && isFiniteNum(stD.orderTargetPos.x) && isFiniteNum(stD.orderTargetPos.y)) ? { x: stD.orderTargetPos.x, y: stD.orderTargetPos.y } : null,
@@ -12154,6 +12957,9 @@
                   if (Array.isArray(wd.memory)) nw.memory = wd.memory.slice(0, 5);
                   nw.curfewIndoors = isNight && !!wd.curfewIndoors;
                   nw.assignedTask = typeof wd.assignedTask === 'string' ? wd.assignedTask : '';
+                  nw.jobTitle = typeof wd.jobTitle === 'string' ? wd.jobTitle : '';
+                  nw.salary = Math.max(0, Math.floor(isFiniteNum(wd.salary) ? wd.salary : 0));
+                  nw.salaryDue = Math.max(0, Math.floor(isFiniteNum(wd.salaryDue) ? wd.salaryDue : 0));
                   nw.customOrderBn = typeof wd.customOrderBn === 'string' ? wd.customOrderBn : '';
                   nw.orderTimer = isFiniteNum(wd.orderTimer) ? Math.max(0, wd.orderTimer) : 0;
                   nw.orderTargetPos = (wd.orderTargetPos && isFiniteNum(wd.orderTargetPos.x) && isFiniteNum(wd.orderTargetPos.y)) ? { x: wd.orderTargetPos.x, y: wd.orderTargetPos.y } : null;
@@ -12677,7 +13483,8 @@
             mailPanelOpen ||
             houseInspectOpen ||
             (typeof blueprintPromptOpen !== 'undefined' && blueprintPromptOpen) ||
-            (typeof blueprintZoneCardOpen !== 'undefined' && blueprintZoneCardOpen)
+            (typeof blueprintZoneCardOpen !== 'undefined' && blueprintZoneCardOpen) ||
+            (typeof polyActionOpen !== 'undefined' && polyActionOpen)
           );
         }
 
@@ -12687,6 +13494,7 @@
               if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
               if (typeof closeBlueprintPromptModal === 'function' && typeof blueprintPromptOpen !== 'undefined' && blueprintPromptOpen) closeBlueprintPromptModal();
               else if (typeof closeBlueprintZoneCard === 'function' && typeof blueprintZoneCardOpen !== 'undefined' && blueprintZoneCardOpen) closeBlueprintZoneCard();
+              else if (typeof closePolygonActionModal === 'function' && typeof polyActionOpen !== 'undefined' && polyActionOpen) closePolygonActionModal(false);
               else if (chatPanelOpen) closeChatPanel();
               else if (settingsPanelOpen) closeSettingsPanel();
               else if (diaryPanelOpen) closeDiaryPanel();
@@ -12715,6 +13523,7 @@
             if (!isShiftKey && code === 'Escape' && !e.shiftKey) {
               if (typeof closeBlueprintPromptModal === 'function' && typeof blueprintPromptOpen !== 'undefined' && blueprintPromptOpen) closeBlueprintPromptModal();
               else if (typeof closeBlueprintZoneCard === 'function' && typeof blueprintZoneCardOpen !== 'undefined' && blueprintZoneCardOpen) closeBlueprintZoneCard();
+              else if (typeof closePolygonActionModal === 'function' && typeof polyActionOpen !== 'undefined' && polyActionOpen) closePolygonActionModal(false);
               else if (chatPanelOpen) closeChatPanel();
               else if (diaryPanelOpen) closeDiaryPanel();
               else if (settingsPanelOpen) closeSettingsPanel();
@@ -12803,6 +13612,11 @@
           mouse.x = wp.x;
           mouse.y = wp.y;
           mouse.active = true;
+          if (blueprintMode && polyDragIdx >= 0 && polyDragTouchId === null && polyPoints[polyDragIdx]) {
+            polyPoints[polyDragIdx].x = clamp(wp.x, 48, WORLD_W - 48);
+            polyPoints[polyDragIdx].y = clamp(wp.y, 52, WORLD_H - 48);
+            return;
+          }
           if (bpDrag.active && blueprintMode) {
             bpDrag.curX = clamp(wp.x, 48, WORLD_W - 48);
             bpDrag.curY = clamp(wp.y, 52, WORLD_H - 48);
@@ -12824,12 +13638,23 @@
           }
           if (scene === 'OUTDOOR' && blueprintMode) {
             e.preventDefault();
-            bpDrag.active = true;
-            bpDrag.touchId = null;
-            bpDrag.startX = clamp(wp.x, 48, WORLD_W - 48);
-            bpDrag.startY = clamp(wp.y, 52, WORLD_H - 48);
-            bpDrag.curX = bpDrag.startX;
-            bpDrag.curY = bpDrag.startY;
+            var pxC = clamp(wp.x, 48, WORLD_W - 48);
+            var pyC = clamp(wp.y, 52, WORLD_H - 48);
+            var hitHandle = findPolyHandleAtPoint(pxC, pyC);
+            if (hitHandle === 0 && polyPoints.length >= 3) {
+              openPolygonActionModal();
+              return;
+            }
+            if (hitHandle >= 0) {
+              polyDragIdx = hitHandle;
+              polyDragTouchId = null;
+              return;
+            }
+            polyPoints.push({ x: Math.round(pxC), y: Math.round(pyC) });
+            polyClosed = false;
+            polyDragIdx = polyPoints.length - 1;
+            polyDragTouchId = null;
+            syncPolyToolbar();
             return;
           }
           if (scene === 'OUTDOOR') {
@@ -12886,7 +13711,10 @@
 
         window.addEventListener('mouseup', function (e) {
           mouse.down = false;
-          if (isInsideZoneModal(e.target) || blueprintPromptOpen || blueprintZoneCardOpen) {
+          if (polyDragIdx >= 0 && polyDragTouchId === null) {
+            polyDragIdx = -1;
+          }
+          if (isInsideZoneModal(e.target) || blueprintPromptOpen || blueprintZoneCardOpen || polyActionOpen) {
             bpDrag.active = false;
             bpDrag.touchId = null;
             return;
@@ -12935,12 +13763,23 @@
           var wp = screenToWorld(t.clientX, t.clientY);
           if (scene === 'OUTDOOR' && blueprintMode) {
             e.preventDefault();
-            bpDrag.active = true;
-            bpDrag.touchId = t.identifier;
-            bpDrag.startX = clamp(wp.x, 48, WORLD_W - 48);
-            bpDrag.startY = clamp(wp.y, 52, WORLD_H - 48);
-            bpDrag.curX = bpDrag.startX;
-            bpDrag.curY = bpDrag.startY;
+            var tpx = clamp(wp.x, 48, WORLD_W - 48);
+            var tpy = clamp(wp.y, 52, WORLD_H - 48);
+            var tHandle = findPolyHandleAtPoint(tpx, tpy);
+            if (tHandle === 0 && polyPoints.length >= 3) {
+              openPolygonActionModal();
+              return;
+            }
+            if (tHandle >= 0) {
+              polyDragIdx = tHandle;
+              polyDragTouchId = t.identifier;
+              return;
+            }
+            polyPoints.push({ x: Math.round(tpx), y: Math.round(tpy) });
+            polyClosed = false;
+            polyDragIdx = polyPoints.length - 1;
+            polyDragTouchId = t.identifier;
+            syncPolyToolbar();
             return;
           }
           if (scene === 'OUTDOOR') {
@@ -13004,6 +13843,18 @@
             setZoom(pinchStartZoom * (d / pinchStartDist));
             return;
           }
+          if (blueprintMode && polyDragIdx >= 0 && polyDragTouchId !== null) {
+            for (var pti = 0; pti < e.touches.length; pti++) {
+              if (e.touches[pti].identifier === polyDragTouchId && polyPoints[polyDragIdx]) {
+                e.preventDefault();
+                var pwp = screenToWorld(e.touches[pti].clientX, e.touches[pti].clientY);
+                polyPoints[polyDragIdx].x = clamp(pwp.x, 48, WORLD_W - 48);
+                polyPoints[polyDragIdx].y = clamp(pwp.y, 52, WORLD_H - 48);
+                break;
+              }
+            }
+            return;
+          }
           if (bpDrag.active && blueprintMode) {
             for (var ti = 0; ti < e.touches.length; ti++) {
               if (e.touches[ti].identifier === bpDrag.touchId) {
@@ -13019,6 +13870,15 @@
 
         canvas.addEventListener('touchend', function (e) {
           if (e.touches.length < 2) pinchStartDist = 0;
+          if (polyDragIdx >= 0 && polyDragTouchId !== null) {
+            for (var pci = 0; pci < e.changedTouches.length; pci++) {
+              if (e.changedTouches[pci].identifier === polyDragTouchId) {
+                polyDragIdx = -1;
+                polyDragTouchId = null;
+                break;
+              }
+            }
+          }
           if (bpDrag.active && bpDrag.touchId !== null) {
             for (var ci = 0; ci < e.changedTouches.length; ci++) {
               if (e.changedTouches[ci].identifier === bpDrag.touchId) {
@@ -15553,7 +16413,11 @@
             { key: 'stone_brick', words: ['পাথর', 'ইট', 'stone_brick', 'brick', 'stone', 'সড়ক', 'রাস্তা'] },
             { key: 'lantern_oil', words: ['লণ্ঠন', 'বাতি', 'আলো', 'lantern_oil', 'lantern'] },
             { key: 'watchtower_kit', words: ['টাওয়ার', 'টাওয়ার', 'খুঁটি', 'watchtower', 'tower'] },
-            { key: 'masonry_kit', words: ['গাঁথুনি', 'সরঞ্জাম', 'masonry', 'সিমেন্ট', 'হাসপাতাল'] },
+            { key: 'cement', words: ['সিমেন্ট', 'বস্তা', 'cement'] },
+            { key: 'steel_rod', words: ['রড', 'ইস্পাত', 'steel_rod', 'steel', 'rod'] },
+            { key: 'glass', words: ['কাচ', 'গ্লাস', 'glass', 'জানালা'] },
+            { key: 'machinery', words: ['যন্ত্রপাতি', 'যন্ত্র', 'মেশিন', 'machinery', 'machine'] },
+            { key: 'masonry_kit', words: ['গাঁথুনি', 'সরঞ্জাম', 'masonry', 'হাসপাতাল'] },
             { key: 'medicine', words: ['ওষুধ', 'ঔষধ', 'medicine', 'med'] },
             { key: 'wood', words: ['কাঠ', 'wood', 'timber'] },
             { key: 'cloth', words: ['কাপড়', 'কাপড়', 'বস্ত্র', 'cloth', 'fabric'] },
@@ -15916,12 +16780,13 @@
             }
           }
           var chips = [
-            { p: '২টি লোহার বেড়া অর্ডার করব', t: 'বেড়া ×২' },
+            { p: '৩টি সিমেন্ট অর্ডার করব', t: 'সিমেন্ট ×৩' },
+            { p: '২টি রড/ইস্পাত চাই', t: 'রড ×২' },
+            { p: '২টি কাচ চাই', t: 'কাচ ×২' },
+            { p: '১টি যন্ত্রপাতি অর্ডার করব', t: 'যন্ত্রপাতি ×১' },
             { p: '২টি পাথরের ইট চাই', t: 'ইট ×২' },
-            { p: '২টি রাতের লণ্ঠন সেট চাই', t: 'লণ্ঠন ×২' },
-            { p: '১টি টাওয়ার খুঁটি অর্ডার করব', t: 'টাওয়ার ×১' },
+            { p: '২টি লোহার বেড়া অর্ডার করব', t: 'বেড়া ×২' },
             { p: '১টি গাঁথুনি সরঞ্জাম চাই', t: 'গাঁথুনি ×১' },
-            { p: '৩টি ওষুধ অর্ডার করব', t: 'ওষুধ ×৩' },
             { p: '১৫ কাঠ চাই', t: 'কাঠ ×১৫' },
             { p: 'দাম একটু কমান', t: 'দাম কমান' }
           ];
@@ -15930,7 +16795,16 @@
             chipHtml += '<button class="chat-chip ft-chip" data-prompt="' + escapeHtml(chips[ch].p) + '" type="button">' + escapeHtml(chips[ch].t) + '</button>';
           }
           var ug = warehouse.upgradeGoods;
-          var stockStrip = 'গুদামে উন্নয়ন সামগ্রী: বেড়া ' + ug.iron_fence + ' · ইট ' + ug.stone_brick + ' · লণ্ঠন ' + ug.lantern_oil + ' · টাওয়ার ' + ug.watchtower_kit + ' · গাঁথুনি ' + ug.masonry_kit;
+          var stockStrip = 'গুদামে সামগ্রী: ইট ' + ug.stone_brick + ' · সিমেন্ট ' + (ug.cement || 0) + ' · রড ' + (ug.steel_rod || 0) + ' · কাচ ' + (ug.glass || 0) + ' · যন্ত্র ' + (ug.machinery || 0) + ' · বেড়া ' + ug.iron_fence + ' · লণ্ঠন ' + ug.lantern_oil + ' · টাওয়ার ' + ug.watchtower_kit + ' · গাঁথুনি ' + ug.masonry_kit;
+          var missingBoxHtml = '';
+          if (Array.isArray(pendingMissingOrderList) && pendingMissingOrderList.length > 0) {
+            var mBtns = '';
+            for (var mi = 0; mi < pendingMissingOrderList.length; mi++) {
+              var mm = pendingMissingOrderList[mi];
+              mBtns += '<button class="chat-chip ft-missing-btn" data-name="' + escapeHtml(mm.importQuery || mm.label) + '" data-qty="' + Math.max(1, mm.shortage || 1) + '" type="button">' + escapeHtml(mm.label) + ' ×' + Math.max(1, mm.shortage || 1) + '</button>';
+            }
+            missingBoxHtml = '<div class="settings-status err" style="margin-bottom:6px;"><div style="margin-bottom:4px;"><strong>নকশার জন্য কম থাকা মাল (এক ট্যাপে অর্ডার করুন):</strong></div><div class="chat-chips" style="margin-bottom:0;">' + mBtns + '</div></div>';
+          }
           var histHtml = '';
           if (foreignTradeHistory.length > 0) {
             histHtml += '<div class="inv-cat-head"><span>সাম্প্রতিক বিদেশি লেনদেন</span></div>';
@@ -15942,20 +16816,21 @@
             '<div class="foreign-offer-card" style="margin-bottom:7px;background:rgba(18,28,22,.82);">' +
               '<div class="int-row-meta" style="margin-bottom:5px;color:#ffe6a1;">যেকোনো পণ্য / কাস্টম আমদানি (নাম লিখে অর্ডার করুন):</div>' +
               '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
-                '<input id="ftCustomName" class="bangla-input" type="text" placeholder="যেমন: সৌর প্যানেল, সিমেন্ট, মিষ্টি, পাম্প..." maxlength="50" style="flex:1;min-width:140px;" />' +
+                '<input id="ftCustomName" class="bangla-input" type="text" placeholder="যেমন: সৌর প্যানেল, সিমেন্ট, রড, কাচ, পাম্প..." maxlength="50" style="flex:1;min-width:140px;" />' +
                 '<input id="ftCustomQty" type="number" min="1" max="50" value="1" style="width:62px;min-height:34px;padding:4px 7px;border-radius:8px;background:rgba(12,18,13,.88);color:#f3ebd2;border:1px solid rgba(201,182,135,.35);font-size:12.5px;" />' +
                 '<button class="tp-action-btn primary" id="ftCustomOrderBtn" type="button"' + (foreignChatBusy ? ' disabled' : '') + '>দাম দেখুন</button>' +
               '</div>' +
             '</div>';
-          return '<div class="int-row-meta" style="margin-bottom:4px;">' + (aiSettings.useAi && aiSettings.apiKey ? 'Gemini AI দরদাম সক্রিয়' : 'অফলাইন দরদাম সক্রিয়') + ' · সব পণ্য গুদামে জমা হয়।</div>' +
+          return '<div class="int-row-meta" style="margin-bottom:4px;">' + (aiSettings.useAi && aiSettings.apiKey ? 'Gemini AI দরদাম সক্রিয়' : 'অফলাইন দরদাম সক্রিয়') + ' · সব পণ্য গুদামে জমা হলে অপেক্ষমাণ কাজ নিজেই শুরু হবে।</div>' +
             '<div class="int-row-meta" style="margin-bottom:5px;color:#d6e7b8;">' + escapeHtml(stockStrip) + '</div>' +
+            missingBoxHtml +
             customOrderBox +
             (lastForeignTradeError ? '<div class="settings-status err" id="ftErrorBanner" style="margin-bottom:6px;">' + escapeHtml(lastForeignTradeError) + '</div>' : '') +
             '<div class="foreign-chat-box" id="ftChatBox">' + chatHtml + '</div>' +
             offerHtml +
             '<div class="chat-chips">' + chipHtml + '</div>' +
             '<div class="chat-input-row">' +
-              '<input id="ftInput" class="bangla-input" type="text" placeholder="যেমন: ২টি লোহার বেড়া চাই / ৩টি সিমেন্টের বস্তা..." maxlength="140" />' +
+              '<input id="ftInput" class="bangla-input" type="text" placeholder="যেমন: ২টি সিমেন্টের বস্তা / ২টি রড / ৩টি কাচ..." maxlength="140" />' +
               '<button class="tp-action-btn primary" id="ftSendBtn" type="button"' + (foreignChatBusy ? ' disabled' : '') + '>পাঠান</button>' +
             '</div>' +
             pendHtml + histHtml;
@@ -16013,7 +16888,16 @@
               });
             }
           }
-          var ftChips = cpBody.querySelectorAll('.ft-chip');
+          var ftMissBtns = cpBody.querySelectorAll('.ft-missing-btn');
+          for (var fm = 0; fm < ftMissBtns.length; fm++) {
+            ftMissBtns[fm].addEventListener('click', function () {
+              ensureAudio();
+              var mName = this.getAttribute('data-name') || '';
+              var mQty = clamp(parseInt(this.getAttribute('data-qty'), 10) || 1, 1, 50);
+              sendForeignTradeMessage(mQty + 'টি ' + mName + ' অর্ডার করব', { name: mName, qty: mQty });
+            });
+          }
+          var ftChips = cpBody.querySelectorAll('.ft-chip:not(.ft-missing-btn)');
           for (var fc = 0; fc < ftChips.length; fc++) {
             ftChips[fc].addEventListener('click', function () {
               ensureAudio();
@@ -16029,6 +16913,312 @@
         function renderForeignImportTab() {
           cpBody.innerHTML = buildForeignImportHtml();
           wireForeignImportEvents();
+        }
+
+        // ---- CUSTOM JOBS, PERMANENT FOREIGN SPECIALIST HIRING & AUTOMATED PAYROLL ----
+        var FOREIGN_SPECIALIST_PRESETS = [
+          { id: 'eng', name: 'ফারহান (প্রকৌশলী)', jobTitle: 'প্রধান প্রকৌশলী', fee: 120, salary: 45, task: 'build_zone', attireStyle: 'panjabi' },
+          { id: 'guard_pro', name: 'তারেক (রক্ষক)', jobTitle: 'শহর রক্ষক', fee: 95, salary: 35, task: 'guard', attireStyle: 'guard' },
+          { id: 'doc_pro', name: 'ডা. সামিরা', jobTitle: 'বিশেষজ্ঞ ডাক্তার', fee: 130, salary: 50, task: 'repair', attireStyle: 'medic' },
+          { id: 'teacher_pro', name: 'ইমরান (শিক্ষক)', jobTitle: 'প্রধান শিক্ষক', fee: 85, salary: 30, task: 'repair', attireStyle: 'panjabi' },
+          { id: 'arch_pro', name: 'নাফিসা (স্থপতি)', jobTitle: 'প্রধান স্থপতি', fee: 140, salary: 52, task: 'build_zone', attireStyle: 'saree' }
+        ];
+
+        function collectSalariedStaff() {
+          var list = [];
+          for (var si = 0; si < settlers.length; si++) {
+            var st = settlers[si];
+            if (st && st.jobTitle && (st.salary || 0) > 0) {
+              list.push({ kind: 'settler', ref: st, id: st.id, name: st.name || 'গ্রামবাসী', jobTitle: st.jobTitle, salary: Math.max(0, Math.floor(st.salary || 0)), salaryDue: Math.max(0, Math.floor(st.salaryDue || 0)), isPermanent: false });
+            }
+          }
+          for (var wi = 0; wi < workers.length; wi++) {
+            var wk = workers[wi];
+            if (wk && wk.jobTitle && (wk.salary || 0) > 0) {
+              list.push({ kind: 'worker', ref: wk, id: wk.id, name: wk.name || 'কর্মী', jobTitle: wk.jobTitle, salary: Math.max(0, Math.floor(wk.salary || 0)), salaryDue: Math.max(0, Math.floor(wk.salaryDue || 0)), isPermanent: false });
+            }
+          }
+          for (var ci = 0; ci < contractWorkers.length; ci++) {
+            var cw = contractWorkers[ci];
+            if (cw && cw.isPermanent) {
+              list.push({ kind: 'foreign', ref: cw, id: cw.id, name: cw.name || 'বিদেশি বিশেষজ্ঞ', jobTitle: cw.jobTitle || 'বিশেষজ্ঞ', salary: Math.max(0, Math.floor(cw.salary || 0)), salaryDue: Math.max(0, Math.floor(cw.salaryDue || 0)), isPermanent: true });
+            }
+          }
+          return list;
+        }
+
+        function hirePermanentForeignSpecialist(spec) {
+          if (!spec) return false;
+          var fee = Math.max(0, Math.floor(spec.fee || 100));
+          var sal = Math.max(5, Math.floor(spec.salary || 35));
+          if (coins < fee) {
+            showAlert('এই বিশেষজ্ঞকে নিয়োগ করতে ' + fee + ' কয়েন প্রয়োজন।', 'danger', 2.8);
+            return false;
+          }
+          var nm = String(spec.name || '').trim().slice(0, 32) || 'বিদেশি বিশেষজ্ঞ';
+          var jt = String(spec.jobTitle || '').trim().slice(0, 32) || 'বিশেষজ্ঞ';
+          coins -= fee;
+          var idx = contractWorkerSeq++;
+          var sx = clamp(OFFICE.x + OFFICE.w * 0.5 + (Math.random() - 0.5) * 60, 72, WORLD_W - 72);
+          var sy = clamp(OFFICE.y + OFFICE.h + 26, 76, WORLD_H - 72);
+          var cw = {
+            id: 'fh_' + idx,
+            name: nm,
+            task: spec.task || 'guard',
+            taskBn: jt.slice(0, 14),
+            jobTitle: jt,
+            salary: sal,
+            salaryDue: 0,
+            isPermanent: true,
+            isForeignHire: true,
+            attireStyle: spec.attireStyle || 'panjabi',
+            x: sx, y: sy, r: 12, angle: Math.PI / 2, walkPhase: 0,
+            facingDir: 'down',
+            remainingSec: 999999,
+            durationSec: 999999,
+            actionCd: 0.5, fireCd: 0.25, muzzleTimer: 0, patrolIdx: idx,
+            assignedZoneId: ''
+          };
+          if (typeof pushOutOfAllBuildings === 'function') pushOutOfAllBuildings(cw, 4);
+          contractWorkers.push(cw);
+          sfx.coin();
+          addDiaryLog('trade', 'বিদেশ থেকে স্থায়ী নিয়োগ: ' + nm + ' (' + jt + ', নিয়োগ ফি ' + fee + 'ক, বেতন ' + sal + 'ক/চক্র)');
+          showAlert('🌟 বিদেশ থেকে স্থায়ী কর্মী এসেছেন: ' + nm + ' — ' + jt, 'good', 3.4);
+          spawnFloatText(cw.x, cw.y - 22, '🌟 ' + jt, '#9cf0c8');
+          lastChiefKey = '';
+          saveProgress();
+          syncHud();
+          return true;
+        }
+
+        function runCustomJobPayrollCycle(forceNow) {
+          var staff = collectSalariedStaff();
+          if (staff.length === 0) return { paidCount: 0, dueCount: 0, paidTotal: 0, dueTotal: 0 };
+          var paidCount = 0, dueCount = 0, paidTotal = 0, dueTotal = 0;
+          for (var i = 0; i < staff.length; i++) {
+            var s = staff[i];
+            var need = forceNow ? s.salaryDue : (s.salary + s.salaryDue);
+            if (need <= 0) continue;
+            if (coins >= need) {
+              coins -= need;
+              s.ref.salaryDue = 0;
+              paidCount++;
+              paidTotal += need;
+            } else {
+              s.ref.salaryDue = need;
+              dueCount++;
+              dueTotal += need;
+            }
+          }
+          if (paidCount > 0 || dueCount > 0) {
+            var msg = paidCount > 0
+              ? ('বেতন পরিশোধিত: ' + paidCount + ' কর্মী, মোট ' + paidTotal + ' কয়েন' + (dueCount > 0 ? (' · বকেয়া: ' + dueCount + ' জন (' + dueTotal + ' কয়েন)') : ''))
+              : ('বেতন বকেয়া: ' + dueCount + ' কর্মী, মোট ' + dueTotal + ' কয়েন (কয়েন কম আছে — কর্মীরা কাজেই থাকবেন)');
+            showAlert((dueCount > 0 ? '⚠️ ' : '💰 ') + msg, dueCount > 0 ? 'danger' : 'good', 4.0);
+            addDiaryLog('econ', msg);
+            if (dueCount > 0) {
+              addLetter('payroll', 'হিসাব রক্ষক', 'চাকরি ও বিশেষজ্ঞদের বেতন বকেয়া', msg + '। কয়েন জমা হলে "বকেয়া বেতন দিন" চাপুন।', dueTotal);
+            }
+            lastChiefKey = '';
+            saveProgress();
+            syncHud();
+          }
+          return { paidCount: paidCount, dueCount: dueCount, paidTotal: paidTotal, dueTotal: dueTotal };
+        }
+
+        function buildWorkforceJobsHtml() {
+          var staff = collectSalariedStaff();
+          var totalSal = 0, totalDue = 0;
+          for (var i = 0; i < staff.length; i++) { totalSal += staff[i].salary; totalDue += staff[i].salaryDue; }
+          var cycleLbl = payrollCycleDays === 7 ? 'সাপ্তাহিক (৭ দিন পরপর)' : 'দৈনিক (প্রতিদিন সকালে)';
+
+          var html =
+            '<div class="job-card" style="background:rgba(20,32,26,.88);border-color:rgba(130,226,134,.35);">' +
+              '<div class="wc-head"><span>💰 অটো-বেতন ব্যবস্থা (' + cycleLbl + ')</span><span class="chief-badge leased">' + staff.length + ' জন কর্মী</span></div>' +
+              '<div class="int-row-meta" style="margin:3px 0 6px;">প্রতি চক্রে মোট বেতন: <strong>' + totalSal + ' কয়েন</strong>' + (totalDue > 0 ? (' · <span style="color:#ff9b85;">বকেয়া: ' + totalDue + ' কয়েন</span>') : ' · কোনো বকেয়া নেই') + '</div>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+                '<button class="tp-action-btn' + (payrollCycleDays === 1 ? ' primary' : '') + '" id="jobCycleDailyBtn" type="button">দৈনিক</button>' +
+                '<button class="tp-action-btn' + (payrollCycleDays === 7 ? ' primary' : '') + '" id="jobCycleWeeklyBtn" type="button">সাপ্তাহিক</button>' +
+                (totalDue > 0 ? '<button class="tp-action-btn primary" id="jobPayDueBtn" type="button">বকেয়া বেতন দিন (' + totalDue + 'ক)</button>' : '') +
+              '</div>' +
+            '</div>';
+
+          // Assign local villager to custom job
+          var optHtml = '<option value="">— গ্রামবাসী বাছাই করুন —</option>';
+          for (var si = 0; si < settlers.length; si++) {
+            var st = settlers[si];
+            if (st) optHtml += '<option value="set:' + escapeHtml(st.id) + '">' + escapeHtml(st.name || 'গ্রামবাসী') + (st.jobTitle ? (' (' + escapeHtml(st.jobTitle) + ')') : '') + '</option>';
+          }
+          for (var wi = 0; wi < workers.length; wi++) {
+            var wk = workers[wi];
+            if (wk) optHtml += '<option value="wrk:' + escapeHtml(wk.id) + '">' + escapeHtml(wk.name || 'কর্মী') + (wk.jobTitle ? (' (' + escapeHtml(wk.jobTitle) + ')') : '') + '</option>';
+          }
+          html +=
+            '<div class="job-card">' +
+              '<div class="wc-head"><span>🧾 স্থানীয় গ্রামবাসীকে নতুন চাকরি দিন</span></div>' +
+              '<div class="job-form-grid">' +
+                '<select id="jobVillagerSel" class="bangla-select">' + optHtml + '</select>' +
+                '<input id="jobTitleInput" class="bangla-input" type="text" maxlength="32" placeholder="পদবী: প্রধান প্রকৌশলী, শিক্ষক..." />' +
+                '<input id="jobSalaryInput" class="bangla-input" type="number" min="5" max="500" value="25" style="max-width:78px;" title="বেতন (কয়েন)" />' +
+                '<button class="tp-action-btn primary" id="jobAssignBtn" type="button">চাকরি দিন</button>' +
+              '</div>' +
+            '</div>';
+
+          // Active salaried staff list
+          html += '<div class="inv-cat-head"><span>সক্রিয় চাকরিজীবী ও স্থায়ী বিদেশি কর্মী (' + staff.length + ')</span></div>';
+          if (staff.length === 0) {
+            html += '<div class="int-row-meta" style="padding:4px 2px 8px;">এখনও কোনো কাস্টম চাকরি বা বিদেশি বিশেষজ্ঞ নিয়োগ করা হয়নি।</div>';
+          } else {
+            for (var sf = 0; sf < staff.length; sf++) {
+              var sObj = staff[sf];
+              html +=
+                '<div class="job-card' + (sObj.salaryDue > 0 ? ' due' : '') + '">' +
+                  '<div class="wc-head"><span>' + (sObj.isPermanent ? '🌍 ' : '👤 ') + escapeHtml(sObj.name) + ' — <strong>' + escapeHtml(sObj.jobTitle) + '</strong></span><span class="chief-badge' + (sObj.salaryDue > 0 ? ' ruined' : ' leased') + '">' + sObj.salary + 'ক/চক্র</span></div>' +
+                  '<div class="int-row-meta" style="margin:3px 0 5px;">' + (sObj.isPermanent ? 'স্থায়ী বিদেশি বিশেষজ্ঞ (বরখাস্ত না করা পর্যন্ত থাকবেন)' : 'স্থানীয় কর্মী') + (sObj.salaryDue > 0 ? (' · বকেয়া: ' + sObj.salaryDue + ' কয়েন') : '') + '</div>' +
+                  '<div class="wc-btns">' +
+                    '<button class="tp-action-btn danger job-dismiss-btn" data-kind="' + sObj.kind + '" data-id="' + escapeHtml(sObj.id) + '" type="button">' + (sObj.isPermanent ? 'বরখাস্ত করুন' : 'চাকরি বাদ দিন') + '</button>' +
+                  '</div>' +
+                '</div>';
+            }
+          }
+
+          // Permanent foreign specialist hiring
+          html += '<div class="inv-cat-head" style="margin-top:8px;"><span>🌍 বিদেশ থেকে স্থায়ী কর্মী আনুন (isPermanent)</span></div><div class="specialist-grid">';
+          for (var sp = 0; sp < FOREIGN_SPECIALIST_PRESETS.length; sp++) {
+            var pr = FOREIGN_SPECIALIST_PRESETS[sp];
+            html +=
+              '<div class="specialist-card">' +
+                '<div style="font-weight:700;color:#ffe6a1;">' + escapeHtml(pr.name) + '</div>' +
+                '<div>' + escapeHtml(pr.jobTitle) + '</div>' +
+                '<div class="int-row-meta" style="margin:3px 0;">ফি: ' + pr.fee + 'ক · বেতন: ' + pr.salary + 'ক/চক্র</div>' +
+                '<button class="tp-action-btn primary hire-preset-btn" data-idx="' + sp + '" type="button"' + (coins < pr.fee ? ' disabled' : '') + ' style="width:100%;">নিয়োগ দিন</button>' +
+              '</div>';
+          }
+          html += '</div>';
+
+          // Custom foreign hire form
+          html +=
+            '<div class="job-card" style="margin-top:8px;">' +
+              '<div class="wc-head"><span>✨ কাস্টম বিদেশি বিশেষজ্ঞ আনুন</span></div>' +
+              '<div class="job-form-grid">' +
+                '<input id="fhNameInput" class="bangla-input" type="text" maxlength="28" placeholder="নাম (যেমন: রফিক)" />' +
+                '<input id="fhTitleInput" class="bangla-input" type="text" maxlength="28" placeholder="পদবী (যেমন: বাজার পরিদর্শক)" />' +
+                '<input id="fhFeeInput" class="bangla-input" type="number" min="20" max="500" value="100" style="max-width:74px;" title="নিয়োগ ফি" />' +
+                '<input id="fhSalInput" class="bangla-input" type="number" min="5" max="300" value="35" style="max-width:74px;" title="বেতন/চক্র" />' +
+                '<button class="tp-action-btn primary" id="fhHireCustomBtn" type="button">নিয়োগ দিন</button>' +
+              '</div>' +
+            '</div>';
+          return html;
+        }
+
+        function wireWorkforceJobsEvents() {
+          var dBtn = document.getElementById('jobCycleDailyBtn');
+          var wBtn = document.getElementById('jobCycleWeeklyBtn');
+          var payDueBtn = document.getElementById('jobPayDueBtn');
+          if (dBtn) dBtn.addEventListener('click', function () { ensureAudio(); payrollCycleDays = 1; lastChiefKey = ''; saveProgress(); renderChiefPanel(); });
+          if (wBtn) wBtn.addEventListener('click', function () { ensureAudio(); payrollCycleDays = 7; lastChiefKey = ''; saveProgress(); renderChiefPanel(); });
+          if (payDueBtn) payDueBtn.addEventListener('click', function () { ensureAudio(); runCustomJobPayrollCycle(true); renderChiefPanel(); });
+
+          var assignBtn = document.getElementById('jobAssignBtn');
+          if (assignBtn) {
+            assignBtn.addEventListener('click', function () {
+              ensureAudio();
+              var sel = document.getElementById('jobVillagerSel');
+              var tIn = document.getElementById('jobTitleInput');
+              var sIn = document.getElementById('jobSalaryInput');
+              var val = sel ? sel.value : '';
+              var jt = tIn ? tIn.value.trim().slice(0, 32) : '';
+              var sal = clamp(parseInt(sIn ? sIn.value : '25', 10) || 25, 5, 500);
+              if (!val || !jt) {
+                showAlert('গ্রামবাসী এবং পদবী দুটোই লিখুন।', '', 2.4);
+                return;
+              }
+              var target = null;
+              if (val.indexOf('set:') === 0) {
+                var sid = val.slice(4);
+                for (var i = 0; i < settlers.length; i++) if (settlers[i] && settlers[i].id === sid) { target = settlers[i]; break; }
+              } else if (val.indexOf('wrk:') === 0) {
+                var wid = val.slice(4);
+                for (var j = 0; j < workers.length; j++) if (workers[j] && workers[j].id === wid) { target = workers[j]; break; }
+              }
+              if (!target) return;
+              target.jobTitle = jt;
+              target.salary = sal;
+              target.salaryDue = 0;
+              showAlert('💼 ' + (target.name || 'কর্মী') + ' এখন "' + jt + '" (বেতন ' + sal + ' কয়েন/চক্র)।', 'good', 3.0);
+              addDiaryLog('econ', 'নতুন চাকরি: ' + (target.name || 'কর্মী') + ' → ' + jt + ' (' + sal + 'ক/চক্র)');
+              lastChiefKey = '';
+              saveProgress();
+              renderChiefPanel();
+            });
+          }
+
+          var disBtns = cpBody.querySelectorAll('.job-dismiss-btn');
+          for (var di = 0; di < disBtns.length; di++) {
+            disBtns[di].addEventListener('click', function () {
+              ensureAudio();
+              var knd = this.getAttribute('data-kind');
+              var id = this.getAttribute('data-id');
+              if (knd === 'foreign') {
+                for (var fi = contractWorkers.length - 1; fi >= 0; fi--) {
+                  if (contractWorkers[fi] && contractWorkers[fi].id === id) {
+                    var nm = contractWorkers[fi].name || 'কর্মী';
+                    contractWorkers.splice(fi, 1);
+                    showAlert('👋 ' + nm + '-কে বরখাস্ত করা হয়েছে।', '', 2.4);
+                    break;
+                  }
+                }
+              } else if (knd === 'settler') {
+                for (var si = 0; si < settlers.length; si++) {
+                  if (settlers[si] && settlers[si].id === id) {
+                    settlers[si].jobTitle = ''; settlers[si].salary = 0; settlers[si].salaryDue = 0;
+                    showAlert('চাকরি থেকে অব্যাহতি দেওয়া হয়েছে।', '', 2.0);
+                    break;
+                  }
+                }
+              } else if (knd === 'worker') {
+                for (var wi = 0; wi < workers.length; wi++) {
+                  if (workers[wi] && workers[wi].id === id) {
+                    workers[wi].jobTitle = ''; workers[wi].salary = 0; workers[wi].salaryDue = 0;
+                    showAlert('চাকরি থেকে অব্যাহতি দেওয়া হয়েছে।', '', 2.0);
+                    break;
+                  }
+                }
+              }
+              lastChiefKey = '';
+              saveProgress();
+              renderChiefPanel();
+            });
+          }
+
+          var presetBtns = cpBody.querySelectorAll('.hire-preset-btn');
+          for (var pi = 0; pi < presetBtns.length; pi++) {
+            presetBtns[pi].addEventListener('click', function () {
+              ensureAudio();
+              var idx = parseInt(this.getAttribute('data-idx'), 10);
+              if (!isNaN(idx) && FOREIGN_SPECIALIST_PRESETS[idx]) {
+                hirePermanentForeignSpecialist(FOREIGN_SPECIALIST_PRESETS[idx]);
+                renderChiefPanel();
+              }
+            });
+          }
+
+          var fhBtn = document.getElementById('fhHireCustomBtn');
+          if (fhBtn) {
+            fhBtn.addEventListener('click', function () {
+              ensureAudio();
+              var nm = (document.getElementById('fhNameInput') || {}).value || '';
+              var jt = (document.getElementById('fhTitleInput') || {}).value || '';
+              var fee = clamp(parseInt((document.getElementById('fhFeeInput') || {}).value || '100', 10) || 100, 20, 500);
+              var sal = clamp(parseInt((document.getElementById('fhSalInput') || {}).value || '35', 10) || 35, 5, 300);
+              if (!nm.trim() || !jt.trim()) {
+                showAlert('বিদেশি কর্মীর নাম ও পদবী লিখুন।', '', 2.4);
+                return;
+              }
+              hirePermanentForeignSpecialist({ name: nm, jobTitle: jt, fee: fee, salary: sal, task: 'build_zone', attireStyle: 'panjabi' });
+              renderChiefPanel();
+            });
+          }
         }
 
         function renderChiefMobileTab() {
@@ -16059,6 +17249,8 @@
             subBodyHtml = '<div style="padding:8px 10px;">' + buildForeignImportHtml() + '</div>';
           } else if (mobileSubTab === 'contractors') {
             subBodyHtml = '<div style="padding:8px 10px;">' + renderContractWorkerCardsHtml() + '</div>';
+          } else if (mobileSubTab === 'jobs') {
+            subBodyHtml = '<div style="padding:8px 10px;">' + buildWorkforceJobsHtml() + '</div>';
           } else {
             var listHtml = '';
             for (var t = 0; t < threads.length; t++) {
@@ -16082,7 +17274,7 @@
               listHtml =
                 '<div class="cp-empty">' +
                   '<div style="font-weight:700;color:#f5e6be;margin-bottom:4px;">এখনও কোনো বাড়ি ভাড়া হয়নি</div>' +
-                  '<div class="int-row-meta" style="margin-bottom:8px;">জমি ভাড়া দিলে প্রতিটি পরিবারের সরদারের সাথে এখানে হোয়াটসঅ্যাপ-স্টাইলে চ্যাট ও কাজ দেওয়া যাবে। চাইলে উপরের বিদেশি আমদানি বা শ্রমিক ভাড়া ট্যাব ব্যবহার করতে পারেন।</div>' +
+                  '<div class="int-row-meta" style="margin-bottom:8px;">জমি ভাড়া দিলে প্রতিটি পরিবারের সরদারের সাথে এখানে হোয়াটসঅ্যাপ-স্টাইলে চ্যাট ও কাজ দেওয়া যাবে। চাইলে উপরের বিদেশি আমদানি, চাকরি ও বিদেশি কর্মী বা শ্রমিক ভাড়া ট্যাব ব্যবহার করতে পারেন।</div>' +
                   '<button class="tp-action-btn primary" id="waGoPlotsBtn" type="button">জমি ও দোকান দেখুন</button>' +
                 '</div>';
             }
@@ -16095,7 +17287,8 @@
               '<div class="wa-subtabs">' +
                 '<button class="wa-subtab' + (mobileSubTab === 'chat' ? ' active' : '') + '" data-mtab="chat" type="button">💬 সরদার চ্যাট</button>' +
                 '<button class="wa-subtab' + (mobileSubTab === 'import' ? ' active' : '') + '" data-mtab="import" type="button">🚢 বিদেশি আমদানি</button>' +
-                '<button class="wa-subtab' + (mobileSubTab === 'contractors' ? ' active' : '') + '" data-mtab="contractors" type="button">👷 শ্রমিক ভাড়া</button>' +
+                '<button class="wa-subtab' + (mobileSubTab === 'jobs' ? ' active' : '') + '" data-mtab="jobs" type="button">💼 চাকরি ও কর্মী</button>' +
+                '<button class="wa-subtab' + (mobileSubTab === 'contractors' ? ' active' : '') + '" data-mtab="contractors" type="button">👷 ঠিকা শ্রমিক</button>' +
               '</div>' +
               subBodyHtml +
             '</div>';
@@ -16116,6 +17309,10 @@
           }
           if (mobileSubTab === 'contractors') {
             wireContractWorkerButtons(cpBody);
+            return;
+          }
+          if (mobileSubTab === 'jobs') {
+            wireWorkforceJobsEvents();
             return;
           }
 
@@ -16225,7 +17422,8 @@
             foreignChatHistory.length, foreignChatBusy ? 1 : 0, lastForeignTradeError, foreignTradeOffer ? (foreignTradeOffer.itemKey + ':' + foreignTradeOffer.currentPrice) : '',
             foreignOrders.map(function (o) { return o.id + ':' + o.status + ':' + Math.ceil(o.deliverInSec || 0); }).join(','),
             surroundings.fence, surroundings.paths, surroundings.lanterns, surroundings.watchtower, surroundings.facility,
-            ug.iron_fence, ug.stone_brick, ug.lantern_oil, ug.watchtower_kit, ug.masonry_kit,
+            ug.iron_fence, ug.stone_brick, ug.lantern_oil, ug.watchtower_kit, ug.masonry_kit, ug.cement || 0, ug.steel_rod || 0, ug.glass || 0, ug.machinery || 0, payrollCycleDays,
+            pendingMissingOrderList.length,
             contractWorkers.map(function (c) { return c.id + ':' + Math.ceil(c.remainingSec || 0); }).join(','),
             Object.keys(houseThreadUnread).map(function (k) { return k + ':' + (houseThreadUnread[k] || 0); }).join(','),
             tenantRequests.map(function (r) { return r.id + ':' + r.plotId; }).join(','),
@@ -16278,6 +17476,7 @@
             html += '<div class="chief-grid">';
             for (var i = 0; i < chiefPlots.length; i++) {
               var cp = chiefPlots[i];
+              if (!cp || cp.status === 'removed') continue;
               var badgeCls = cp.ruined ? 'ruined' : (cp.buildingType === 'shop' ? 'shop' : (cp.buildingType === 'house' ? 'leased' : ''));
               var badgeText = cp.ruined ? 'ক্ষতিগ্রস্ত — মেরামত' : (cp.buildingType === 'shop' ? cp.shopName : (cp.buildingType === 'house' ? 'ভাড়া বাড়ি' : 'খালি জমি'));
               var desc = '';
@@ -17424,6 +18623,7 @@
           // Check Chief buildable/leased/sold plots
           for (var cpi = 0; cpi < chiefPlots.length; cpi++) {
             var cp = chiefPlots[cpi];
+            if (!cp || cp.status === 'removed') continue;
             var cpDist = Math.max(0, Math.hypot(
               Math.max(cp.x - player.x, 0, player.x - (cp.x + cp.w)),
               Math.max(cp.y - player.y, 0, player.y - (cp.y + cp.h))
@@ -17440,9 +18640,21 @@
 
           // Check pond fishing spot
           if (isNearPondShore(player.x, player.y) && !horse.mounted) {
-            var pondAng = Math.atan2(player.y - POND.cy, player.x - POND.cx);
-            var shoreX = POND.cx + Math.cos(pondAng) * POND.rx * 0.9;
-            var shoreY = POND.cy + Math.sin(pondAng) * POND.ry * 0.9;
+            var fishCx = POND.cx, fishCy = POND.cy, fishRx = POND.rx, fishRy = POND.ry;
+            if (mainPondRemoved && Array.isArray(blueprintZones)) {
+              for (var fpzi = 0; fpzi < blueprintZones.length; fpzi++) {
+                var fbz = blueprintZones[fpzi];
+                if (!fbz || fbz.status !== 'completed' || fbz.buildKind !== 'pond') continue;
+                fishCx = fbz.x + fbz.w * 0.5;
+                fishCy = fbz.y + fbz.h * 0.5;
+                fishRx = Math.max(18, fbz.w * 0.44);
+                fishRy = Math.max(14, fbz.h * 0.44);
+                break;
+              }
+            }
+            var pondAng = Math.atan2(player.y - fishCy, player.x - fishCx);
+            var shoreX = fishCx + Math.cos(pondAng) * fishRx * 0.9;
+            var shoreY = fishCy + Math.sin(pondAng) * fishRy * 0.9;
             var fLabel = fishing.active
               ? (fishing.phase === 'bite' ? 'মাছ টানুন!' : 'অপেক্ষা করছেন... (তুলুন)')
               : 'মাছ ধরুন';
@@ -17952,6 +19164,7 @@
           }
           for (var cpi = 0; cpi < chiefPlots.length; cpi++) {
             var cp = chiefPlots[cpi];
+            if (!cp || cp.status === 'removed') continue;
             if (wx >= cp.x && wx <= cp.x + cp.w && wy >= cp.y && wy <= cp.y + cp.h + 12) {
               return { kind: 'chief_plot', plotId: cp.id, x: cp.x + cp.w * 0.5, y: cp.y + cp.h + 8 };
             }
@@ -18476,6 +19689,12 @@
             }
           }
 
+          // Automated Custom Jobs & Permanent Foreign Specialist Payroll Cycle
+          if (dayNum > lastJobPayrollDay && (dayNum - lastJobPayrollDay) >= (payrollCycleDays || 1)) {
+            lastJobPayrollDay = dayNum;
+            runCustomJobPayrollCycle(false);
+          }
+
           // Automated 7-Day Economy Cycle (Tax, Rent & Guard/Doctor Salaries ONLY — sales remain locked)
           if (dayNum >= 7 && (dayNum - lastEconomyCycleDay) >= 7) {
             lastEconomyCycleDay = dayNum;
@@ -18612,15 +19831,17 @@
         }
 
         function pushOutOfPond(entity) {
-          var dx = (entity.x - POND.cx) / (POND.rx + entity.r * 0.45);
-          var dy = (entity.y - POND.cy) / (POND.ry + entity.r * 0.45);
-          var ang = Math.atan2(dy, dx);
-          var wob = 1 + Math.sin(ang * 3 + 0.5) * 0.08 + Math.cos(ang * 5 - 0.8) * 0.045;
-          var d = Math.hypot(dx, dy);
-          if (d < wob) {
-            var factor = wob / Math.max(0.001, d);
-            entity.x = POND.cx + dx * factor * (POND.rx + entity.r * 0.45);
-            entity.y = POND.cy + dy * factor * (POND.ry + entity.r * 0.45);
+          if (!mainPondRemoved) {
+            var dx = (entity.x - POND.cx) / (POND.rx + entity.r * 0.45);
+            var dy = (entity.y - POND.cy) / (POND.ry + entity.r * 0.45);
+            var ang = Math.atan2(dy, dx);
+            var wob = 1 + Math.sin(ang * 3 + 0.5) * 0.08 + Math.cos(ang * 5 - 0.8) * 0.045;
+            var d = Math.hypot(dx, dy);
+            if (d < wob) {
+              var factor = wob / Math.max(0.001, d);
+              entity.x = POND.cx + dx * factor * (POND.rx + entity.r * 0.45);
+              entity.y = POND.cy + dy * factor * (POND.ry + entity.r * 0.45);
+            }
           }
           for (var op = 0; op < outerPonds.length; op++) {
             var opd = outerPonds[op];
@@ -18727,7 +19948,7 @@
             for (var bzi = 0; bzi < blueprintZones.length; bzi++) {
               var bz = blueprintZones[bzi];
               if (!bz || bz.status !== 'completed') continue;
-              if (bz.buildKind === 'house' || bz.buildKind === 'watchtower' || bz.buildKind === 'fence') {
+              if (bz.buildKind === 'house' || bz.buildKind === 'watchtower' || bz.buildKind === 'fence' || bz.buildKind === 'hospital' || bz.buildKind === 'school' || bz.buildKind === 'factory' || bz.buildKind === 'palace' || bz.buildKind === 'market' || bz.buildKind === 'mosque') {
                 rects.push({
                   x: bz.x + 6 - p,
                   y: bz.y + 6 - p,
@@ -18742,11 +19963,13 @@
 
         function isPointInPondForNpc(px, py, r) {
           var pr = r || 10;
-          var dx = (px - POND.cx) / (POND.rx + pr * 0.45);
-          var dy = (py - POND.cy) / (POND.ry + pr * 0.45);
-          var ang = Math.atan2(dy, dx);
-          var wob = 1 + Math.sin(ang * 3 + 0.5) * 0.08 + Math.cos(ang * 5 - 0.8) * 0.045;
-          if (Math.hypot(dx, dy) < wob) return true;
+          if (!mainPondRemoved) {
+            var dx = (px - POND.cx) / (POND.rx + pr * 0.45);
+            var dy = (py - POND.cy) / (POND.ry + pr * 0.45);
+            var ang = Math.atan2(dy, dx);
+            var wob = 1 + Math.sin(ang * 3 + 0.5) * 0.08 + Math.cos(ang * 5 - 0.8) * 0.045;
+            if (Math.hypot(dx, dy) < wob) return true;
+          }
           if (Array.isArray(blueprintZones)) {
             for (var bpi = 0; bpi < blueprintZones.length; bpi++) {
               var bz = blueprintZones[bpi];
@@ -21683,6 +22906,39 @@
 
         // ---- RENDERING HELPERS ----
         function drawPond(nightF) {
+          if (mainPondRemoved) {
+            // Paint seamless natural green turf over the removed pond footprint, then draw any remaining outer ponds
+            ctx.save();
+            ctx.beginPath();
+            for (var gp = 0; gp < pondPoints.length; gp++) {
+              var gpt = pondPoints[gp];
+              if (gp === 0) ctx.moveTo(gpt.x, gpt.y); else ctx.lineTo(gpt.x, gpt.y);
+            }
+            ctx.closePath();
+            var grassGrad = ctx.createRadialGradient(POND.cx, POND.cy, 20, POND.cx, POND.cy, POND.rx + 28);
+            grassGrad.addColorStop(0, nightF > 0.35 ? '#354829' : '#5b7a3c');
+            grassGrad.addColorStop(0.7, nightF > 0.35 ? '#314326' : '#557338');
+            grassGrad.addColorStop(1, 'rgba(85, 115, 56, 0)');
+            ctx.fillStyle = grassGrad;
+            ctx.fill();
+            ctx.restore();
+            for (var opiOnly = 0; opiOnly < outerPonds.length; opiOnly++) {
+              var opdO = outerPonds[opiOnly];
+              ctx.save();
+              ctx.beginPath();
+              ctx.ellipse(opdO.cx, opdO.cy, opdO.rx, opdO.ry, 0, 0, Math.PI * 2);
+              var ogO = ctx.createRadialGradient(opdO.cx, opdO.cy, 12, opdO.cx, opdO.cy, opdO.rx);
+              ogO.addColorStop(0, nightF > 0.3 ? '#1e3c4e' : '#2f6574');
+              ogO.addColorStop(1, nightF > 0.3 ? '#2c4a46' : '#56785e');
+              ctx.fillStyle = ogO;
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(38, 52, 42, 0.5)';
+              ctx.lineWidth = 4;
+              ctx.stroke();
+              ctx.restore();
+            }
+            return;
+          }
           ctx.save();
           // Build organic pond shape path
           ctx.beginPath();
@@ -24141,11 +25397,13 @@
             var cw = contractWorkers[i];
             cw._prevX = cw.x;
             cw._prevY = cw.y;
-            cw.remainingSec = Math.max(0, (cw.remainingSec || 0) - dt);
+            if (!cw.isPermanent) {
+              cw.remainingSec = Math.max(0, (cw.remainingSec || 0) - dt);
+            }
             if (cw.muzzleTimer > 0) cw.muzzleTimer = Math.max(0, cw.muzzleTimer - dt);
             if (cw.fireCd > 0) cw.fireCd = Math.max(0, cw.fireCd - dt);
             if (cw.actionCd > 0) cw.actionCd = Math.max(0, cw.actionCd - dt);
-            if (cw.remainingSec <= 0) {
+            if (!cw.isPermanent && cw.remainingSec <= 0) {
               spawnFloatText(cw.x, cw.y - 16, cw.name + ' বিদায় নিল', '#dfcfa6');
               showAlert('👷 ' + cw.name + '-এর কাজের মেয়াদ শেষ হয়েছে।', '', 2.2);
               contractWorkers.splice(i, 1);
@@ -24301,6 +25559,16 @@
               }
               if (cwZone && cwZone.status !== 'completed') {
                 advanceBlueprintZoneWork(cw, cwZone, dt, true);
+              } else if (cw.isPermanent) {
+                var offPts = [
+                  { x: OFFICE.x + OFFICE.w * 0.5 - 38, y: OFFICE.y + OFFICE.h + 36 },
+                  { x: OFFICE.x + OFFICE.w * 0.5 + 48, y: OFFICE.y + OFFICE.h + 44 },
+                  { x: HOUSE.doorX, y: HOUSE.porchY + HOUSE.porchH + 54 }
+                ];
+                var offGoal = offPts[(cw.patrolIdx || 0) % offPts.length];
+                var dOff = steerEntityTo(cw, offGoal.x, offGoal.y, spd * 0.58, dt);
+                cw.workAnim = dOff > 18 ? 'walk' : 'idle';
+                if (dOff < 20) cw.patrolIdx = ((cw.patrolIdx || 0) + 1) % offPts.length;
               } else {
                 cw.remainingSec = Math.min(cw.remainingSec || 2, 2);
                 cw.workAnim = 'idle';
@@ -24357,7 +25625,7 @@
             isMoving: cwMoving,
             speed: cw._moveSpeed || 108,
             seed: hashNameSeed(cw.id || cw.name || 'cw'),
-            style: 'contractor',
+            style: cw.attireStyle || 'contractor',
             task: cw.task,
             name: cw.name || 'ঠিকা কর্মী',
             workAnim: cw.workAnim || 'idle',
@@ -24368,12 +25636,14 @@
           ctx.save();
           ctx.font = '600 9.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
           ctx.textAlign = 'center';
-          var tagTxt = (cw.taskBn || 'ঠিকা') + ' · ' + Math.ceil(cw.remainingSec || 0) + 'সে';
-          var tw = Math.min(110, ctx.measureText(tagTxt).width + 10);
-          ctx.fillStyle = 'rgba(22, 30, 36, 0.86)';
+          var tagTxt = cw.isPermanent
+            ? ((cw.jobTitle || cw.taskBn || 'বিশেষজ্ঞ') + (cw.salaryDue > 0 ? ' · বকেয়া' : ' · স্থায়ী'))
+            : ((cw.taskBn || 'ঠিকা') + ' · ' + Math.ceil(cw.remainingSec || 0) + 'সে');
+          var tw = Math.min(130, ctx.measureText(tagTxt).width + 10);
+          ctx.fillStyle = cw.isPermanent ? 'rgba(20, 44, 34, 0.9)' : 'rgba(22, 30, 36, 0.86)';
           roundRectPath(ctx, cw.x - tw * 0.5, cw.y - 34, tw, 14, 3);
           ctx.fill();
-          ctx.fillStyle = '#f5de92';
+          ctx.fillStyle = cw.salaryDue > 0 ? '#ff9d8a' : (cw.isPermanent ? '#9bf0c2' : '#f5de92');
           ctx.fillText(tagTxt, cw.x, cw.y - 24);
           ctx.restore();
         }
@@ -24542,6 +25812,7 @@
 
         // ---- VILLAGE STRUCTURES, SETTLERS, CARAVAN & MINIMAP ----
         function drawChiefPlot(cp, isHl) {
+          if (!cp || cp.status === 'removed') return;
           ctx.save();
           if (!cp.buildingType) {
             ctx.fillStyle = 'rgba(130, 114, 78, 0.24)';
@@ -26172,6 +27443,135 @@
                   ctx.lineWidth = 2;
                   ctx.stroke();
                   ctx.restore();
+                } else if (bz.buildKind === 'hospital') {
+                  ctx.save();
+                  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+                  roundRectPath(ctx, bz.x + 6, bz.y + 8, bz.w - 8, bz.h - 8, 6);
+                  ctx.fill();
+                  ctx.fillStyle = '#e7efef';
+                  roundRectPath(ctx, bz.x + 5, bz.y + 8, bz.w - 10, bz.h - 14, 5);
+                  ctx.fill();
+                  ctx.fillStyle = '#2d7c86';
+                  roundRectPath(ctx, bz.x + 2, bz.y + 2, bz.w - 4, Math.max(20, bz.h * 0.34), 5);
+                  ctx.fill();
+                  ctx.strokeStyle = '#1b474d';
+                  ctx.lineWidth = 2;
+                  ctx.stroke();
+                  // Red hospital cross
+                  var hcx = bz.x + bz.w * 0.5, hcy = bz.y + bz.h * 0.54;
+                  ctx.fillStyle = '#d43a32';
+                  ctx.fillRect(hcx - 4, hcy - 12, 8, 24);
+                  ctx.fillRect(hcx - 12, hcy - 4, 24, 8);
+                  ctx.fillStyle = nightF > 0.3 ? '#ffe08a' : '#8ac6d0';
+                  ctx.fillRect(bz.x + 14, bz.y + bz.h * 0.58, 12, 10);
+                  ctx.fillRect(bz.x + bz.w - 26, bz.y + bz.h * 0.58, 12, 10);
+                  ctx.restore();
+                } else if (bz.buildKind === 'school') {
+                  ctx.save();
+                  ctx.fillStyle = 'rgba(0,0,0,0.26)';
+                  roundRectPath(ctx, bz.x + 6, bz.y + 8, bz.w - 8, bz.h - 8, 6);
+                  ctx.fill();
+                  ctx.fillStyle = '#ebd7b0';
+                  roundRectPath(ctx, bz.x + 5, bz.y + 10, bz.w - 10, bz.h - 16, 4);
+                  ctx.fill();
+                  ctx.fillStyle = '#a85232';
+                  roundRectPath(ctx, bz.x + 2, bz.y + 2, bz.w - 4, Math.max(20, bz.h * 0.42), 5);
+                  ctx.fill();
+                  ctx.strokeStyle = '#4e2518';
+                  ctx.lineWidth = 2;
+                  ctx.stroke();
+                  ctx.fillStyle = '#33627a';
+                  ctx.fillRect(bz.x + bz.w * 0.16, bz.y + bz.h * 0.56, 14, 10);
+                  ctx.fillRect(bz.x + bz.w * 0.42, bz.y + bz.h * 0.56, 14, 10);
+                  ctx.fillRect(bz.x + bz.w * 0.68, bz.y + bz.h * 0.56, 14, 10);
+                  ctx.restore();
+                } else if (bz.buildKind === 'factory') {
+                  ctx.save();
+                  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                  roundRectPath(ctx, bz.x + 5, bz.y + 8, bz.w - 6, bz.h - 8, 5);
+                  ctx.fill();
+                  ctx.fillStyle = '#62686d';
+                  roundRectPath(ctx, bz.x + 4, bz.y + 12, bz.w - 8, bz.h - 16, 4);
+                  ctx.fill();
+                  ctx.fillStyle = '#454a4f';
+                  roundRectPath(ctx, bz.x + 2, bz.y + 4, bz.w - 4, Math.max(18, bz.h * 0.38), 3);
+                  ctx.fill();
+                  ctx.strokeStyle = '#25292c';
+                  ctx.lineWidth = 2;
+                  ctx.stroke();
+                  // Chimney stack
+                  ctx.fillStyle = '#8a4332';
+                  ctx.fillRect(bz.x + bz.w - 22, bz.y - 12, 12, 24);
+                  ctx.fillStyle = 'rgba(220,220,220,0.38)';
+                  ctx.beginPath();
+                  ctx.arc(bz.x + bz.w - 16 + Math.sin(time * 2 + i) * 4, bz.y - 18, 7, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.restore();
+                } else if (bz.buildKind === 'palace') {
+                  ctx.save();
+                  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+                  roundRectPath(ctx, bz.x + 6, bz.y + 8, bz.w - 6, bz.h - 6, 8);
+                  ctx.fill();
+                  ctx.fillStyle = '#efe5cb';
+                  roundRectPath(ctx, bz.x + 6, bz.y + 12, bz.w - 12, bz.h - 16, 6);
+                  ctx.fill();
+                  ctx.strokeStyle = '#b98f32';
+                  ctx.lineWidth = 2.4;
+                  ctx.stroke();
+                  // Central golden dome & corner turrets
+                  ctx.fillStyle = '#d4a33a';
+                  ctx.beginPath();
+                  ctx.arc(bz.x + bz.w * 0.5, bz.y + bz.h * 0.44, Math.min(bz.w, bz.h) * 0.24, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = '#9c362f';
+                  ctx.beginPath(); ctx.arc(bz.x + 12, bz.y + 14, 9, 0, Math.PI * 2); ctx.fill();
+                  ctx.beginPath(); ctx.arc(bz.x + bz.w - 12, bz.y + 14, 9, 0, Math.PI * 2); ctx.fill();
+                  ctx.beginPath(); ctx.arc(bz.x + 12, bz.y + bz.h - 12, 9, 0, Math.PI * 2); ctx.fill();
+                  ctx.beginPath(); ctx.arc(bz.x + bz.w - 12, bz.y + bz.h - 12, 9, 0, Math.PI * 2); ctx.fill();
+                  ctx.restore();
+                } else if (bz.buildKind === 'bridge') {
+                  ctx.save();
+                  ctx.fillStyle = '#8b8170';
+                  roundRectPath(ctx, bz.x, bz.y + 4, bz.w, bz.h - 8, 4);
+                  ctx.fill();
+                  ctx.strokeStyle = '#474137';
+                  ctx.lineWidth = 3;
+                  ctx.stroke();
+                  ctx.strokeStyle = '#d6c6a0';
+                  ctx.lineWidth = 2;
+                  ctx.beginPath();
+                  ctx.moveTo(bz.x + 6, bz.y + 8); ctx.lineTo(bz.x + bz.w - 6, bz.y + 8);
+                  ctx.moveTo(bz.x + 6, bz.y + bz.h - 8); ctx.lineTo(bz.x + bz.w - 6, bz.y + bz.h - 8);
+                  ctx.stroke();
+                  ctx.restore();
+                } else if (bz.buildKind === 'market') {
+                  ctx.save();
+                  ctx.fillStyle = '#755c3c';
+                  roundRectPath(ctx, bz.x + 4, bz.y + 6, bz.w - 8, bz.h - 10, 5);
+                  ctx.fill();
+                  ctx.fillStyle = '#c45238';
+                  roundRectPath(ctx, bz.x + 2, bz.y + 2, bz.w - 4, bz.h * 0.45, 5);
+                  ctx.fill();
+                  ctx.fillStyle = '#e7d094';
+                  ctx.fillRect(bz.x + 8, bz.y + 10, bz.w - 16, 6);
+                  ctx.restore();
+                } else if (bz.buildKind === 'mosque') {
+                  ctx.save();
+                  ctx.fillStyle = '#edf1ee';
+                  roundRectPath(ctx, bz.x + 6, bz.y + 10, bz.w - 12, bz.h - 14, 6);
+                  ctx.fill();
+                  ctx.strokeStyle = '#367558';
+                  ctx.lineWidth = 2;
+                  ctx.stroke();
+                  ctx.fillStyle = '#2d8a62';
+                  ctx.beginPath();
+                  ctx.arc(bz.x + bz.w * 0.5, bz.y + bz.h * 0.46, Math.min(bz.w, bz.h) * 0.25, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = '#e7c35e';
+                  ctx.beginPath();
+                  ctx.arc(bz.x + bz.w * 0.5, bz.y + bz.h * 0.46, 4, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.restore();
                 } else if (bz.buildKind === 'custom') {
                   ctx.save();
                   ctx.fillStyle = 'rgba(0,0,0,0.24)';
@@ -26190,18 +27590,29 @@
                 continue;
               }
 
-              // Active / in-progress / waiting_materials dashed blueprint zone
+              // Active / in-progress / waiting_materials dashed blueprint zone (polygon or rectangle)
               var isWait = bz.status === 'waiting_materials';
               var isWork = bz.status === 'in_progress';
               var strokeC = isWait ? '#ff8b74' : (isWork ? '#82e286' : '#f2c968');
               var fillC = isWait ? 'rgba(220, 78, 56, 0.14)' : (isWork ? 'rgba(104, 198, 112, 0.16)' : 'rgba(232, 190, 92, 0.14)');
               ctx.save();
               ctx.fillStyle = fillC;
-              ctx.fillRect(bz.x, bz.y, bz.w, bz.h);
-              ctx.setLineDash([7, 5]);
               ctx.strokeStyle = strokeC;
               ctx.lineWidth = 2.2;
-              ctx.strokeRect(bz.x, bz.y, bz.w, bz.h);
+              ctx.setLineDash([7, 5]);
+              if (Array.isArray(bz.polygon) && bz.polygon.length >= 3) {
+                ctx.beginPath();
+                ctx.moveTo(bz.polygon[0].x, bz.polygon[0].y);
+                for (var pi = 1; pi < bz.polygon.length; pi++) {
+                  ctx.lineTo(bz.polygon[pi].x, bz.polygon[pi].y);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+              } else {
+                ctx.fillRect(bz.x, bz.y, bz.w, bz.h);
+                ctx.strokeRect(bz.x, bz.y, bz.w, bz.h);
+              }
               ctx.setLineDash([]);
 
               // Readable instruction pill above the dashed blueprint rectangle (clamped inside world & viewport)
@@ -26239,7 +27650,62 @@
             }
           }
 
-          // Live drag selection preview
+          // Live custom anchor-point polygon selector overlay
+          if ((blueprintMode || polyActionOpen) && Array.isArray(polyPoints) && polyPoints.length > 0) {
+            var invSc = 1 / Math.max(0.45, (view && view.scale) ? view.scale : 1);
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(polyPoints[0].x, polyPoints[0].y);
+            for (var pIdx = 1; pIdx < polyPoints.length; pIdx++) {
+              ctx.lineTo(polyPoints[pIdx].x, polyPoints[pIdx].y);
+            }
+            if (polyClosed && polyPoints.length >= 3) {
+              ctx.closePath();
+              ctx.fillStyle = 'rgba(130, 226, 134, 0.22)';
+              ctx.fill();
+            } else if (polyPoints.length >= 3) {
+              ctx.fillStyle = 'rgba(242, 201, 104, 0.16)';
+              ctx.fill();
+            }
+            ctx.strokeStyle = polyClosed ? '#82e286' : '#ffe08a';
+            ctx.lineWidth = Math.max(1.8, 2.2 * invSc);
+            ctx.setLineDash([7 * invSc, 5 * invSc]);
+            ctx.stroke();
+
+            // Rubber-band line from last vertex to cursor when placing points
+            if (blueprintMode && !polyClosed && mouse && mouse.active && polyDragIdx < 0) {
+              var lastPt = polyPoints[polyPoints.length - 1];
+              ctx.beginPath();
+              ctx.moveTo(lastPt.x, lastPt.y);
+              ctx.lineTo(mouse.x, mouse.y);
+              ctx.strokeStyle = 'rgba(255, 224, 138, 0.6)';
+              ctx.lineWidth = Math.max(1.2, 1.5 * invSc);
+              ctx.stroke();
+            }
+            ctx.setLineDash([]);
+
+            // Vertex handles (first handle glows emerald when >= 3 points to signal tap-to-close)
+            var hRad = Math.max(6, 7.5 * invSc);
+            for (var hv = 0; hv < polyPoints.length; hv++) {
+              var hp = polyPoints[hv];
+              var isCloseCue = (hv === 0 && polyPoints.length >= 3 && !polyClosed);
+              ctx.fillStyle = isCloseCue ? '#7ae68c' : '#ffe08a';
+              ctx.beginPath();
+              ctx.arc(hp.x, hp.y, isCloseCue ? hRad * 1.25 : hRad, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#182018';
+              ctx.lineWidth = Math.max(1.5, 2 * invSc);
+              ctx.stroke();
+              ctx.fillStyle = '#141a14';
+              ctx.font = '700 ' + Math.round(Math.max(8.5, 9.5 * invSc)) + 'px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(String(hv + 1), hp.x, hp.y + 0.5);
+            }
+            ctx.restore();
+          }
+
+          // Legacy drag preview (fallback if active)
           if (blueprintMode && bpDrag.active) {
             var dx = Math.min(bpDrag.startX, bpDrag.curX);
             var dy = Math.min(bpDrag.startY, bpDrag.curY);
