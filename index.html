@@ -5864,6 +5864,7 @@
           weave: 'তাঁতে কাপড় বোনা',
           repair: 'ভবন ও প্রহরা মেরামত',
           guard: 'সীমানা ও খামার পাহারা',
+          night_guard: 'রাতের পাহারা (নাইট গার্ড)',
           patrol: 'গ্রাম টহল দেওয়া',
           heal_citizens: 'রোগীর চিকিৎসা ও সেবা',
           store_goods: 'গুদামে মাল জমা দেওয়া',
@@ -6245,6 +6246,10 @@
 
         var blueprintMode = false;
         var blueprintZones = [];
+        var NIGHT_GUARD_SHIFT_BONUS = 10;
+        var NIGHT_GUARD_DAY_REST_SEC = 35;
+        var nightGuardZones = [];
+        var nightGuardZoneSeq = 1;
         var blueprintSeq = 1;
         var bpDrag = { active: false, startX: 0, startY: 0, curX: 0, curY: 0, touchId: null };
         var canvasTapStart = { active: false, sx: 0, sy: 0, wx: 0, wy: 0, touchId: null };
@@ -6489,6 +6494,7 @@
             '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px;">' +
               '<button class="tp-action-btn primary" id="pamBuildBtn" type="button">📐 এখানে নকশা / নির্মাণ দিন</button>' +
               '<button class="tp-action-btn" id="pamToFarmBtn" type="button">🌾 চাষের জমি বানান</button>' +
+              '<button class="tp-action-btn" id="pamNightGuardBtn" type="button">🌙 রাতের পাহারা জোন</button>' +
             '</div>';
 
           var totalHits = hits.houses.length + hits.ponds.length + hits.farms.length + hits.zones.length + hits.villagers.length;
@@ -6554,6 +6560,15 @@
               ensureAudio();
               var created = addFarmPlotFromRect(bounds);
               if (created) closePolygonActionModal(false);
+            });
+          }
+          var ngZoneBtn = document.getElementById('pamNightGuardBtn');
+          if (ngZoneBtn) {
+            ngZoneBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              ensureAudio();
+              var gz = createNightGuardZoneFromPolygon(snapshotPoly, bounds, hits);
+              if (gz) closePolygonActionModal(false);
             });
           }
           var redrawBtn = document.getElementById('pamRedrawBtn');
@@ -8599,9 +8614,315 @@
           }
           st.orderActionCd = isFiniteNum(st.orderActionCd) ? st.orderActionCd : 0;
           st.assemblyAttending = !!st.assemblyAttending;
+          st.nightGuard = !!st.nightGuard;
+          st.nightGuardRestTimer = isFiniteNum(st.nightGuardRestTimer) ? Math.max(0, st.nightGuardRestTimer) : 0;
+          st.nightGuardRetreat = !!st.nightGuardRetreat;
+          st.nightGuardAlertCd = isFiniteNum(st.nightGuardAlertCd) ? Math.max(0, st.nightGuardAlertCd) : 0;
+          if (!st.nightGuardPost || !isFiniteNum(st.nightGuardPost.x) || !isFiniteNum(st.nightGuardPost.y)) {
+            st.nightGuardPost = null;
+          }
           st.housingStatus = computeHousingStatus(st);
           st.taxStatus = computeTaxStatus(st);
           return st;
+        }
+
+        // ---- NIGHT GUARD OVERRIDE HELPERS ----
+        function isNightGuardActive(ent) {
+          if (!ent) return false;
+          return !!(ent.nightGuard || ent.assignedTask === 'night_guard');
+        }
+
+        function countActiveNightGuards() {
+          var cnt = 0;
+          for (var si = 0; si < settlers.length; si++) {
+            if (settlers[si] && isNightGuardActive(settlers[si])) cnt++;
+          }
+          for (var wi = 0; wi < workers.length; wi++) {
+            if (workers[wi] && isNightGuardActive(workers[wi])) cnt++;
+          }
+          return cnt;
+        }
+
+        function isHouseholdNightGuard(cp) {
+          if (!cp) return false;
+          var res = getHouseResidents(cp);
+          if (!res || res.length === 0) return false;
+          for (var i = 0; i < res.length; i++) {
+            if (!isNightGuardActive(res[i].ref)) return false;
+          }
+          return true;
+        }
+
+        function setEntityNightGuard(ent, enabled, postObj) {
+          if (!ent) return false;
+          var on = !!enabled;
+          ent.nightGuard = on;
+          if (on) {
+            if (postObj && isFiniteNum(postObj.x) && isFiniteNum(postObj.y)) {
+              ent.nightGuardPost = {
+                x: clamp(postObj.x, 60, WORLD_W - 60),
+                y: clamp(postObj.y, 60, WORLD_H - 60),
+                zoneId: postObj.zoneId ? String(postObj.zoneId) : '',
+                label: postObj.label ? String(postObj.label).slice(0, 28) : 'পাহারা পোস্ট'
+              };
+            }
+            if (isNight) {
+              ent.curfewIndoors = false;
+              ent.curfewWalkTimer = 0;
+            }
+            ent.nightGuardRetreat = false;
+            if (!Array.isArray(ent.memory)) ent.memory = [];
+            ent.memory.unshift('দিন ' + dayNum + ': রাতের পাহারা (Night Guard) দায়িত্ব শুরু।');
+            if (ent.memory.length > 5) ent.memory.length = 5;
+            ent.chatBubble = 'জি! রাতে পাহারা দেব';
+            ent.chatBubbleTimer = 2.6;
+          } else {
+            ent.nightGuardPost = null;
+            ent.nightGuardRestTimer = 0;
+            ent.nightGuardRetreat = false;
+            if (ent.assignedTask === 'night_guard') {
+              ent.assignedTask = '';
+              ent.customOrderBn = '';
+              ent.orderTimer = 0;
+            }
+            if (!Array.isArray(ent.memory)) ent.memory = [];
+            ent.memory.unshift('দিন ' + dayNum + ': রাতের পাহারা থেকে অব্যাহতি।');
+            if (ent.memory.length > 5) ent.memory.length = 5;
+            ent.chatBubble = 'রাতের পাহারা বন্ধ';
+            ent.chatBubbleTimer = 2.2;
+          }
+          return true;
+        }
+
+        function setHouseholdNightGuard(plotId, enabled, postObj) {
+          var cp = chiefPlots[plotId];
+          if (!cp) return 0;
+          ensurePlotHouseIdentity(cp, null);
+          var res = getHouseResidents(cp);
+          var count = 0;
+          var anchor = postObj || { x: cp.x + cp.w * 0.5, y: cp.y + cp.h + 26, label: (cp.houseName || 'বাড়ি') + ' প্রাঙ্গণ' };
+          for (var i = 0; i < res.length; i++) {
+            if (res[i] && res[i].ref) {
+              setEntityNightGuard(res[i].ref, enabled, anchor);
+              count++;
+            }
+          }
+          if (count > 0) {
+            showAlert(enabled
+              ? ('🌙 "' + (cp.houseName || 'পরিবার') + '"-এর ' + count + ' জন সদস্যকে রাতের পাহারায় নিযুক্ত করা হয়েছে!')
+              : ('"' + (cp.houseName || 'পরিবার') + '"-কে রাতের পাহারা থেকে অব্যাহতি দেওয়া হয়েছে।'), enabled ? 'good' : '', 2.8);
+            addDiaryLog('defense', (enabled ? 'রাতের পাহারা চালু: ' : 'রাতের পাহারা বন্ধ: ') + (cp.houseName || 'পরিবার') + ' (' + count + ' জন)');
+            lastHouseInspectKey = '';
+            lastChiefKey = '';
+            saveProgress();
+            syncHud();
+          }
+          return count;
+        }
+
+        function findNightGuardZoneById(zoneId) {
+          if (!zoneId || !Array.isArray(nightGuardZones)) return null;
+          for (var i = 0; i < nightGuardZones.length; i++) {
+            if (nightGuardZones[i] && nightGuardZones[i].id === zoneId) return nightGuardZones[i];
+          }
+          return null;
+        }
+
+        function createNightGuardZoneFromPolygon(poly, bounds, hits) {
+          if (!Array.isArray(poly) || poly.length < 3 || !bounds) return null;
+          var gid = 'ngz_' + (nightGuardZoneSeq++);
+          var cx = bounds.x + bounds.w * 0.5;
+          var cy = bounds.y + bounds.h * 0.5;
+          var cleanPts = poly.map(function (p) { return { x: Math.round(p.x), y: Math.round(p.y) }; });
+          var zObj = {
+            id: gid,
+            label: '🌙 পাহারা জোন #' + (nightGuardZoneSeq - 1),
+            points: cleanPts,
+            cx: Math.round(cx),
+            cy: Math.round(cy),
+            w: Math.round(bounds.w),
+            h: Math.round(bounds.h),
+            createdDay: dayNum
+          };
+          nightGuardZones.push(zObj);
+          var postObj = { x: zObj.cx, y: zObj.cy, zoneId: gid, label: zObj.label };
+          var assigned = 0;
+          if (hits && Array.isArray(hits.villagers)) {
+            for (var vi = 0; vi < hits.villagers.length; vi++) {
+              var vh = hits.villagers[vi];
+              var foundV = null;
+              if (vh.kind === 'settler') {
+                for (var si = 0; si < settlers.length; si++) if (settlers[si] && settlers[si].id === vh.id) { foundV = settlers[si]; break; }
+              } else if (vh.kind === 'worker') {
+                for (var wi = 0; wi < workers.length; wi++) if (workers[wi] && workers[wi].id === vh.id) { foundV = workers[wi]; break; }
+              }
+              if (foundV) { setEntityNightGuard(foundV, true, postObj); assigned++; }
+            }
+          }
+          if (hits && Array.isArray(hits.houses)) {
+            for (var hi = 0; hi < hits.houses.length; hi++) {
+              assigned += setHouseholdNightGuard(hits.houses[hi].plotId, true, postObj);
+            }
+          }
+          // If no villagers were inside the polygon, assign up to 2 idle/first villagers to guard it
+          if (assigned === 0 && settlers.length > 0) {
+            for (var ai = 0; ai < settlers.length && assigned < 2; ai++) {
+              if (settlers[ai] && !settlers[ai].inHospital && !isNightGuardActive(settlers[ai])) {
+                setEntityNightGuard(settlers[ai], true, postObj);
+                assigned++;
+              }
+            }
+          }
+          showAlert('🌙 "' + zObj.label + '" তৈরি হয়েছে (' + assigned + ' জন প্রহরী নিযুক্ত)!', 'good', 3.2);
+          addDiaryLog('defense', 'রাতের পাহারা জোন তৈরি: ' + zObj.label + ' (' + assigned + ' জন)');
+          lastChiefKey = '';
+          saveProgress();
+          syncHud();
+          return zObj;
+        }
+
+        function getNightGuardPatrolPoints(ent, fallbackPts) {
+          if (ent && ent.nightGuardPost) {
+            var gz = ent.nightGuardPost.zoneId ? findNightGuardZoneById(ent.nightGuardPost.zoneId) : null;
+            if (gz && Array.isArray(gz.points) && gz.points.length >= 3) {
+              return gz.points;
+            }
+            var px = ent.nightGuardPost.x, py = ent.nightGuardPost.y;
+            return [
+              { x: clamp(px - 58, 60, WORLD_W - 60), y: clamp(py - 44, 60, WORLD_H - 60) },
+              { x: clamp(px + 58, 60, WORLD_W - 60), y: clamp(py - 44, 60, WORLD_H - 60) },
+              { x: clamp(px + 58, 60, WORLD_W - 60), y: clamp(py + 44, 60, WORLD_H - 60) },
+              { x: clamp(px - 58, 60, WORLD_W - 60), y: clamp(py + 44, 60, WORLD_H - 60) }
+            ];
+          }
+          return Array.isArray(fallbackPts) && fallbackPts.length ? fallbackPts : [{ x: HOUSE.doorX, y: HOUSE.doorY + 90 }];
+        }
+
+        function alertDefensesFromNightGuard(ent, zombie) {
+          if (!ent || !zombie) return 0;
+          var alerted = 0;
+          var alertRange = 460;
+          // Orient nearby placed turrets toward the detected threat and prime fire cooldown
+          if (Array.isArray(turretSlots)) {
+            for (var ti = 0; ti < turretSlots.length; ti++) {
+              var sl = turretSlots[ti];
+              if (!sl || !sl.turret || sl.turret.ruined || sl.turret.autoFire === false) continue;
+              if (dist(sl.x, sl.y, zombie.x, zombie.y) <= alertRange) {
+                sl.turret.angle = Math.atan2(zombie.y - sl.y, zombie.x - sl.x);
+                sl.turret.fireCd = Math.min(sl.turret.fireCd || 0, 0.08);
+                alerted++;
+              }
+            }
+          }
+          // Prime watchtowers and auto_gun blueprint watchtowers
+          if (Array.isArray(WATCHTOWER_COORDS)) {
+            for (var wi = 0; wi < Math.min(surroundings.watchtower || 0, WATCHTOWER_COORDS.length); wi++) {
+              var wt = WATCHTOWER_COORDS[wi];
+              if (wt && dist(wt.x, wt.y, zombie.x, zombie.y) <= alertRange) {
+                wt.angle = Math.atan2(zombie.y - wt.y, zombie.x - wt.x);
+                watchtowerFireCds[wi] = Math.min(watchtowerFireCds[wi] || 0, 0.1);
+                alerted++;
+              }
+            }
+          }
+          if (Array.isArray(blueprintZones)) {
+            for (var bi = 0; bi < blueprintZones.length; bi++) {
+              var bz = blueprintZones[bi];
+              if (bz && bz.status === 'completed' && bz.buildKind === 'watchtower' && bz.specialization === 'auto_gun' && !bz.ruined && bz.autoFire !== false) {
+                if (dist(bz.x + bz.w * 0.5, bz.y + bz.h * 0.5, zombie.x, zombie.y) <= alertRange) {
+                  bz._fireCd = Math.min(bz._fireCd || 0, 0.1);
+                  alerted++;
+                }
+              }
+            }
+          }
+          if ((ent.nightGuardAlertCd || 0) <= 0) {
+            ent.nightGuardAlertCd = 8.0;
+            spawnFloatText(ent.x, ent.y - 34, alerted > 0 ? '🚨 সতর্কবার্তা! টারেট সক্রিয়' : '🚨 জম্বি শনাক্ত!', '#ffd87a');
+            playNoiseBurst(0.055, 1180, 1.4, 0.05);
+          }
+          return alerted;
+        }
+
+        function runNightGuardDuty(ent, dt, isWorker, fallbackPts) {
+          if (!ent || !isNightGuardActive(ent) || ent.inHospital) return false;
+          if (ent.nightGuardAlertCd > 0) ent.nightGuardAlertCd = Math.max(0, ent.nightGuardAlertCd - dt);
+          var maxHp = ent.maxHp || 100;
+          var hpRatio = (ent.hp || maxHp) / Math.max(1, maxHp);
+
+          // DAYTIME RECOVERY (unless urgent non-guard task assigned)
+          if (!isNight) {
+            ent.nightGuardRetreat = false;
+            if ((ent.nightGuardRestTimer || 0) > 0 && (!ent.assignedTask || ent.assignedTask === 'night_guard' || ent.assignedTask === 'rest')) {
+              ent.nightGuardRestTimer = Math.max(0, ent.nightGuardRestTimer - dt);
+              var restHome = isWorker ? { x: HOUSE.doorX, y: HOUSE.doorY + 26 } : getCitizenHomeDoor(ent);
+              var dr = steerEntityTo(ent, restHome.x, restHome.y, 76, dt);
+              ent.workAnim = dr > 24 ? 'walk' : 'idle';
+              ent.hp = Math.min(maxHp, (ent.hp || maxHp) + dt * 3.0);
+              return true;
+            }
+            return false;
+          }
+
+          // NIGHTTIME: override curfew!
+          ent.curfewIndoors = false;
+          ent.curfewWalkTimer = 0;
+          ent._recoveryDoorTarget = null;
+
+          // Safe low-HP retreat fallback
+          if (hpRatio <= 0.32) ent.nightGuardRetreat = true;
+          else if (ent.nightGuardRetreat && hpRatio >= 0.65) ent.nightGuardRetreat = false;
+
+          if (ent.nightGuardRetreat) {
+            var safePos = isWorker ? { x: HOUSE.doorX, y: HOUSE.doorY + 24 } : getCitizenHomeDoor(ent);
+            var ds = steerEntityTo(ent, safePos.x, safePos.y, 126, dt);
+            ent.workAnim = ds > 22 ? 'walk' : 'idle';
+            if (ds < 42) {
+              ent.hp = Math.min(maxHp, (ent.hp || maxHp) + dt * 4.5);
+            }
+            return true;
+          }
+
+          // Detect nearby zombies/raiders & alert defenses
+          var gRange = 315 + (surroundings.lanterns || 0) * 18;
+          var bestZ = null, bestD = gRange;
+          for (var zi = 0; zi < zombies.length; zi++) {
+            var zd = dist(ent.x, ent.y, zombies[zi].x, zombies[zi].y);
+            if (zd < bestD) { bestD = zd; bestZ = zombies[zi]; }
+          }
+          if (bestZ) {
+            alertDefensesFromNightGuard(ent, bestZ);
+            ent.workAnim = 'patrol';
+            ent.angle = Math.atan2(bestZ.y - ent.y, bestZ.x - ent.x);
+            if (bestD > 135) {
+              steerEntityTo(ent, bestZ.x, bestZ.y, 112, dt);
+            }
+            if ((ent.fireCd || 0) <= 0) {
+              ent.fireCd = isWorker ? 0.56 : 0.66;
+              ent.muzzleTimer = 0.06;
+              var mx = ent.x + Math.cos(ent.angle) * 16;
+              var my = ent.y + Math.sin(ent.angle) * 16;
+              bullets.push({
+                x: mx, y: my, prevX: mx, prevY: my,
+                vx: Math.cos(ent.angle) * 690,
+                vy: Math.sin(ent.angle) * 690,
+                damage: (isWorker ? 16 : 14) + villageDefenseBonus * 4,
+                life: 0.52, fromTurret: true
+              });
+              playNoiseBurst(0.05, 920, 1.15, 0.045);
+            }
+            return true;
+          }
+
+          // Patrol assigned guard post / polygon perimeter
+          var pPts = getNightGuardPatrolPoints(ent, fallbackPts);
+          var wp = pPts[(ent.patrolIdx || 0) % pPts.length];
+          ent.workAnim = 'patrol';
+          var dWp = steerEntityTo(ent, wp.x, wp.y, 98, dt);
+          if (dWp < 26) {
+            ent.patrolIdx = ((ent.patrolIdx || 0) + 1) % pPts.length;
+          }
+          return true;
         }
 
         function getCitizenCurrentTaskBn(st) {
@@ -8610,6 +8931,8 @@
             return st.customOrderBn || TASK_LABELS_BN[st.assignedTask] || 'আদেশ পালন';
           }
           if (st.inHospital) return 'হাসপাতালে চিকিৎসাধীন';
+          if (isNight && isNightGuardActive(st)) return st.nightGuardRetreat ? 'নিরাপদ আশ্রয়ে (HP কম)' : 'রাতের পাহারায় (সক্রিয়)';
+          if (!isNight && isNightGuardActive(st) && (st.nightGuardRestTimer || 0) > 0) return 'বিশ্রাম (রাতের প্রহরা শেষে)';
           if (st.curfewIndoors) return 'রাতে ঘরে নিরাপদ আশ্রয়ে';
           if (st.role === 'farmer') return 'মাঠে চাষ ও সেচ কাজ';
           if (st.role === 'weaver') return 'তাঁতঘরে বুনন ও গুদামে নেওয়া';
@@ -10271,7 +10594,7 @@
 
         function executeCitizenActions(actionsList, defaultCid, hintText) {
           if (!Array.isArray(actionsList) || actionsList.length === 0) return 0;
-          var validTasks = ['farm', 'plow', 'chop_wood', 'fish', 'weave', 'repair', 'guard', 'patrol', 'heal_citizens', 'store_goods', 'sell_stall', 'drain_canal', 'gather_office', 'follow_chief', 'rest', 'build_zone', 'custom'];
+          var validTasks = ['farm', 'plow', 'chop_wood', 'fish', 'weave', 'repair', 'guard', 'night_guard', 'patrol', 'heal_citizens', 'store_goods', 'sell_stall', 'drain_canal', 'gather_office', 'follow_chief', 'rest', 'build_zone', 'custom'];
           var affectedMap = {};
           var affectedCount = 0;
 
@@ -10373,7 +10696,7 @@
 
         var VALID_AI_TASKS = {
           farm: true, plow: true, chop_wood: true, fish: true, weave: true, repair: true,
-          guard: true, patrol: true, heal_citizens: true, store_goods: true, sell_stall: true,
+          guard: true, night_guard: true, patrol: true, heal_citizens: true, store_goods: true, sell_stall: true,
           drain_canal: true, dig_canal: true, gather_office: true, follow_chief: true, rest: true, build_zone: true, custom: true
         };
         var VALID_AI_CMD_TYPES = {
@@ -10943,22 +11266,50 @@
           }
 
           if (chatQuickDispatchEl) {
-            if (!isAssembly && summonedPlotUi) {
-              var qTasks = [
-                { task: 'farm', label: 'খামার' },
-                { task: 'fish', label: 'মাছ ধরা' },
-                { task: 'chop_wood', label: 'কাঠ কাটা' },
-                { task: 'dig_canal', label: 'নালা খনন' },
-                { task: 'repair', label: 'মেরামত' },
-                { task: 'guard', label: 'পাহারা' },
-                { task: 'heal_citizens', label: 'চিকিৎসা' }
-              ];
+            if (!isAssembly) {
               var qHtml = '';
-              for (var qti = 0; qti < qTasks.length; qti++) {
-                qHtml += '<button class="tp-action-btn chat-qd-btn" data-task="' + qTasks[qti].task + '" type="button">' + qTasks[qti].label + '</button>';
+              var chatEnt = found.ref;
+              var entNgOn = isNightGuardActive(chatEnt);
+              qHtml += '<button class="tp-action-btn' + (entNgOn ? ' primary' : '') + ' chat-ng-toggle-btn" type="button">' + (entNgOn ? '🌙 রাতের পাহারা: চালু' : '🌙 রাতের পাহারা দিন') + '</button>';
+              if (summonedPlotUi) {
+                var hhNgOn = isHouseholdNightGuard(summonedPlotUi);
+                qHtml += '<button class="tp-action-btn' + (hhNgOn ? ' primary' : '') + ' chat-hh-ng-btn" type="button">' + (hhNgOn ? '🌙 পরিবার পাহারা: চালু' : '🌙 পুরো পরিবার রাতের পাহারা') + '</button>';
+                var qTasks = [
+                  { task: 'farm', label: 'খামার' },
+                  { task: 'fish', label: 'মাছ ধরা' },
+                  { task: 'chop_wood', label: 'কাঠ কাটা' },
+                  { task: 'dig_canal', label: 'নালা খনন' },
+                  { task: 'repair', label: 'মেরামত' },
+                  { task: 'guard', label: 'পাহারা' },
+                  { task: 'heal_citizens', label: 'চিকিৎসা' }
+                ];
+                for (var qti = 0; qti < qTasks.length; qti++) {
+                  qHtml += '<button class="tp-action-btn chat-qd-btn" data-task="' + qTasks[qti].task + '" type="button">' + qTasks[qti].label + '</button>';
+                }
               }
               chatQuickDispatchEl.innerHTML = qHtml;
               chatQuickDispatchEl.classList.remove('hidden');
+              var ngToggleBtn = chatQuickDispatchEl.querySelector('.chat-ng-toggle-btn');
+              if (ngToggleBtn) {
+                ngToggleBtn.addEventListener('click', function () {
+                  ensureAudio();
+                  var nextOn = !isNightGuardActive(chatEnt);
+                  var ngPost = summonedPlotUi ? { x: summonedPlotUi.x + summonedPlotUi.w * 0.5, y: summonedPlotUi.y + summonedPlotUi.h + 26, label: (summonedPlotUi.houseName || 'বাড়ি') + ' প্রাঙ্গণ' } : null;
+                  setEntityNightGuard(chatEnt, nextOn, ngPost);
+                  showAlert(nextOn ? ('🌙 ' + (chatEnt.name || 'গ্রামবাসী') + ' এখন রাতের পাহারায় নিযুক্ত!') : ((chatEnt.name || 'গ্রামবাসী') + ' রাতের পাহারা থেকে অব্যাহতি পেয়েছেন।'), nextOn ? 'good' : '', 2.6);
+                  saveProgress();
+                  renderChatPanel();
+                });
+              }
+              var hhNgBtn = chatQuickDispatchEl.querySelector('.chat-hh-ng-btn');
+              if (hhNgBtn && summonedPlotUi) {
+                hhNgBtn.addEventListener('click', function () {
+                  ensureAudio();
+                  var nextHh = !isHouseholdNightGuard(summonedPlotUi);
+                  setHouseholdNightGuard(summonedPlotUi.id, nextHh);
+                  renderChatPanel();
+                });
+              }
               var qdBtns = chatQuickDispatchEl.querySelectorAll('.chat-qd-btn');
               for (var qbi = 0; qbi < qdBtns.length; qbi++) {
                 qdBtns[qbi].addEventListener('click', function () {
@@ -12320,6 +12671,8 @@
           payrollMissed = 0;
           nextPayrollDay = 7;
           lastEconomyCycleDay = 0;
+          nightGuardZones = [];
+          nightGuardZoneSeq = 1;
           diaryLogs = [];
           foreignOrders = [];
           foreignTradeHistory = [];
@@ -12520,6 +12873,8 @@
             payrollCycleDays: (payrollCycleDays === 7 ? 7 : 1),
             lastJobPayrollDay: Math.max(0, Math.floor(lastJobPayrollDay || 0)),
             lastEconomyCycleDay: lastEconomyCycleDay,
+            nightGuardZoneSeq: nightGuardZoneSeq,
+            nightGuardZones: Array.isArray(nightGuardZones) ? nightGuardZones.slice(0, 20) : [],
             diaryLogs: diaryLogs.slice(0, 18),
             foreignOrderSeq: foreignOrderSeq,
             foreignOrders: foreignOrders.slice(0, 12),
@@ -12593,6 +12948,10 @@
                 orderTimer: st.orderTimer || 0,
                 orderTargetPos: st.orderTargetPos || null,
                 assemblyAttending: !!st.assemblyAttending,
+                nightGuard: !!st.nightGuard,
+                nightGuardPost: st.nightGuardPost || null,
+                nightGuardRestTimer: isFiniteNum(st.nightGuardRestTimer) ? Math.max(0, st.nightGuardRestTimer) : 0,
+                nightGuardRetreat: !!st.nightGuardRetreat,
                 hunger: isFiniteNum(st.hunger) ? st.hunger : 100,
                 stamina: isFiniteNum(st.stamina) ? st.stamina : 100,
                 missedMeals: st.missedMeals || 0,
@@ -12674,6 +13033,10 @@
                 orderTimer: w.orderTimer || 0,
                 orderTargetPos: w.orderTargetPos || null,
                 assemblyAttending: !!w.assemblyAttending,
+                nightGuard: !!w.nightGuard,
+                nightGuardPost: w.nightGuardPost || null,
+                nightGuardRestTimer: isFiniteNum(w.nightGuardRestTimer) ? Math.max(0, w.nightGuardRestTimer) : 0,
+                nightGuardRetreat: !!w.nightGuardRetreat,
                 inHospital: !!w.inHospital, hospitalTimer: w.hospitalTimer || 0,
                 hospitalStayRemainingMs: isFiniteNum(w.hospitalStayRemainingMs) ? Math.max(0, w.hospitalStayRemainingMs) : (w.inHospital ? MIN_HOSPITAL_STAY_MS : 0)
               };
@@ -12871,6 +13234,24 @@
             payrollCycleDays = d.payrollCycleDays === 7 ? 7 : 1;
             lastJobPayrollDay = Math.max(0, Math.floor(isFiniteNum(d.lastJobPayrollDay) ? d.lastJobPayrollDay : 0));
             lastEconomyCycleDay = Math.max(0, Math.floor(isFiniteNum(d.lastEconomyCycleDay) ? d.lastEconomyCycleDay : 0));
+            nightGuardZoneSeq = Math.max(1, Math.floor(isFiniteNum(d.nightGuardZoneSeq) ? d.nightGuardZoneSeq : 1));
+            nightGuardZones = [];
+            if (Array.isArray(d.nightGuardZones)) {
+              for (var ngi = 0; ngi < Math.min(20, d.nightGuardZones.length); ngi++) {
+                var gzd = d.nightGuardZones[ngi];
+                if (!gzd || !Array.isArray(gzd.points) || gzd.points.length < 3) continue;
+                nightGuardZones.push({
+                  id: typeof gzd.id === 'string' && gzd.id ? gzd.id : ('ngz_' + (nightGuardZoneSeq++)),
+                  label: typeof gzd.label === 'string' ? gzd.label : '🌙 পাহারা জোন',
+                  points: gzd.points.map(function (pt) { return { x: clamp(isFiniteNum(pt.x) ? pt.x : 400, 40, WORLD_W - 40), y: clamp(isFiniteNum(pt.y) ? pt.y : 400, 40, WORLD_H - 40) }; }),
+                  cx: isFiniteNum(gzd.cx) ? clamp(gzd.cx, 40, WORLD_W - 40) : 400,
+                  cy: isFiniteNum(gzd.cy) ? clamp(gzd.cy, 40, WORLD_H - 40) : 400,
+                  w: isFiniteNum(gzd.w) ? Math.max(40, gzd.w) : 120,
+                  h: isFiniteNum(gzd.h) ? Math.max(40, gzd.h) : 120,
+                  createdDay: isFiniteNum(gzd.createdDay) ? gzd.createdDay : dayNum
+                });
+              }
+            }
             diaryLogs = Array.isArray(d.diaryLogs) ? d.diaryLogs.slice(0, 18).filter(function (l) { return l && typeof l.text === 'string'; }) : [];
             foreignOrderSeq = Math.max(1, Math.floor(isFiniteNum(d.foreignOrderSeq) ? d.foreignOrderSeq : 1));
             foreignOrders = Array.isArray(d.foreignOrders) ? d.foreignOrders.slice(0, 12).filter(function (o) { return o && typeof o.itemKey === 'string'; }) : [];
@@ -13243,6 +13624,10 @@
                   orderTimer: isFiniteNum(stD.orderTimer) ? Math.max(0, stD.orderTimer) : 0,
                   orderTargetPos: (stD.orderTargetPos && isFiniteNum(stD.orderTargetPos.x) && isFiniteNum(stD.orderTargetPos.y)) ? { x: stD.orderTargetPos.x, y: stD.orderTargetPos.y } : null,
                   assemblyAttending: !!stD.assemblyAttending,
+                  nightGuard: !!stD.nightGuard,
+                  nightGuardPost: (stD.nightGuardPost && isFiniteNum(stD.nightGuardPost.x) && isFiniteNum(stD.nightGuardPost.y)) ? stD.nightGuardPost : null,
+                  nightGuardRestTimer: isFiniteNum(stD.nightGuardRestTimer) ? Math.max(0, stD.nightGuardRestTimer) : 0,
+                  nightGuardRetreat: !!stD.nightGuardRetreat,
                   infected: !!stD.infected,
                   inHospital: !!stD.inHospital,
                   hospitalTimer: isFiniteNum(stD.hospitalTimer) ? Math.max(0, stD.hospitalTimer) : 0,
@@ -13329,6 +13714,10 @@
                   nw.orderTimer = isFiniteNum(wd.orderTimer) ? Math.max(0, wd.orderTimer) : 0;
                   nw.orderTargetPos = (wd.orderTargetPos && isFiniteNum(wd.orderTargetPos.x) && isFiniteNum(wd.orderTargetPos.y)) ? { x: wd.orderTargetPos.x, y: wd.orderTargetPos.y } : null;
                   nw.assemblyAttending = !!wd.assemblyAttending;
+                  nw.nightGuard = !!wd.nightGuard;
+                  nw.nightGuardPost = (wd.nightGuardPost && isFiniteNum(wd.nightGuardPost.x) && isFiniteNum(wd.nightGuardPost.y)) ? wd.nightGuardPost : null;
+                  nw.nightGuardRestTimer = isFiniteNum(wd.nightGuardRestTimer) ? Math.max(0, wd.nightGuardRestTimer) : 0;
+                  nw.nightGuardRetreat = !!wd.nightGuardRetreat;
                   if (isFiniteNum(wd.hp)) nw.hp = clamp(wd.hp, 1, nw.maxHp);
                   if (wd.inHospital) {
                     nw.inHospital = true;
@@ -16350,8 +16739,14 @@
 
         function dispatchHouseTask(plotId, task, noteBn) {
           var cp = chiefPlots[plotId];
-          if (!cp) return;
+          if (!cp) return 0;
           ensurePlotHouseIdentity(cp, null);
+          if (task === 'night_guard') {
+            var ngOn = !isHouseholdNightGuard(cp);
+            var ngCnt = setHouseholdNightGuard(plotId, ngOn);
+            renderHouseInspectCard();
+            return ngCnt;
+          }
           var count = executeCitizenActions([{
             target: cp.houseId || cp.houseName,
             houseId: cp.houseId,
@@ -16366,6 +16761,7 @@
           } else {
             showAlert('"' + cp.houseName + '" বাড়ির কোনো সদস্য এখন কাজের জন্য বাইরে নেই।', '', 2.6);
           }
+          return count;
         }
 
         function renderHouseInspectCard() {
@@ -16398,7 +16794,8 @@
           if (hiCountEl) hiCountEl.textContent = 'সদস্য: ' + totalRes;
           var headTask = head ? getCitizenCurrentTaskBn(head) : 'ঘরে অবস্থান';
           var hpPct = Math.round((cp.hp / Math.max(1, cp.maxHp)) * 100);
-          var hiKey = [cp.id, cp.houseId, cp.houseName, totalRes, Math.ceil(cp.hp), cp.maxHp, headTask, famChips].join('|');
+          var hhNgActive = isHouseholdNightGuard(cp);
+          var hiKey = [cp.id, cp.houseId, cp.houseName, totalRes, Math.ceil(cp.hp), cp.maxHp, headTask, hhNgActive ? 1 : 0, famChips].join('|');
           if (hiKey === lastHouseInspectKey && hiBodyEl.innerHTML !== '') return;
           lastHouseInspectKey = hiKey;
           var cmdBtns = [
@@ -16407,13 +16804,15 @@
             { task: 'chop_wood', label: 'কাঠ কাটা' },
             { task: 'repair', label: 'মেরামত' },
             { task: 'guard', label: 'পাহারা' },
+            { task: 'night_guard', label: hhNgActive ? '🌙 রাতের পাহারা: চালু' : '🌙 রাতের পাহারা' },
             { task: 'heal_citizens', label: 'চিকিৎসা' },
             { task: 'dig_canal', label: 'নালা খনন' },
             { task: 'gather_office', label: 'অফিস সভা' }
           ];
           var cmdHtml = '';
           for (var cb = 0; cb < cmdBtns.length; cb++) {
-            cmdHtml += '<button class="tp-action-btn hi-cmd-btn" data-task="' + cmdBtns[cb].task + '" type="button">' + cmdBtns[cb].label + '</button>';
+            var isNgActiveBtn = cmdBtns[cb].task === 'night_guard' && hhNgActive;
+            cmdHtml += '<button class="tp-action-btn' + (isNgActiveBtn ? ' primary' : '') + ' hi-cmd-btn" data-task="' + cmdBtns[cb].task + '" type="button">' + cmdBtns[cb].label + '</button>';
           }
           hiBodyEl.innerHTML =
             '<div class="wc-desc" style="margin-bottom:6px;">জমি: <strong>' + escapeHtml(cp.name) + '</strong> · আইডি: <span class="tabular">' + escapeHtml(cp.houseId) + '</span> · মজবুতি: ' + Math.ceil(cp.hp) + '/' + cp.maxHp + ' (' + hpPct + '%)<br>বর্তমান কাজ: <strong>' + escapeHtml(headTask) + '</strong> · স্থায়ী ভাড়াটিয়া (+' + cp.rentAmt + '/দিন)</div>' +
@@ -17351,20 +17750,28 @@
           var list = [];
           for (var si = 0; si < settlers.length; si++) {
             var st = settlers[si];
-            if (st && st.jobTitle && (st.salary || 0) > 0) {
-              list.push({ kind: 'settler', ref: st, id: st.id, name: st.name || 'গ্রামবাসী', jobTitle: st.jobTitle, salary: Math.max(0, Math.floor(st.salary || 0)), salaryDue: Math.max(0, Math.floor(st.salaryDue || 0)), isPermanent: false });
+            if (!st) continue;
+            var sNgBonus = isNightGuardActive(st) ? NIGHT_GUARD_SHIFT_BONUS : 0;
+            var sBaseSal = st.jobTitle ? Math.max(0, Math.floor(st.salary || 0)) : 0;
+            if (sBaseSal > 0 || sNgBonus > 0) {
+              var sTitle = st.jobTitle ? (sNgBonus > 0 ? (st.jobTitle + ' + রাতের পাহারা') : st.jobTitle) : '🌙 রাতের পাহারা';
+              list.push({ kind: 'settler', ref: st, id: st.id, name: st.name || 'গ্রামবাসী', jobTitle: sTitle, salary: sBaseSal + sNgBonus, nightBonus: sNgBonus, salaryDue: Math.max(0, Math.floor(st.salaryDue || 0)), isPermanent: false });
             }
           }
           for (var wi = 0; wi < workers.length; wi++) {
             var wk = workers[wi];
-            if (wk && wk.jobTitle && (wk.salary || 0) > 0) {
-              list.push({ kind: 'worker', ref: wk, id: wk.id, name: wk.name || 'কর্মী', jobTitle: wk.jobTitle, salary: Math.max(0, Math.floor(wk.salary || 0)), salaryDue: Math.max(0, Math.floor(wk.salaryDue || 0)), isPermanent: false });
+            if (!wk) continue;
+            var wNgBonus = isNightGuardActive(wk) ? NIGHT_GUARD_SHIFT_BONUS : 0;
+            var wBaseSal = wk.jobTitle ? Math.max(0, Math.floor(wk.salary || 0)) : 0;
+            if (wBaseSal > 0 || wNgBonus > 0) {
+              var wTitle = wk.jobTitle ? (wNgBonus > 0 ? (wk.jobTitle + ' + রাতের পাহারা') : wk.jobTitle) : '🌙 রাতের পাহারা';
+              list.push({ kind: 'worker', ref: wk, id: wk.id, name: wk.name || 'কর্মী', jobTitle: wTitle, salary: wBaseSal + wNgBonus, nightBonus: wNgBonus, salaryDue: Math.max(0, Math.floor(wk.salaryDue || 0)), isPermanent: false });
             }
           }
           for (var ci = 0; ci < contractWorkers.length; ci++) {
             var cw = contractWorkers[ci];
             if (cw && cw.isPermanent) {
-              list.push({ kind: 'foreign', ref: cw, id: cw.id, name: cw.name || 'বিদেশি বিশেষজ্ঞ', jobTitle: cw.jobTitle || 'বিশেষজ্ঞ', salary: Math.max(0, Math.floor(cw.salary || 0)), salaryDue: Math.max(0, Math.floor(cw.salaryDue || 0)), isPermanent: true });
+              list.push({ kind: 'foreign', ref: cw, id: cw.id, name: cw.name || 'বিদেশি বিশেষজ্ঞ', jobTitle: cw.jobTitle || 'বিশেষজ্ঞ', salary: Math.max(0, Math.floor(cw.salary || 0)), nightBonus: 0, salaryDue: Math.max(0, Math.floor(cw.salaryDue || 0)), isPermanent: true });
             }
           }
           return list;
@@ -17476,6 +17883,34 @@
             var wk = workers[wi];
             if (wk) optHtml += '<option value="wrk:' + escapeHtml(wk.id) + '">' + escapeHtml(wk.name || 'কর্মী') + (wk.jobTitle ? (' (' + escapeHtml(wk.jobTitle) + ')') : '') + '</option>';
           }
+          // Night Guard Override Management Card (individual or entire household)
+          var ngCount = countActiveNightGuards();
+          var ngOptHtml = '<option value="">— ব্যক্তি বা পরিবার বাছাই —</option>';
+          for (var nh = 0; nh < chiefPlots.length; nh++) {
+            var hcpNg = chiefPlots[nh];
+            if (!hcpNg || !hcpNg.buildingType) continue;
+            var hResCnt = getHouseResidentCount(hcpNg);
+            if (hResCnt > 0) {
+              ngOptHtml += '<option value="hh:' + hcpNg.id + '">🏠 পুরো পরিবার: ' + escapeHtml(hcpNg.houseName || hcpNg.name) + (isHouseholdNightGuard(hcpNg) ? ' (চালু)' : '') + '</option>';
+            }
+          }
+          for (var ns = 0; ns < settlers.length; ns++) {
+            if (settlers[ns]) ngOptHtml += '<option value="set:' + escapeHtml(settlers[ns].id) + '">👤 ' + escapeHtml(settlers[ns].name || 'গ্রামবাসী') + (isNightGuardActive(settlers[ns]) ? ' (চালু)' : '') + '</option>';
+          }
+          for (var nw = 0; nw < workers.length; nw++) {
+            if (workers[nw]) ngOptHtml += '<option value="wrk:' + escapeHtml(workers[nw].id) + '">👷 ' + escapeHtml(workers[nw].name || 'কর্মী') + (isNightGuardActive(workers[nw]) ? ' (চালু)' : '') + '</option>';
+          }
+          html +=
+            '<div class="job-card" style="background:rgba(20,26,42,.9);border-color:rgba(148,186,255,.35);">' +
+              '<div class="wc-head"><span>🌙 রাতের পাহারা (Night Guard Override)</span><span class="chief-badge leased">' + ngCount + ' জন সক্রিয়</span></div>' +
+              '<div class="int-row-meta" style="margin:3px 0 6px;">নিযুক্ত গ্রামবাসী বা পুরো পরিবার রাতে কারফিউ উপেক্ষা করে টহল দেবে, জম্বি শনাক্ত করে টারেট সতর্ক করবে ও ভোরে বিশ্রাম নেবে। বোনাস: <strong>+' + NIGHT_GUARD_SHIFT_BONUS + ' কয়েন/চক্র</strong>।</div>' +
+              '<div class="job-form-grid">' +
+                '<select id="ngTargetSel" class="bangla-select">' + ngOptHtml + '</select>' +
+                '<button class="tp-action-btn primary" id="ngAssignOnBtn" type="button">🌙 পাহারা চালু</button>' +
+                '<button class="tp-action-btn" id="ngAssignOffBtn" type="button">বন্ধ করুন</button>' +
+              '</div>' +
+            '</div>';
+
           html +=
             '<div class="job-card">' +
               '<div class="wc-head"><span>🧾 স্থানীয় গ্রামবাসীকে নতুন চাকরি দিন</span></div>' +
@@ -17541,6 +17976,41 @@
           if (dBtn) dBtn.addEventListener('click', function () { ensureAudio(); payrollCycleDays = 1; lastChiefKey = ''; saveProgress(); renderChiefPanel(); });
           if (wBtn) wBtn.addEventListener('click', function () { ensureAudio(); payrollCycleDays = 7; lastChiefKey = ''; saveProgress(); renderChiefPanel(); });
           if (payDueBtn) payDueBtn.addEventListener('click', function () { ensureAudio(); runCustomJobPayrollCycle(true); renderChiefPanel(); });
+
+          function applyNgFromSelect(enabled) {
+            var sel = document.getElementById('ngTargetSel');
+            var val = sel ? sel.value : '';
+            if (!val) { showAlert('ব্যক্তি বা পরিবার বাছাই করুন।', '', 2.2); return; }
+            if (val.indexOf('hh:') === 0) {
+              setHouseholdNightGuard(parseInt(val.slice(3), 10), enabled);
+            } else if (val.indexOf('set:') === 0) {
+              var sid = val.slice(4);
+              for (var i = 0; i < settlers.length; i++) {
+                if (settlers[i] && settlers[i].id === sid) {
+                  setEntityNightGuard(settlers[i], enabled, null);
+                  showAlert(enabled ? ('🌙 ' + settlers[i].name + ' রাতের পাহারায় নিযুক্ত!') : (settlers[i].name + ' রাতের পাহারা থেকে অব্যাহতি পেয়েছেন।'), enabled ? 'good' : '', 2.5);
+                  break;
+                }
+              }
+            } else if (val.indexOf('wrk:') === 0) {
+              var wid = val.slice(4);
+              for (var j = 0; j < workers.length; j++) {
+                if (workers[j] && workers[j].id === wid) {
+                  setEntityNightGuard(workers[j], enabled, null);
+                  showAlert(enabled ? ('🌙 ' + workers[j].name + ' রাতের পাহারায় নিযুক্ত!') : (workers[j].name + ' রাতের পাহারা থেকে অব্যাহতি পেয়েছেন।'), enabled ? 'good' : '', 2.5);
+                  break;
+                }
+              }
+            }
+            lastChiefKey = '';
+            saveProgress();
+            renderChiefPanel();
+            syncHud();
+          }
+          var ngOnBtn = document.getElementById('ngAssignOnBtn');
+          var ngOffBtn = document.getElementById('ngAssignOffBtn');
+          if (ngOnBtn) ngOnBtn.addEventListener('click', function () { ensureAudio(); applyNgFromSelect(true); });
+          if (ngOffBtn) ngOffBtn.addEventListener('click', function () { ensureAudio(); applyNgFromSelect(false); });
 
           var assignBtn = document.getElementById('jobAssignBtn');
           if (assignBtn) {
@@ -20290,12 +20760,16 @@
               );
             }
           }
-          // Wake all curfewed citizens at sunrise and refresh mood
+          // Wake all curfewed citizens at sunrise, refresh mood & start short recovery for night guards
           for (var wki = 0; wki < settlers.length; wki++) {
             settlers[wki].mood = clamp(Math.round((settlers[wki].mood + citizenMood) * 0.5), 10, 100);
             if (settlers[wki].curfewIndoors && !settlers[wki].inHospital) {
               settlers[wki].curfewIndoors = false;
               settlers[wki].curfewWalkTimer = 0;
+            }
+            if (isNightGuardActive(settlers[wki]) && !settlers[wki].inHospital) {
+              settlers[wki].nightGuardRetreat = false;
+              settlers[wki].nightGuardRestTimer = NIGHT_GUARD_DAY_REST_SEC;
             }
           }
           for (var wk2 = 0; wk2 < workers.length; wk2++) {
@@ -20303,6 +20777,10 @@
             if (workers[wk2].curfewIndoors && !workers[wk2].inHospital) {
               workers[wk2].curfewIndoors = false;
               workers[wk2].curfewWalkTimer = 0;
+            }
+            if (isNightGuardActive(workers[wk2]) && !workers[wk2].inHospital) {
+              workers[wk2].nightGuardRetreat = false;
+              workers[wk2].nightGuardRestTimer = NIGHT_GUARD_DAY_REST_SEC;
             }
           }
 
@@ -22163,11 +22641,12 @@
             if (wk.fireCd > 0) wk.fireCd -= dt;
             if (wk.chatBubbleTimer > 0) wk.chatBubbleTimer = Math.max(0, wk.chatBubbleTimer - dt);
             if (runAssemblyExitStep(wk, dt, true)) continue;
+            if (isNightGuardActive(wk) && runNightGuardDuty(wk, dt, true, guardPatrolPts)) continue;
             if (runAssignedCitizenOrder(wk, dt, true)) continue;
 
             if (wk.kind === 'farmer') {
               var fSpd = (104 + farmerLevel * 32) * (1 + (surroundings.paths || 0) * 0.05);
-              if (isNight) {
+              if (isNight && !isNightGuardActive(wk)) {
                 if (wk.curfewIndoors) continue;
                 wk.workAnim = 'walk';
                 wk.curfewWalkTimer = (wk.curfewWalkTimer || 0) + dt;
@@ -22399,10 +22878,11 @@
               continue;
             }
             if (runAssemblyExitStep(st, dt, false)) continue;
+            if (isNightGuardActive(st) && runNightGuardDuty(st, dt, false, guardPatrolPts)) continue;
             if (runAssignedCitizenOrder(st, dt, false)) continue;
 
             // Nighttime curfew: all non-guard citizens route cleanly to their home's exterior door first
-            if (isNight && st.role !== 'guard') {
+            if (isNight && st.role !== 'guard' && !isNightGuardActive(st)) {
               if (st.curfewIndoors) continue;
               st.workAnim = 'walk';
               st.curfewWalkTimer = (st.curfewWalkTimer || 0) + dt;
@@ -26063,6 +26543,18 @@
             ctx.fillStyle = '#ff9c8f';
             ctx.fillText('ধর্মঘট', wk.x, wk.y - 23);
             ctx.restore();
+          } else if (isNightGuardActive(wk) && (isNight || (wk.nightGuardRestTimer || 0) > 0)) {
+            ctx.save();
+            ctx.font = '700 9.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
+            ctx.textAlign = 'center';
+            var wNgTxt = !isNight ? 'বিশ্রাম (রাত)' : (wk.nightGuardRetreat ? 'নিরাপদ আশ্রয়' : '🌙 রাতের প্রহরী');
+            var wNgW = Math.min(110, ctx.measureText(wNgTxt).width + 10);
+            ctx.fillStyle = wk.nightGuardRetreat ? 'rgba(64, 24, 18, 0.9)' : 'rgba(20, 32, 54, 0.9)';
+            roundRectPath(ctx, wk.x - wNgW * 0.5, wk.y - 34, wNgW, 14, 4);
+            ctx.fill();
+            ctx.fillStyle = wk.nightGuardRetreat ? '#ffb3a3' : '#a8ceff';
+            ctx.fillText(wNgTxt, wk.x, wk.y - 24);
+            ctx.restore();
           } else if (wk.assignedTask && wk.orderTimer > 0 && wk.customOrderBn) {
             ctx.save();
             ctx.font = '600 9.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
@@ -26879,7 +27371,19 @@
             ctx.fillRect(st.x - 12, st.y - 22, 24 * (st.hp / (st.maxHp || 100)), 3.5);
           }
 
-          if (st.assignedTask && st.orderTimer > 0 && st.customOrderBn && !(st.chatBubble && st.chatBubbleTimer > 0)) {
+          if (isNightGuardActive(st) && (isNight || (st.nightGuardRestTimer || 0) > 0) && !(st.chatBubble && st.chatBubbleTimer > 0)) {
+            ctx.save();
+            ctx.font = '700 9.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
+            ctx.textAlign = 'center';
+            var sNgTxt = !isNight ? 'বিশ্রাম (রাত)' : (st.nightGuardRetreat ? 'নিরাপদ আশ্রয়' : '🌙 রাতের প্রহরী');
+            var sNgW = Math.min(112, ctx.measureText(sNgTxt).width + 10);
+            ctx.fillStyle = st.nightGuardRetreat ? 'rgba(64, 24, 18, 0.9)' : 'rgba(20, 32, 54, 0.9)';
+            roundRectPath(ctx, st.x - sNgW * 0.5, st.y - 36, sNgW, 14, 4);
+            ctx.fill();
+            ctx.fillStyle = st.nightGuardRetreat ? '#ffb3a3' : '#a8ceff';
+            ctx.fillText(sNgTxt, st.x, st.y - 26);
+            ctx.restore();
+          } else if (st.assignedTask && st.orderTimer > 0 && st.customOrderBn && !(st.chatBubble && st.chatBubbleTimer > 0)) {
             ctx.save();
             ctx.font = '600 9.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
             ctx.textAlign = 'center';
@@ -28431,6 +28935,39 @@
                 ctx.fillStyle = '#82e286';
                 ctx.fillRect(bz.x + 10, bz.y + bz.h - 10, bw * (pct / 100), 5);
               }
+              ctx.restore();
+            }
+          }
+
+          // Marked night guard patrol polygon zones
+          if (Array.isArray(nightGuardZones) && nightGuardZones.length > 0) {
+            for (var ngzi = 0; ngzi < nightGuardZones.length; ngzi++) {
+              var ngz = nightGuardZones[ngzi];
+              if (!ngz || !Array.isArray(ngz.points) || ngz.points.length < 3) continue;
+              ctx.save();
+              ctx.beginPath();
+              ctx.moveTo(ngz.points[0].x, ngz.points[0].y);
+              for (var ngpi = 1; ngpi < ngz.points.length; ngpi++) {
+                ctx.lineTo(ngz.points[ngpi].x, ngz.points[ngpi].y);
+              }
+              ctx.closePath();
+              ctx.fillStyle = isNight ? 'rgba(92, 146, 255, 0.14)' : 'rgba(92, 146, 255, 0.06)';
+              ctx.fill();
+              ctx.strokeStyle = isNight ? 'rgba(138, 186, 255, 0.85)' : 'rgba(120, 162, 232, 0.5)';
+              ctx.lineWidth = 2;
+              ctx.setLineDash([8, 6]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              var glTxt = ngz.label || '🌙 পাহারা জোন';
+              ctx.font = '600 10px "Noto Sans Bengali", "Nirmala UI", sans-serif';
+              var glW = Math.min(160, ctx.measureText(glTxt).width + 12);
+              ctx.fillStyle = 'rgba(18, 28, 48, 0.86)';
+              roundRectPath(ctx, ngz.cx - glW * 0.5, ngz.cy - 9, glW, 18, 4);
+              ctx.fill();
+              ctx.fillStyle = '#a8ceff';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(glTxt, ngz.cx, ngz.cy + 0.5, glW - 8);
               ctx.restore();
             }
           }
