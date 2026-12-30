@@ -2207,6 +2207,70 @@
       gap: 8px;
     }
 
+    .tp-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .tp-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid rgba(235, 222, 196, 0.2);
+      background: rgba(38, 44, 34, 0.85);
+      color: #dfd4b8;
+    }
+
+    .tp-status-badge.active {
+      border-color: rgba(114, 214, 138, 0.5);
+      background: rgba(24, 58, 34, 0.85);
+      color: #a9f0bb;
+    }
+
+    .tp-status-badge.empty {
+      border-color: rgba(236, 188, 92, 0.45);
+      background: rgba(58, 44, 20, 0.85);
+      color: #f7d996;
+    }
+
+    .tp-stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .tp-stat-chip {
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: rgba(25, 29, 22, 0.82);
+      border: 1px solid rgba(235, 222, 196, 0.14);
+      font-size: 10px;
+      color: #bfb59d;
+      text-align: center;
+    }
+
+    .tp-stat-chip strong {
+      display: block;
+      font-size: 11.5px;
+      color: #f6ebd1;
+      margin-top: 1px;
+    }
+
+    @media (max-width: 480px) {
+      .tp-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
     .turret-card,
     .worker-card,
     .gun-card {
@@ -3750,9 +3814,11 @@
         var familyGrowthTimer = 55;
         var OX = 560;
         var OY = 380;
-        var DAY_DURATION = 180; // 3 minutes day + 2 minutes night = 300s (5 min cycle)
-        var NIGHT_DURATION = 120;
-        var SEASON_DURATION = 1200; // 20 minutes per season
+        var DAY_DURATION = 300; // 5 real minutes day
+        var NIGHT_DURATION = 120; // 2 real minutes night
+        var SEASON_DURATION = 1200; // 20 real minutes per season
+        var lastCycleTimestamp = Date.now();
+        var unpaidWorkerDues = 0;
         var MAX_HOUSE_HP = 150;
         var MAX_PLAYER_HP = 100;
         var STORAGE_KEY = 'porajoyhin_gram_best_v1';
@@ -4033,24 +4099,26 @@
         var TURRET_DEFS = {
           auto: {
             kind: 'auto',
+            weaponKey: 'auto_gun',
             name: 'অটো গান',
             shortDesc: 'দ্রুত গুলি · মাঝারি পাল্লা',
             cost: 55,
             levels: [
-              { level: 1, maxHp: 100, dmg: 11, fireRate: 0.24, range: 245, upgradeCost: 0, speed: 690 },
-              { level: 2, maxHp: 140, dmg: 16, fireRate: 0.19, range: 275, upgradeCost: 55, speed: 740 },
-              { level: 3, maxHp: 185, dmg: 23, fireRate: 0.15, range: 305, upgradeCost: 95, speed: 790 }
+              { level: 1, maxHp: 100, dmg: 11, fireRate: 0.24, range: 245, upgradeCost: 0, speed: 690, mag: 24, reload: 1.4 },
+              { level: 2, maxHp: 140, dmg: 16, fireRate: 0.19, range: 275, upgradeCost: 55, speed: 740, mag: 32, reload: 1.15 },
+              { level: 3, maxHp: 185, dmg: 23, fireRate: 0.15, range: 305, upgradeCost: 95, speed: 790, mag: 42, reload: 0.95 }
             ]
           },
           fire: {
             kind: 'fire',
+            weaponKey: 'fire_gun',
             name: 'ফায়ার গান',
             shortDesc: 'আগুনের ঝাপটা · উষ্ণ আলো',
             cost: 75,
             levels: [
-              { level: 1, maxHp: 110, dps: 18, burnDps: 10, burnDur: 2.5, range: 138, halfAngle: 0.43, upgradeCost: 0 },
-              { level: 2, maxHp: 155, dps: 26, burnDps: 14, burnDur: 3.0, range: 160, halfAngle: 0.47, upgradeCost: 65 },
-              { level: 3, maxHp: 205, dps: 38, burnDps: 20, burnDur: 3.5, range: 182, halfAngle: 0.51, upgradeCost: 110 }
+              { level: 1, maxHp: 110, dps: 18, burnDps: 10, burnDur: 2.5, range: 138, halfAngle: 0.43, upgradeCost: 0, mag: 0, reload: 0 },
+              { level: 2, maxHp: 155, dps: 26, burnDps: 14, burnDur: 3.0, range: 160, halfAngle: 0.47, upgradeCost: 65, mag: 0, reload: 0 },
+              { level: 3, maxHp: 205, dps: 38, burnDps: 20, burnDur: 3.5, range: 182, halfAngle: 0.51, upgradeCost: 110, mag: 0, reload: 0 }
             ]
           }
         };
@@ -5639,11 +5707,11 @@
         var surroundings = { fence: 0, paths: 0, lanterns: 0, watchtower: 0, facility: 0 };
         var watchtowerFireCds = [0, 0, 0];
         var CONTRACT_WORKER_TASKS = {
-          chop_wood: { key: 'chop_wood', name: 'কাঠ কাটা শ্রমিক', short: 'কাঠ কাটা', fee: 22, durationSec: 80, badge: 'কাঠ' },
-          dig_canal: { key: 'dig_canal', name: 'নালা খনন শ্রমিক', short: 'নালা খনন', fee: 24, durationSec: 80, badge: 'নালা' },
-          repair: { key: 'repair', name: 'মেরামত মিস্ত্রি', short: 'মেরামত', fee: 26, durationSec: 75, badge: 'মেরামত' },
-          guard: { key: 'guard', name: 'ভাড়াটে পাহারাদার', short: 'পাহারা', fee: 32, durationSec: 90, badge: 'পাহারা' },
-          build_zone: { key: 'build_zone', name: 'নকশা নির্মাণ শ্রমিক', short: 'নকশা নির্মাণ', fee: 25, durationSec: 110, badge: 'নকশা' }
+          chop_wood: { key: 'chop_wood', name: 'কাঠ কাটা শ্রমিক', short: 'কাঠ কাটা', fee: 22, perMinRate: 8, durationSec: 120, badge: 'কাঠ' },
+          dig_canal: { key: 'dig_canal', name: 'নালা খনন শ্রমিক', short: 'নালা খনন', fee: 26, perMinRate: 10, durationSec: 180, badge: 'নালা' },
+          repair: { key: 'repair', name: 'মেরামত মিস্ত্রি', short: 'মেরামত', fee: 24, perMinRate: 12, durationSec: 140, badge: 'মেরামত' },
+          guard: { key: 'guard', name: 'ভাড়াটে পাহারাদার', short: 'পাহারা', fee: 30, perMinRate: 12, durationSec: 180, badge: 'পাহারা' },
+          build_zone: { key: 'build_zone', name: 'নকশা নির্মাণ শ্রমিক', short: 'নকশা নির্মাণ', fee: 28, perMinRate: 14, durationSec: 240, badge: 'নকশা' }
         };
         var contractWorkers = [];
         var contractWorkerSeq = 1;
@@ -6749,101 +6817,195 @@
           custom: 'কাস্টম নির্মাণ'
         };
 
+        function getStructureDamageState(hp, maxHp, ruined) {
+          var m = Math.max(1, isFiniteNum(maxHp) ? maxHp : 100);
+          var h = isFiniteNum(hp) ? hp : m;
+          if (ruined || h <= 0) return 'ruined';
+          if (h < m * 0.99) return 'damaged';
+          return 'intact';
+        }
+
+        function getDamageStateLabelBn(ds) {
+          if (ds === 'ruined') return 'ধ্বংসস্তূপ';
+          if (ds === 'damaged') return 'ক্ষতিগ্রস্ত';
+          return 'অক্ষত';
+        }
+
+        function getSeasonWorkModifier(sIdx) {
+          var idx = isFiniteNum(sIdx) ? (((Math.floor(sIdx) % 6) + 6) % 6) : (typeof seasonIndex === 'number' ? seasonIndex : 0);
+          if (idx === 1) return 1.18; // বর্ষা: heavy rain slows earthwork & building
+          if (idx === 4) return 1.10; // শীত: cold slightly slows manual labor
+          if (idx === 0) return 1.04; // গ্রীষ্ম: heat slows heavy digging slightly
+          return 1.0; // শরৎ, হেমন্ত, বসন্ত
+        }
+
+        function formatDurationBn(sec) {
+          var s = Math.max(1, Math.round(isFiniteNum(sec) ? sec : 0));
+          var daySec = DAY_DURATION || 300;
+          if (s >= daySec) {
+            var days = s / daySec;
+            return days.toFixed(1) + ' দিন (' + Math.ceil(s / 60) + ' মি.)';
+          }
+          if (s >= 60) {
+            var mins = Math.floor(s / 60);
+            var rem = s % 60;
+            return mins + ' মি.' + (rem > 0 ? (' ' + rem + ' সে.') : '');
+          }
+          return s + ' সে.';
+        }
+
+        function calcBlueprintTaskDuration(buildKind, requiredMaterials, sIdx) {
+          var baseByKind = {
+            pond: Math.round((DAY_DURATION || 300) * 2.3), // > 2 in-game days (690s baseline)
+            palace: 380,
+            factory: 340,
+            hospital: 290,
+            school: 250,
+            mosque: 240,
+            canal: 240,
+            bridge: 220,
+            watchtower: 210,
+            market: 195,
+            custom: 180,
+            house: 165, // faster than ponds and heavy earthworks
+            fence: 140,
+            road: 135,
+            garden: 130,
+            farm: 115,
+            grass: 60
+          };
+          var base = baseByKind[buildKind] || 180;
+          var matCount = 0;
+          if (requiredMaterials && typeof requiredMaterials === 'object') {
+            var mks = Object.keys(requiredMaterials);
+            for (var i = 0; i < mks.length; i++) matCount += Math.max(0, Number(requiredMaterials[mks[i]]) || 0);
+          }
+          var matAdd = buildKind === 'pond' ? matCount * 10 : matCount * 6;
+          return Math.max(45, Math.round((base + matAdd) * getSeasonWorkModifier(sIdx)));
+        }
+
+        function calcRepairDuration(missingHp, maxHp, sIdx) {
+          var m = Math.max(1, isFiniteNum(maxHp) ? maxHp : 100);
+          var miss = clamp(isFiniteNum(missingHp) ? missingHp : 0, 0, m);
+          if (miss <= 0) return 0;
+          return Math.max(16, Math.round((miss / m) * 95 * getSeasonWorkModifier(sIdx)));
+        }
+
+        function calcContractorPricing(taskKey, zone) {
+          var tDef = CONTRACT_WORKER_TASKS[taskKey] || CONTRACT_WORKER_TASKS.build_zone;
+          var durSec = (zone && isFiniteNum(zone.durationSec)) ? Math.max(30, zone.durationSec) : (tDef.durationSec || 120);
+          var complexMult = 1.0;
+          if (zone) {
+            if (zone.buildKind === 'pond' || zone.buildKind === 'palace' || zone.buildKind === 'factory') complexMult = 1.35;
+            else if (zone.buildKind === 'hospital' || zone.buildKind === 'school' || zone.buildKind === 'watchtower' || zone.buildKind === 'mosque') complexMult = 1.18;
+            else if (zone.buildKind === 'grass' || zone.buildKind === 'farm') complexMult = 0.85;
+          }
+          var upfrontFee = Math.round((tDef.fee || 25) * complexMult);
+          var perMinuteRate = Math.max(6, Math.round((tDef.perMinRate || 10) * complexMult));
+          var estMinutes = Math.max(0.5, durSec / 60);
+          var estimatedTotal = upfrontFee + Math.round(perMinuteRate * estMinutes);
+          return {
+            upfrontFee: upfrontFee,
+            perMinuteRate: perMinuteRate,
+            estMinutes: estMinutes,
+            estimatedTotal: estimatedTotal
+          };
+        }
+
+        function getBlueprintMaxHp(buildKind) {
+          var map = {
+            palace: 260, factory: 220, hospital: 200, mosque: 190, school: 185,
+            watchtower: 165, market: 155, house: 145, bridge: 150, fence: 120, custom: 130
+          };
+          return map[buildKind] || 130;
+        }
+
+        function isDestructibleBlueprintKind(buildKind) {
+          return buildKind === 'house' || buildKind === 'watchtower' || buildKind === 'fence' ||
+            buildKind === 'hospital' || buildKind === 'school' || buildKind === 'factory' ||
+            buildKind === 'palace' || buildKind === 'market' || buildKind === 'mosque' ||
+            buildKind === 'bridge' || buildKind === 'custom';
+        }
+
         function parseBlueprintInstruction(rawText) {
           var txt = String(rawText || '').trim();
           var low = txt.toLowerCase();
           var buildKind = 'custom';
           var buildNameBn = txt ? txt.slice(0, 34) : 'কাস্টম নির্মাণ';
-          var durationSec = 22;
           var req = { wood: 3, stone_brick: 2, cement: 1 };
 
           if (txt.indexOf('রাজপ্রাসাদ') !== -1 || txt.indexOf('প্রাসাদ') !== -1 || txt.indexOf('দুর্গ') !== -1 || low.indexOf('palace') !== -1 || low.indexOf('castle') !== -1) {
             buildKind = 'palace';
             buildNameBn = txt ? txt.slice(0, 34) : 'রাজপ্রাসাদ';
-            durationSec = 36;
             req = { wood: 6, stone_brick: 5, cement: 4, steel_rod: 3, glass: 3, masonry_kit: 1 };
           } else if (txt.indexOf('হাসপাতাল') !== -1 || txt.indexOf('ক্লিনিক') !== -1 || txt.indexOf('ডাক্তারখানা') !== -1 || low.indexOf('hospital') !== -1 || low.indexOf('clinic') !== -1) {
             buildKind = 'hospital';
             buildNameBn = txt ? txt.slice(0, 34) : 'শহর হাসপাতাল';
-            durationSec = 30;
             req = { wood: 4, stone_brick: 3, cement: 2, steel_rod: 2, glass: 2 };
           } else if (txt.indexOf('স্কুল') !== -1 || txt.indexOf('বিদ্যালয়') !== -1 || txt.indexOf('বিদ্যালয়') !== -1 || txt.indexOf('কলেজ') !== -1 || txt.indexOf('মাদ্রাসা') !== -1 || txt.indexOf('বিশ্ববিদ্যালয়') !== -1 || low.indexOf('school') !== -1 || low.indexOf('college') !== -1) {
             buildKind = 'school';
             buildNameBn = txt ? txt.slice(0, 34) : 'স্কুল / বিদ্যাপীঠ';
-            durationSec = 28;
             req = { wood: 4, stone_brick: 2, cement: 2, glass: 2 };
           } else if (txt.indexOf('কারখানা') !== -1 || txt.indexOf('মিল') !== -1 || txt.indexOf('ফ্যাক্টরি') !== -1 || txt.indexOf('শিল্প') !== -1 || low.indexOf('factory') !== -1 || low.indexOf('mill') !== -1) {
             buildKind = 'factory';
             buildNameBn = txt ? txt.slice(0, 34) : 'কারখানা';
-            durationSec = 32;
             req = { wood: 3, stone_brick: 3, cement: 2, steel_rod: 3, machinery: 2 };
           } else if (txt.indexOf('সেতু') !== -1 || txt.indexOf('ব্রিজ') !== -1 || txt.indexOf('পুল') !== -1 || low.indexOf('bridge') !== -1) {
             buildKind = 'bridge';
             buildNameBn = txt ? txt.slice(0, 34) : 'সেতু / ব্রিজ';
-            durationSec = 24;
             req = { wood: 3, stone_brick: 2, cement: 3, steel_rod: 2 };
           } else if (txt.indexOf('বাজার') !== -1 || txt.indexOf('মার্কেট') !== -1 || txt.indexOf('হাট') !== -1 || low.indexOf('market') !== -1) {
             buildKind = 'market';
             buildNameBn = txt ? txt.slice(0, 34) : 'নগর বাজার';
-            durationSec = 24;
             req = { wood: 4, stone_brick: 2, cement: 1, glass: 1 };
           } else if (txt.indexOf('মসজিদ') !== -1 || txt.indexOf('মন্দির') !== -1 || txt.indexOf('গির্জা') !== -1 || txt.indexOf('উপাসনালয়') !== -1 || low.indexOf('mosque') !== -1 || low.indexOf('temple') !== -1) {
             buildKind = 'mosque';
             buildNameBn = txt ? txt.slice(0, 34) : 'উপাসনালয়';
-            durationSec = 28;
             req = { wood: 4, stone_brick: 3, cement: 2, glass: 1 };
           } else if (txt.indexOf('পুকুর') !== -1 || txt.indexOf('দিঘি') !== -1 || txt.indexOf('জলাশয়') !== -1 || low.indexOf('pond') !== -1) {
             buildKind = 'pond';
             buildNameBn = txt ? txt.slice(0, 34) : 'নতুন পুকুর';
-            durationSec = 22;
             req = { wood: 2, masonry_kit: 1 };
           } else if (txt.indexOf('টাওয়ার') !== -1 || txt.indexOf('টাওয়ার') !== -1 || txt.indexOf('মিনার') !== -1 || low.indexOf('tower') !== -1) {
             buildKind = 'watchtower';
             buildNameBn = txt ? txt.slice(0, 34) : 'প্রহরা টাওয়ার';
-            durationSec = 26;
             req = { wood: 4, watchtower_kit: 1, steel_rod: 1 };
           } else if (txt.indexOf('বেড়া') !== -1 || txt.indexOf('বেড়া') !== -1 || txt.indexOf('প্রাচীর') !== -1 || txt.indexOf('দেয়াল') !== -1 || low.indexOf('fence') !== -1 || low.indexOf('wall') !== -1) {
             buildKind = 'fence';
             buildNameBn = txt ? txt.slice(0, 34) : 'সুরক্ষা বেড়া';
-            durationSec = 18;
             req = { wood: 3, iron_fence: 1 };
           } else if (txt.indexOf('বাড়ি') !== -1 || txt.indexOf('বাড়ি') !== -1 || txt.indexOf('ঘর') !== -1 || txt.indexOf('দোকান') !== -1 || txt.indexOf('কুটির') !== -1 || txt.indexOf('ভবন') !== -1 || low.indexOf('house') !== -1 || low.indexOf('shop') !== -1) {
             buildKind = 'house';
             buildNameBn = txt ? txt.slice(0, 34) : 'নতুন বাড়ি/ভবন';
-            durationSec = 26;
             req = { wood: 4, stone_brick: 2, cement: 1 };
           } else if (txt.indexOf('রাস্তা') !== -1 || txt.indexOf('সড়ক') !== -1 || txt.indexOf('মহাসড়ক') !== -1 || txt.indexOf('পথ') !== -1 || low.indexOf('road') !== -1 || low.indexOf('path') !== -1) {
             buildKind = 'road';
             buildNameBn = txt ? txt.slice(0, 34) : 'পাকা রাস্তা';
-            durationSec = 16;
             req = { stone_brick: 2, cement: 1 };
           } else if (txt.indexOf('নালা') !== -1 || txt.indexOf('খাল') !== -1 || txt.indexOf('ড্রেন') !== -1 || low.indexOf('canal') !== -1) {
             buildKind = 'canal';
             buildNameBn = txt ? txt.slice(0, 34) : 'জল নিষ্কাশন নালা';
-            durationSec = 16;
             req = { wood: 2 };
           } else if (txt.indexOf('সবুজ ভূমি') !== -1 || txt.indexOf('ঘাস') !== -1 || txt.indexOf('সমান') !== -1 || txt.indexOf('খালি জমি') !== -1 || low.indexOf('grass') !== -1 || low.indexOf('flatten') !== -1) {
             buildKind = 'grass';
             buildNameBn = txt ? txt.slice(0, 34) : 'সবুজ ভূমি';
-            durationSec = 10;
             req = {};
           } else if (txt.indexOf('চাষ') !== -1 || txt.indexOf('ক্ষেত') !== -1 || txt.indexOf('খামার') !== -1 || txt.indexOf('আবাদ') !== -1 || txt.indexOf('ফসলের জমি') !== -1 || low.indexOf('farm') !== -1) {
             buildKind = 'farm';
             buildNameBn = txt ? txt.slice(0, 34) : 'চাষের জমি';
-            durationSec = 14;
             req = { wood: 1 };
           } else if (txt.indexOf('বাগান') !== -1 || txt.indexOf('ফুল') !== -1 || txt.indexOf('পার্ক') !== -1 || txt.indexOf('ফসল') !== -1 || low.indexOf('garden') !== -1) {
             buildKind = 'garden';
             buildNameBn = txt ? txt.slice(0, 34) : 'সবুজ বাগান';
-            durationSec = 16;
             req = { wood: 2, crop_0: 2 };
           } else {
             // Smart keyword enrichment for any freeform city structure
             if (/কাচ|glass|জানালা|স্টুডিও/i.test(txt)) req.glass = 1;
             if (/রড|লোহা|স্টিল|steel|iron|ইস্পাত/i.test(txt)) req.steel_rod = 1;
             if (/যন্ত্র|মেশিন|বিদ্যুৎ|পাওয়ার|প্ল্যান্ট|station|plant/i.test(txt)) req.machinery = 1;
-            if (/বড়|বিশাল|মহান|mega|grand/i.test(txt)) { req.stone_brick = (req.stone_brick || 0) + 2; req.cement = (req.cement || 0) + 1; durationSec = 30; }
+            if (/বড়|বিশাল|মহান|mega|grand/i.test(txt)) { req.stone_brick = (req.stone_brick || 0) + 2; req.cement = (req.cement || 0) + 1; }
           }
+          var durationSec = calcBlueprintTaskDuration(buildKind, req, typeof seasonIndex === 'number' ? seasonIndex : 0);
           return {
             buildKind: buildKind,
             buildNameBn: buildNameBn,
@@ -7232,9 +7394,10 @@
             showAlert('একসাথে সর্বোচ্চ ৬ জন চুক্তিভিত্তিক শ্রমিক ভাড়া নেওয়া যায়।', '', 2.5);
             return false;
           }
-          var fee = CONTRACT_WORKER_TASKS.build_zone.fee;
+          var price = calcContractorPricing('build_zone', zone);
+          var fee = price.upfrontFee;
           if (coins < fee) {
-            showAlert('ঠিকা নির্মাণ শ্রমিক ভাড়া নিতে ' + fee + ' কয়েন প্রয়োজন।', 'danger', 2.6);
+            showAlert('ঠিকা নির্মাণ শ্রমিক ভাড়া নিতে ' + fee + ' কয়েন প্রয়োজন (চলতি হার ' + price.perMinuteRate + 'ক/মি.)।', 'danger', 3.0);
             return false;
           }
           coins -= fee;
@@ -7242,15 +7405,21 @@
           var idx = contractWorkerSeq++;
           var sx = clamp(HOUSE.doorX + (Math.random() - 0.5) * 80, 76, WORLD_W - 76);
           var sy = clamp(HOUSE.porchY + 58, 86, WORLD_H - 76);
+          var estDur = Math.max(120, (zone.durationSec || 180) + 60);
           var cw = {
             id: 'cw_' + idx,
-            name: cwNames[(idx - 1) % cwNames.length] + ' (ঠিকা)',
+            name: cwNames[(idx - 1) % cwNames.length] + ' (ঠিকা ২৪/৭)',
             task: 'build_zone',
             taskBn: (zone.buildNameBn || 'নকশা').slice(0, 14),
             assignedZoneId: zone.id,
             x: sx, y: sy, r: 12, angle: 0, walkPhase: 0,
-            remainingSec: Math.max(110, (zone.durationSec || 22) + 80),
-            durationSec: Math.max(110, (zone.durationSec || 22) + 80),
+            remainingSec: estDur,
+            durationSec: estDur,
+            workedSec: 0,
+            perMinuteRate: price.perMinuteRate,
+            pendingBill: 0,
+            totalBilled: fee,
+            salaryDue: 0,
             actionCd: 0.4, fireCd: 0.2, muzzleTimer: 0, patrolIdx: idx
           };
           if (typeof pushOutOfAllBuildings === 'function') pushOutOfAllBuildings(cw, 4);
@@ -7259,7 +7428,7 @@
           zone.assigneeId = cw.id;
           zone.assigneeLabel = cw.name;
           sfx.coin();
-          addDiaryLog('trade', cw.name + ' নকশা কাজে নিয়োগ ("' + zone.buildNameBn + '", ' + fee + ' কয়েন)');
+          addDiaryLog('trade', cw.name + ' নকশা কাজে নিয়োগ ("' + zone.buildNameBn + '", অগ্রিম ' + fee + 'ক + ' + price.perMinuteRate + 'ক/মি.)');
           return true;
         }
 
@@ -7521,7 +7690,7 @@
           if (citOpts.length > 0) {
             html += '<optgroup label="একক গ্রামবাসী">' + citOpts.join('') + '</optgroup>';
           }
-          html += '<option value="contractor">👷 ঠিকা শ্রমিক নিয়োগ (২৫ কয়েন)</option>';
+          html += '<option value="contractor">👷 ঠিকা শ্রমিক ২৪/৭ (অগ্রিম + সময়ভিত্তিক বিল)</option>';
           html += '<option value="">📐 শুধু দাগিয়ে রাখুন (পরে কাজ দেবেন)</option>';
           selEl.innerHTML = html;
         }
@@ -7530,12 +7699,14 @@
           if (!blueprintPromptModalEl || !blueprintPromptOpen) return;
           var txt = bpInstructionInputEl ? bpInstructionInputEl.value : '';
           var plan = parseBlueprintInstruction(txt);
-          var dummyZone = { requiredMaterials: plan.requiredMaterials, consumedMaterials: false };
+          var dummyZone = { buildKind: plan.buildKind, durationSec: plan.durationSec, requiredMaterials: plan.requiredMaterials, consumedMaterials: false };
           var missing = getZoneMissingMaterials(dummyZone);
+          var cPrice = calcContractorPricing('build_zone', dummyZone);
           if (bpParsedPreviewEl) {
             bpParsedPreviewEl.innerHTML =
-              'ধরন: <strong>' + escapeHtml(BLUEPRINT_KIND_LABELS_BN[plan.buildKind] || 'কাস্টম') + '</strong> · সময়: ' + plan.durationSec + 'সে<br>' +
-              'প্রয়োজনীয় মাল: <strong>' + escapeHtml(formatRequiredMaterialsBn(plan.requiredMaterials)) + '</strong>';
+              'ধরন: <strong>' + escapeHtml(BLUEPRINT_KIND_LABELS_BN[plan.buildKind] || 'কাস্টম') + '</strong> · সময়: <strong>' + formatDurationBn(plan.durationSec) + '</strong><br>' +
+              'প্রয়োজনীয় মাল: <strong>' + escapeHtml(formatRequiredMaterialsBn(plan.requiredMaterials)) + '</strong><br>' +
+              '<span style="color:#d8c89e;font-size:10.5px;">গ্রামবাসী: শুধু দিনে (রাতে বিরতি) · ঠিকা ২৪/৭: অগ্রিম ' + cPrice.upfrontFee + 'ক + ' + cPrice.perMinuteRate + 'ক/মি. (আনুমানিক মোট ' + cPrice.estimatedTotal + 'ক)</span>';
           }
           if (bpMissingWarnEl) {
             if (missing.length > 0) {
@@ -7606,27 +7777,43 @@
           if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
-        function openBlueprintZoneCard(zoneId) {
+        function openBlueprintZoneCard(zoneId, opts) {
           var zone = findBlueprintZoneById(zoneId);
           if (!zone || !blueprintZoneCardEl || !bzcBodyEl) return;
+          var noFocus = !!(opts && opts.noFocus);
           setBlueprintMode(false);
           bpDrag.active = false;
           bpDrag.touchId = null;
           closeFarmCropPicker();
           closeBlueprintPromptModal();
           closeHouseInspectCard();
-          keys = {};
-          mouse.down = false;
+          if (!noFocus) {
+            keys = {};
+            if (mouse && typeof mouse === 'object') mouse.down = false;
+          }
           activeBlueprintZoneId = zone.id;
           blueprintZoneCardOpen = true;
+          if (zone.status === 'completed' && isDestructibleBlueprintKind(zone.buildKind)) {
+            if (!isFiniteNum(zone.maxHp) || zone.maxHp <= 0) zone.maxHp = getBlueprintMaxHp(zone.buildKind);
+            if (!isFiniteNum(zone.hp)) zone.hp = zone.maxHp;
+            zone.damageState = getStructureDamageState(zone.hp, zone.maxHp, zone.ruined);
+          }
           var statusBn = zone.status === 'completed' ? '✅ সম্পন্ন'
-            : (zone.status === 'in_progress' ? '🔨 নির্মাণ চলছে'
+            : (zone.status === 'in_progress' ? (isNight && zone.assigneeType !== 'contractor' ? '🌙 রাতে বিরতি (সকালে চলবে)' : '🔨 নির্মাণ চলছে')
             : (zone.status === 'waiting_materials' ? '⚠️ মাল কম আছে' : '📐 দাগানো'));
           var currentInstr = (zone.label || zone.instructionBn || zone.buildNameBn || '').trim();
           if (bzcTitleEl) bzcTitleEl.textContent = '📐 ' + (currentInstr || zone.buildNameBn);
-          var pct = Math.min(100, Math.round(((zone.elapsedSec || 0) / Math.max(1, zone.durationSec || 20)) * 100));
+          var pct = Math.min(100, Math.round(((zone.elapsedSec || 0) / Math.max(1, zone.durationSec || 60)) * 100));
+          var remSec = Math.max(0, (zone.durationSec || 60) - (zone.elapsedSec || 0));
           var missing = getZoneMissingMaterials(zone);
           var assignSelId = 'bzcAssignSel';
+          var dState = zone.status === 'completed' ? getStructureDamageState(zone.hp, zone.maxHp, zone.ruined) : 'intact';
+          var specMap = {
+            watchtower: [{ k: 'guard', l: 'প্রহরা' }, { k: 'auto_gun', l: 'অটো গান টারেট' }],
+            house: [{ k: 'home', l: 'বসতি' }, { k: 'shop', l: 'দোকান' }],
+            market: [{ k: 'food', l: 'খাদ্য বাজার' }, { k: 'materials', l: 'নির্মাণ সামগ্রী' }],
+            factory: [{ k: 'goods', l: 'মালামাল' }, { k: 'tools', l: 'যন্ত্রপাতি' }]
+          };
           var html =
             '<div style="margin-bottom:8px;">' +
               '<label class="bp-field-label" for="bzcEditLabelInput" style="margin-top:0;">নির্দেশনা (বদলিয়ে সংরক্ষণ করতে পারেন):</label>' +
@@ -7636,8 +7823,9 @@
               '</div>' +
             '</div>' +
             '<div class="wc-desc" style="margin-bottom:7px;">' +
-              'ধরন: <strong>' + escapeHtml(zone.buildNameBn || BLUEPRINT_KIND_LABELS_BN[zone.buildKind] || 'কাস্টম') + '</strong><br>' +
-              'অবস্থা: <strong>' + statusBn + '</strong>' + (zone.status !== 'completed' ? (' (' + pct + '%)') : (' (দিন ' + (zone.completedDay || dayNum) + ')')) + '<br>' +
+              'ধরন: <strong>' + escapeHtml(zone.buildNameBn || BLUEPRINT_KIND_LABELS_BN[zone.buildKind] || 'কাস্টম') + '</strong>' +
+              (zone.status === 'completed' ? (' · অবস্থা: <strong style="color:' + (dState === 'ruined' ? '#ff9b8a' : (dState === 'damaged' ? '#f5cf7a' : '#a9f0bb')) + '">' + getDamageStateLabelBn(dState) + '</strong> (' + Math.ceil(zone.hp || 0) + '/' + (zone.maxHp || getBlueprintMaxHp(zone.buildKind)) + ')') : '') + '<br>' +
+              'অবস্থা: <strong>' + statusBn + '</strong>' + (zone.status !== 'completed' ? (' (' + pct + '% · বাকি ~' + formatDurationBn(remSec) + ')') : (' (দিন ' + (zone.completedDay || dayNum) + ' · কোণ ' + (zone.rotation || 0) + '°)')) + '<br>' +
               'দায়িত্ব: <strong>' + escapeHtml(zone.assigneeLabel || 'নির্ধারিত নয়') + '</strong><br>' +
               'প্রয়োজনীয় মাল: ' + escapeHtml(formatRequiredMaterialsBn(zone.requiredMaterials)) + (zone.consumedMaterials ? ' (ব্যবহৃত)' : '') +
             '</div>';
@@ -7649,14 +7837,34 @@
               '</div>';
           }
           if (zone.status !== 'completed') {
+            var cEst = calcContractorPricing('build_zone', zone);
             html +=
-              '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px;">' +
                 '<select id="' + assignSelId + '" class="bangla-select" style="flex:1;min-width:150px;"></select>' +
                 '<button class="tp-action-btn primary" id="bzcDispatchBtn" type="button">কাজে পাঠান</button>' +
-              '</div>';
+              '</div>' +
+              '<div class="int-row-meta" style="margin-bottom:7px;">গ্রামবাসী: শুধু দিনে কাজ · ঠিকা ২৪/৭: অগ্রিম ' + cEst.upfrontFee + 'ক + ' + cEst.perMinuteRate + 'ক/মি.</div>';
+          } else {
+            var specs = specMap[zone.buildKind];
+            if (specs) {
+              html += '<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:7px;">';
+              html += '<span class="int-row-meta">বিশেষায়ন:</span>';
+              for (var spi = 0; spi < specs.length; spi++) {
+                var sp = specs[spi];
+                var activeSp = (zone.specialization || specs[0].k) === sp.k;
+                html += '<button class="tp-action-btn' + (activeSp ? ' primary' : '') + ' bzc-spec-btn" data-spec="' + sp.k + '" type="button">' + sp.l + '</button>';
+              }
+              html += '</div>';
+            }
           }
+          var needZRep = zone.status === 'completed' && isDestructibleBlueprintKind(zone.buildKind) && ((zone.hp || 0) < (zone.maxHp || 100) || zone.ruined);
+          var zRepMiss = Math.max(0, (zone.maxHp || 100) - (zone.hp || 0));
+          var zRepCost = Math.max(10, Math.round((zRepMiss / Math.max(1, zone.maxHp || 100)) * 42));
+          var zRepSec = calcRepairDuration(zRepMiss, zone.maxHp || 100, seasonIndex);
           html +=
             '<div class="wc-btns">' +
+              (zone.status === 'completed' ? '<button class="tp-action-btn" id="bzcRotateBtn" type="button">↻ ঘোরান (' + (zone.rotation || 0) + '°)</button>' : '') +
+              (needZRep ? ('<button class="tp-action-btn primary" id="bzcRepairBtn" type="button"' + (coins < zRepCost ? ' disabled' : '') + '>🔧 মেরামত (' + zRepCost + 'ক · ~' + formatDurationBn(zRepSec) + ')</button>') : '') +
               (zone.status !== 'completed' ? '<button class="tp-action-btn primary" id="bzcToFarmBtn" type="button">🌾 চাষের জমি করুন</button>' : '') +
               (zone.status === 'completed' && zone.buildKind === 'pond' ? '<button class="tp-action-btn primary" id="bzcFishTipBtn" type="button">পুকুর পাড়ে যান/মাছ ধরুন</button>' : '') +
               '<button class="tp-action-btn" id="bzcToGrassBtn" type="button">🌿 সবুজ ভূমি করুন</button>' +
@@ -7664,6 +7872,49 @@
             '</div>';
           bzcBodyEl.innerHTML = html;
           blueprintZoneCardEl.classList.remove('hidden');
+
+          var rotBtn = document.getElementById('bzcRotateBtn');
+          if (rotBtn) {
+            rotBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              ensureAudio();
+              zone.rotation = ((zone.rotation || 0) + 90) % 360;
+              saveProgress();
+              openBlueprintZoneCard(zone.id, { noFocus: true });
+            });
+          }
+          var specBtns = bzcBodyEl.querySelectorAll('.bzc-spec-btn');
+          for (var sbi = 0; sbi < specBtns.length; sbi++) {
+            specBtns[sbi].addEventListener('click', function (e) {
+              e.stopPropagation();
+              ensureAudio();
+              zone.specialization = this.getAttribute('data-spec') || '';
+              if (zone.buildKind === 'watchtower' && zone.specialization === 'auto_gun') {
+                zone.autoFire = true;
+                spawnFloatText(zone.x + zone.w * 0.5, zone.y - 10, 'অটো গান সক্রিয়!', '#9ff0b8');
+              }
+              saveProgress();
+              openBlueprintZoneCard(zone.id, { noFocus: true });
+            });
+          }
+          var zRepBtn = document.getElementById('bzcRepairBtn');
+          if (zRepBtn) {
+            zRepBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              ensureAudio();
+              if (coins < zRepCost) return;
+              coins -= zRepCost;
+              zone.hp = zone.maxHp || getBlueprintMaxHp(zone.buildKind);
+              zone.ruined = false;
+              zone.damageState = 'intact';
+              sfx.upgrade();
+              spawnBurst(zone.x + zone.w * 0.5, zone.y + zone.h * 0.5, '#a8e6a0', 14, 70);
+              spawnFloatText(zone.x + zone.w * 0.5, zone.y - 12, 'মেরামত সম্পন্ন!', '#b4f0b8');
+              saveProgress();
+              syncHud();
+              openBlueprintZoneCard(zone.id, { noFocus: true });
+            });
+          }
 
           var editInputEl = document.getElementById('bzcEditLabelInput');
           var saveLblBtn = document.getElementById('bzcSaveLabelBtn');
@@ -7930,6 +8181,17 @@
             }
             return false;
           }
+          // Villagers/households work strictly during daytime; pause cleanly at night keeping exact elapsedSec
+          if (!isContractor && isNight) {
+            ent.workAnim = 'idle';
+            ent.chatBubble = 'রাতে বিরতি — সকালে কাজ';
+            ent.chatBubbleTimer = 1.4;
+            if (!zone._nightPauseWarnDay || zone._nightPauseWarnDay !== dayNum) {
+              zone._nightPauseWarnDay = dayNum;
+              showAlert('🌙 রাত নেমেছে: "' + zone.buildNameBn + '"-এর কাজ সকালে ঠিক এখান থেকেই আবার শুরু হবে।', '', 3.0);
+            }
+            return false;
+          }
           var spd = isContractor ? 114 : 106;
           var targetX = clamp(zone.x + zone.w * 0.5, 52, WORLD_W - 52);
           var targetY = clamp(zone.y + zone.h + 14, 56, WORLD_H - 50);
@@ -7961,16 +8223,33 @@
             return true;
           }
           ent.workAnim = 'tend';
-          zone.elapsedSec = Math.min(zone.durationSec || 22, (zone.elapsedSec || 0) + dt);
+          // Scale work speed gently by tool level (masonry kit / watchtower / contractor efficiency)
+          var workRate = isContractor ? 1.25 : 1.0;
+          if (zone.buildKind === 'pond' && warehouse && warehouse.upgradeGoods && warehouse.upgradeGoods.masonry_kit > 0) {
+            workRate *= 1.15;
+          }
+          var totalDur = Math.max(20, zone.durationSec || 180);
+          zone.elapsedSec = Math.min(totalDur, (zone.elapsedSec || 0) + dt * workRate);
           if (!zone._fxCd || time >= zone._fxCd) {
-            zone._fxCd = time + 1.25;
+            zone._fxCd = time + 1.4;
             sfx.chop();
             spawnBurst(zone.x + zone.w * (0.25 + Math.random() * 0.5), zone.y + zone.h * (0.25 + Math.random() * 0.5), zone.buildKind === 'pond' ? '#70c5dc' : '#d6b274', 5, 36);
           }
-          if (zone.elapsedSec >= (zone.durationSec || 22)) {
+          if (zone.elapsedSec >= totalDur) {
             zone.status = 'completed';
             zone.completedDay = dayNum;
             zone._labelRect = null;
+            if (isDestructibleBlueprintKind(zone.buildKind)) {
+              zone.maxHp = getBlueprintMaxHp(zone.buildKind);
+              zone.hp = zone.maxHp;
+              zone.ruined = false;
+              zone.damageState = 'intact';
+              if (!isFiniteNum(zone.rotation)) zone.rotation = 0;
+              if (!zone.specialization) {
+                zone.specialization = zone.buildKind === 'watchtower' ? 'auto_gun' : (zone.buildKind === 'house' ? 'home' : '');
+              }
+              if (zone.buildKind === 'watchtower' && zone.specialization === 'auto_gun') zone.autoFire = true;
+            }
             var zcx = zone.x + zone.w * 0.5;
             var zcy = zone.y + zone.h * 0.5;
             var removeCompletedZone = false;
@@ -8003,9 +8282,15 @@
             spawnFloatText(zcx, zone.y - 12, '✅ ' + zone.buildNameBn + ' সম্পন্ন!', '#b8f5bf');
             showAlert('✅ নকশা নির্মাণ সম্পন্ন: "' + zone.buildNameBn + '"!', 'good', 3.4);
             addDiaryLog('build', 'নকশা সম্পন্ন: "' + zone.buildNameBn + '" (' + (zone.assigneeLabel || ent.name) + ')');
+            // Auto-open contextual options panel when a configurable structure finishes (without stealing keyboard focus)
+            if (!removeCompletedZone && isDestructibleBlueprintKind(zone.buildKind) && scene === 'OUTDOOR' && !isInputFocused && !isEditableTarget(document.activeElement)) {
+              if (!isChatOrOfficeModalOpen()) {
+                openBlueprintZoneCard(zone.id, { noFocus: true });
+              }
+            }
             if (isContractor) {
               ent.assignedZoneId = '';
-              ent.remainingSec = Math.min(ent.remainingSec || 2.5, 2.5);
+              if (!ent.isPermanent) ent.remainingSec = Math.min(ent.remainingSec || 2.5, 2.5);
             } else {
               // Return household members cleanly toward home
               ent.assignedZoneId = '';
@@ -12026,6 +12311,8 @@
           citizenMood = 78;
           unrest = 8;
           unpaidDues = 0;
+          unpaidWorkerDues = 0;
+          lastCycleTimestamp = Date.now();
           lastRentSummary = '';
           guardMorale = 100;
           guardStrike = false;
@@ -12083,6 +12370,8 @@
             phaseTime: phaseTime,
             seasonIndex: seasonIndex,
             seasonTime: seasonTime,
+            lastCycleTimestamp: Date.now(),
+            unpaidWorkerDues: Math.max(0, Math.floor(unpaidWorkerDues || 0)),
             mapTier: mapTier,
             mainPondRemoved: !!mainPondRemoved,
             outerPonds: Array.isArray(outerPonds) ? outerPonds.map(function (op) {
@@ -12177,7 +12466,14 @@
                 assigneeId: z.assigneeId || '',
                 assigneeLabel: z.assigneeLabel || '',
                 createdAtDay: z.createdAtDay || dayNum,
-                completedDay: z.completedDay || 0
+                completedDay: z.completedDay || 0,
+                hp: isFiniteNum(z.hp) ? Math.max(0, Math.round(z.hp)) : (z.status === 'completed' ? getBlueprintMaxHp(z.buildKind) : 0),
+                maxHp: isFiniteNum(z.maxHp) ? Math.max(1, Math.round(z.maxHp)) : (z.status === 'completed' ? getBlueprintMaxHp(z.buildKind) : 0),
+                ruined: !!z.ruined,
+                damageState: z.damageState || getStructureDamageState(z.hp, z.maxHp || getBlueprintMaxHp(z.buildKind), z.ruined),
+                rotation: isFiniteNum(z.rotation) ? (z.rotation % 360) : 0,
+                specialization: z.specialization || '',
+                autoFire: z.autoFire !== false
               };
             }),
             contractWorkerSeq: contractWorkerSeq,
@@ -12187,12 +12483,16 @@
                 jobTitle: cw.jobTitle || '',
                 salary: Math.max(0, Math.floor(cw.salary || 0)),
                 salaryDue: Math.max(0, Math.floor(cw.salaryDue || 0)),
+                workedSec: Math.max(0, Math.round(cw.workedSec || 0)),
+                perMinuteRate: Math.max(0, Math.floor(cw.perMinuteRate || 0)),
+                pendingBill: Math.max(0, cw.pendingBill || 0),
+                totalBilled: Math.max(0, Math.floor(cw.totalBilled || 0)),
                 isPermanent: !!cw.isPermanent,
                 isForeignHire: !!cw.isForeignHire,
                 attireStyle: cw.attireStyle || '',
                 x: cw.x, y: cw.y, angle: cw.angle || 0,
                 remainingSec: Math.max(0, cw.remainingSec || 0),
-                durationSec: cw.durationSec || 80,
+                durationSec: cw.durationSec || 120,
                 assignedZoneId: cw.assignedZoneId || ''
               };
             }),
@@ -12331,13 +12631,30 @@
             },
             turrets: turretSlots.map(function (sl) {
               if (!sl.turret) return null;
+              var tObj = sl.turret;
+              var normW = (tObj.mountedWeapon === null || tObj.mountedWeapon === 'auto_gun' || tObj.mountedWeapon === 'fire_gun')
+                ? tObj.mountedWeapon
+                : (tObj.kind === 'fire' ? 'fire_gun' : 'auto_gun');
               return {
-                kind: sl.turret.kind,
-                level: sl.turret.level,
-                hp: sl.turret.hp,
-                maxHp: sl.turret.maxHp,
-                ruined: !!sl.turret.ruined,
-                invested: sl.turret.invested
+                x: Math.round(sl.x),
+                y: Math.round(sl.y),
+                kind: tObj.kind,
+                level: tObj.level,
+                hp: tObj.hp,
+                maxHp: tObj.maxHp,
+                ruined: !!tObj.ruined,
+                invested: tObj.invested,
+                mountedWeapon: normW,
+                autoFire: tObj.autoFire !== false,
+                ammo: isFiniteNum(tObj.ammo) ? Math.max(0, Math.floor(tObj.ammo)) : 0,
+                maxAmmo: isFiniteNum(tObj.maxAmmo) ? Math.max(0, Math.floor(tObj.maxAmmo)) : 0,
+                ownedWeapons: (tObj.ownedWeapons && typeof tObj.ownedWeapons === 'object') ? {
+                  auto_gun: !!tObj.ownedWeapons.auto_gun,
+                  fire_gun: !!tObj.ownedWeapons.fire_gun
+                } : {
+                  auto_gun: tObj.kind === 'auto',
+                  fire_gun: tObj.kind === 'fire'
+                }
               };
             }),
             workers: workers.map(function (w) {
@@ -12416,6 +12733,21 @@
             phaseTime = clamp(isFiniteNum(d.phaseTime) ? d.phaseTime : 0, 0, isNight ? NIGHT_DURATION : DAY_DURATION);
             seasonIndex = isFiniteNum(d.seasonIndex) ? (((Math.floor(d.seasonIndex) % SEASONS.length) + SEASONS.length) % SEASONS.length) : 0;
             seasonTime = clamp(isFiniteNum(d.seasonTime) ? d.seasonTime : 0, 0, SEASON_DURATION);
+            unpaidWorkerDues = Math.max(0, Math.floor(isFiniteNum(d.unpaidWorkerDues) ? d.unpaidWorkerDues : 0));
+            lastCycleTimestamp = isFiniteNum(d.lastCycleTimestamp) && d.lastCycleTimestamp > 0 ? d.lastCycleTimestamp : Date.now();
+            // Advance season & phase elapsed real-time safely across reloads/tab switches
+            var elapsedMs = Math.max(0, Math.min(86400000, Date.now() - lastCycleTimestamp));
+            if (elapsedMs > 5000) {
+              var elapsedS = elapsedMs / 1000;
+              seasonTime += elapsedS;
+              while (seasonTime >= SEASON_DURATION) {
+                seasonTime -= SEASON_DURATION;
+                seasonIndex = (seasonIndex + 1) % SEASONS.length;
+              }
+              var safePhaseAdd = Math.min(elapsedS, 600);
+              phaseTime = Math.min((isNight ? NIGHT_DURATION : DAY_DURATION) - 5, phaseTime + safePhaseAdd);
+              lastCycleTimestamp = Date.now();
+            }
             stormActive = !!d.stormActive;
             stormTimer = isFiniteNum(d.stormTimer) ? clamp(d.stormTimer, 0, 120) : 0;
             stormCooldown = isFiniteNum(d.stormCooldown) ? clamp(d.stormCooldown, 10, 400) : 140;
@@ -12663,18 +12995,40 @@
             if (Array.isArray(d.turrets)) {
               for (var ti = 0; ti < Math.min(turretSlots.length, d.turrets.length); ti++) {
                 var td = d.turrets[ti];
-                if (!td || typeof td !== 'object' || !TURRET_DEFS[td.kind]) continue;
-                var tDef = TURRET_DEFS[td.kind];
+                if (!td || typeof td !== 'object') continue;
+                var tKind = TURRET_DEFS[td.kind] ? td.kind : 'auto';
+                var tDef = TURRET_DEFS[tKind];
                 var lvIdx = clamp(Math.floor(isFiniteNum(td.level) ? td.level : 0), 0, tDef.levels.length - 1);
                 var lvData = tDef.levels[lvIdx];
                 var restHp = clamp(isFiniteNum(td.hp) ? td.hp : lvData.maxHp, 0, lvData.maxHp);
+                if (isFiniteNum(td.x) && isFiniteNum(td.y)) {
+                  turretSlots[ti].x = clamp(td.x, 44, WORLD_W - 44);
+                  turretSlots[ti].y = clamp(td.y, 44, WORLD_H - 44);
+                }
+                var restMounted = (td.mountedWeapon === null || td.mountedWeapon === 'auto_gun' || td.mountedWeapon === 'fire_gun')
+                  ? td.mountedWeapon
+                  : (tKind === 'fire' ? 'fire_gun' : 'auto_gun');
+                var restMag = restMounted === 'auto_gun' ? (TURRET_DEFS.auto.levels[lvIdx].mag || 24) : 0;
+                var restOwned = (td.ownedWeapons && typeof td.ownedWeapons === 'object') ? {
+                  auto_gun: !!td.ownedWeapons.auto_gun,
+                  fire_gun: !!td.ownedWeapons.fire_gun
+                } : {
+                  auto_gun: tKind === 'auto' || restMounted === 'auto_gun',
+                  fire_gun: tKind === 'fire' || restMounted === 'fire_gun'
+                };
                 turretSlots[ti].turret = {
-                  kind: td.kind,
+                  kind: tKind,
                   level: lvIdx,
                   maxHp: lvData.maxHp,
                   hp: restHp,
                   ruined: !!td.ruined || restHp <= 0,
                   invested: isFiniteNum(td.invested) ? Math.max(tDef.cost, td.invested) : tDef.cost,
+                  mountedWeapon: restMounted,
+                  autoFire: td.autoFire !== false,
+                  ammo: isFiniteNum(td.ammo) ? clamp(Math.floor(td.ammo), 0, restMag) : restMag,
+                  maxAmmo: restMag,
+                  reloadTimer: 0,
+                  ownedWeapons: restOwned,
                   angle: turretSlots[ti].defaultAngle,
                   fireCd: 0.1,
                   muzzleTimer: 0,
@@ -12730,7 +13084,7 @@
                   buildKind: typeof bzd.buildKind === 'string' ? bzd.buildKind : 'custom',
                   buildNameBn: typeof bzd.buildNameBn === 'string' ? bzd.buildNameBn : 'কাস্টম স্থাপনা',
                   status: (bzd.status === 'completed' || bzd.status === 'in_progress' || bzd.status === 'waiting_materials' || bzd.status === 'marked') ? bzd.status : 'marked',
-                  durationSec: clamp(isFiniteNum(bzd.durationSec) ? bzd.durationSec : 22, 6, 120),
+                  durationSec: clamp(isFiniteNum(bzd.durationSec) ? bzd.durationSec : calcBlueprintTaskDuration(typeof bzd.buildKind === 'string' ? bzd.buildKind : 'custom', bzd.requiredMaterials, seasonIndex), 15, 2400),
                   elapsedSec: Math.max(0, isFiniteNum(bzd.elapsedSec) ? bzd.elapsedSec : 0),
                   requiredMaterials: (bzd.requiredMaterials && typeof bzd.requiredMaterials === 'object') ? bzd.requiredMaterials : {},
                   consumedMaterials: !!bzd.consumedMaterials,
@@ -12738,7 +13092,14 @@
                   assigneeId: typeof bzd.assigneeId === 'string' ? bzd.assigneeId : '',
                   assigneeLabel: typeof bzd.assigneeLabel === 'string' ? bzd.assigneeLabel : '',
                   createdAtDay: isFiniteNum(bzd.createdAtDay) ? Math.floor(bzd.createdAtDay) : dayNum,
-                  completedDay: isFiniteNum(bzd.completedDay) ? Math.floor(bzd.completedDay) : 0
+                  completedDay: isFiniteNum(bzd.completedDay) ? Math.floor(bzd.completedDay) : 0,
+                  hp: isFiniteNum(bzd.hp) ? Math.max(0, bzd.hp) : (bzd.status === 'completed' ? getBlueprintMaxHp(bzd.buildKind) : 0),
+                  maxHp: isFiniteNum(bzd.maxHp) && bzd.maxHp > 0 ? bzd.maxHp : (bzd.status === 'completed' ? getBlueprintMaxHp(bzd.buildKind) : 0),
+                  ruined: !!bzd.ruined,
+                  damageState: typeof bzd.damageState === 'string' ? bzd.damageState : getStructureDamageState(bzd.hp, bzd.maxHp || getBlueprintMaxHp(bzd.buildKind), bzd.ruined),
+                  rotation: isFiniteNum(bzd.rotation) ? (((Math.floor(bzd.rotation) % 360) + 360) % 360) : 0,
+                  specialization: typeof bzd.specialization === 'string' ? bzd.specialization : '',
+                  autoFire: bzd.autoFire !== false
                 });
               }
             }
@@ -12761,6 +13122,10 @@
                   jobTitle: typeof cwd.jobTitle === 'string' ? cwd.jobTitle : '',
                   salary: Math.max(0, Math.floor(isFiniteNum(cwd.salary) ? cwd.salary : 0)),
                   salaryDue: Math.max(0, Math.floor(isFiniteNum(cwd.salaryDue) ? cwd.salaryDue : 0)),
+                  workedSec: Math.max(0, isFiniteNum(cwd.workedSec) ? cwd.workedSec : 0),
+                  perMinuteRate: Math.max(0, Math.floor(isFiniteNum(cwd.perMinuteRate) ? cwd.perMinuteRate : ((CONTRACT_WORKER_TASKS[cwTask] && CONTRACT_WORKER_TASKS[cwTask].perMinRate) || 0))),
+                  pendingBill: Math.max(0, isFiniteNum(cwd.pendingBill) ? cwd.pendingBill : 0),
+                  totalBilled: Math.max(0, Math.floor(isFiniteNum(cwd.totalBilled) ? cwd.totalBilled : 0)),
                   isPermanent: cwPerm,
                   isForeignHire: !!cwd.isForeignHire,
                   attireStyle: typeof cwd.attireStyle === 'string' ? cwd.attireStyle : '',
@@ -13156,9 +13521,27 @@
 
         document.addEventListener('visibilitychange', function () {
           if (document.visibilityState === 'hidden') {
+            lastCycleTimestamp = Date.now();
             saveProgress();
           } else if (document.visibilityState === 'visible') {
             canvasContextLost = false;
+            try {
+              var nowMs = Date.now();
+              var visElapsedMs = Math.max(0, Math.min(86400000, nowMs - (lastCycleTimestamp || nowMs)));
+              if (visElapsedMs > 5000) {
+                var visElapsedS = visElapsedMs / 1000;
+                seasonTime += visElapsedS;
+                while (seasonTime >= SEASON_DURATION) {
+                  seasonTime -= SEASON_DURATION;
+                  seasonIndex = (seasonIndex + 1) % SEASONS.length;
+                }
+                var safeVisPhaseAdd = Math.min(visElapsedS, 600);
+                phaseTime = Math.min((isNight ? NIGHT_DURATION : DAY_DURATION) - 5, phaseTime + safeVisPhaseAdd);
+                lastCycleTimestamp = nowMs;
+              }
+            } catch (visErr) {
+              console.error('[visibilitychange sync]', visErr);
+            }
             forceCanvasRedraw();
           }
         });
@@ -16248,7 +16631,7 @@
           var spawnY = clamp(HOUSE.porchY + 56 + (Math.random() - 0.5) * 28, 90, WORLD_H - 80);
           var cwObj = {
             id: 'cw_' + idx,
-            name: cwNames[(idx - 1) % cwNames.length] + ' (ঠিকা)',
+            name: cwNames[(idx - 1) % cwNames.length] + ' (ঠিকা ২৪/৭)',
             task: tDef.key,
             taskBn: tDef.short,
             x: spawnX,
@@ -16258,6 +16641,11 @@
             walkPhase: 0,
             remainingSec: tDef.durationSec,
             durationSec: tDef.durationSec,
+            workedSec: 0,
+            perMinuteRate: tDef.perMinRate || 10,
+            pendingBill: 0,
+            totalBilled: tDef.fee,
+            salaryDue: 0,
             actionCd: 0.4,
             fireCd: 0.2,
             muzzleTimer: 0,
@@ -16266,10 +16654,10 @@
           if (typeof pushOutOfAllBuildings === 'function') pushOutOfAllBuildings(cwObj, 4);
           contractWorkers.push(cwObj);
           sfx.coin();
-          var logTxt = tDef.name + ' ভাড়া নেওয়া হয়েছে (' + tDef.durationSec + 'সে · ' + tDef.fee + ' কয়েন)';
+          var logTxt = tDef.name + ' ভাড়া নেওয়া হয়েছে (২৪/৭ · অগ্রিম ' + tDef.fee + 'ক + ' + (tDef.perMinRate || 10) + 'ক/মি.)';
           addDiaryLog('trade', logTxt);
           showAlert('👷 ' + logTxt, 'good', 2.8);
-          spawnFloatText(cwObj.x, cwObj.y - 14, '+' + tDef.short + ' (' + tDef.durationSec + 'সে)', '#a8f0c0');
+          spawnFloatText(cwObj.x, cwObj.y - 14, '+' + tDef.short + ' (২৪/৭)', '#a8f0c0');
           lastChiefKey = '';
           lastTradeKey = '';
           lastWorkerKey = '';
@@ -16287,11 +16675,15 @@
           for (var i = 0; i < keys.length; i++) {
             var d = CONTRACT_WORKER_TASKS[keys[i]];
             var disabled = contractWorkers.length >= 6 || coins < d.fee;
+            var est = calcContractorPricing(keys[i], null);
             btnsHtml +=
               '<div class="int-row">' +
-                '<div><div>👷 ' + escapeHtml(d.name) + '</div><div class="int-row-meta">মেয়াদ: ' + d.durationSec + ' সেকেন্ড · কাজ শেষে নিজে বিদায় নেবে</div></div>' +
-                '<button class="tp-action-btn primary cw-hire-btn" data-cwtask="' + d.key + '" type="button"' + (disabled ? ' disabled' : '') + '>ভাড়া (' + d.fee + ' কয়েন)</button>' +
+                '<div><div>👷 ' + escapeHtml(d.name) + ' <span style="font-size:10px;color:#9df0bc;">(২৪/৭ দিন-রাত)</span></div><div class="int-row-meta">অগ্রিম: ' + est.upfrontFee + 'ক + ' + est.perMinuteRate + 'ক/মি. · আনুমানিক ~' + est.estimatedTotal + 'ক</div></div>' +
+                '<button class="tp-action-btn primary cw-hire-btn" data-cwtask="' + d.key + '" type="button"' + (disabled ? ' disabled' : '') + '>ভাড়া (' + est.upfrontFee + 'ক)</button>' +
               '</div>';
+          }
+          if (unpaidWorkerDues > 0) {
+            btnsHtml += '<div class="int-row" style="border-color:rgba(255,130,110,0.4);"><div><div>⚠️ বকেয়া শ্রমিক বিল</div><div class="int-row-meta">' + unpaidWorkerDues + ' কয়েন বকেয়া (শ্রমিক কাজেই আছেন)</div></div><button class="tp-action-btn primary" id="payWorkerDuesBtn" type="button"' + (coins < unpaidWorkerDues ? ' disabled' : '') + '>পরিশোধ</button></div>';
           }
           var actHtml = '';
           if (contractWorkers.length > 0) {
@@ -16317,6 +16709,37 @@
             btns[i].addEventListener('click', function () {
               ensureAudio();
               hireContractWorker(this.getAttribute('data-cwtask'));
+            });
+          }
+          var payBtn = containerEl.querySelector('#payWorkerDuesBtn');
+          if (payBtn) {
+            payBtn.addEventListener('click', function () {
+              ensureAudio();
+              if (unpaidWorkerDues <= 0 || coins <= 0) return;
+              var payAmt = Math.min(coins, unpaidWorkerDues);
+              coins -= payAmt;
+              unpaidWorkerDues = Math.max(0, unpaidWorkerDues - payAmt);
+              var rem = payAmt;
+              for (var ci = 0; ci < contractWorkers.length && rem > 0; ci++) {
+                var cw = contractWorkers[ci];
+                if (cw && cw.salaryDue > 0) {
+                  var clr = Math.min(cw.salaryDue, rem);
+                  cw.salaryDue = Math.max(0, cw.salaryDue - clr);
+                  rem -= clr;
+                }
+              }
+              showAlert('শ্রমিকদের বকেয়া ' + payAmt + ' কয়েন পরিশোধ হয়েছে।', '', 2.4);
+              saveProgress();
+              syncHud();
+              try {
+                if (typeof renderWorkforcePanel === 'function' && workforcePanel && workforcePanel.classList.contains('open')) renderWorkforcePanel();
+              } catch (e1) {}
+              try {
+                if (typeof renderChiefOffice === 'function' && chiefPanel && chiefPanel.classList.contains('open')) renderChiefOffice();
+              } catch (e2) {}
+              try {
+                if (typeof renderTradePanel === 'function' && tradePanel && tradePanel.classList.contains('open')) renderTradePanel();
+              } catch (e3) {}
             });
           }
         }
@@ -18674,12 +19097,16 @@
           for (var ti = 0; ti < turretSlots.length; ti++) {
             var sl = turretSlots[ti];
             var td2 = Math.hypot(player.x - sl.x, player.y - sl.y);
-            if (td2 < 62 && td2 < bestDist + 16) {
+            if (td2 < 82 && td2 < bestDist + 24) {
               if (!sl.turret) {
-                best = { kind: 'turret_slot', slotId: sl.id, x: sl.x, y: sl.y, label: 'টারেট বসান (' + sl.label + ')', shortLabel: 'টারেট', ready: true };
+                best = { kind: 'turret_slot', slotId: sl.id, x: sl.x, y: sl.y, label: 'টারেট বেস — অস্ত্র লাগান (' + sl.label + ')', shortLabel: 'টারেট', ready: true };
               } else {
-                var tDef = TURRET_DEFS[sl.turret.kind];
-                best = { kind: 'turret_slot', slotId: sl.id, x: sl.x, y: sl.y, label: tDef.name + ' Lv' + (sl.turret.level + 1) + ' (' + sl.label + ')', shortLabel: 'টারেট', ready: true };
+                ensureTurretFields(sl.turret);
+                var tDef = TURRET_DEFS[sl.turret.kind] || TURRET_DEFS.auto;
+                var tLbl = !sl.turret.mountedWeapon
+                  ? ('টারেট বেস (অস্ত্র খালি) · ' + sl.label)
+                  : (tDef.name + ' Lv' + (sl.turret.level + 1) + (sl.turret.autoFire === false ? ' [বিরতি]' : '') + ' (' + sl.label + ')');
+                best = { kind: 'turret_slot', slotId: sl.id, x: sl.x, y: sl.y, label: tLbl, shortLabel: 'টারেট', ready: true };
               }
               bestDist = td2;
             }
@@ -18737,29 +19164,69 @@
           return best;
         }
 
+        function ensureTurretFields(t) {
+          if (!t || typeof t !== 'object') return null;
+          if (!TURRET_DEFS[t.kind]) t.kind = 'auto';
+          if (t.mountedWeapon === undefined) {
+            t.mountedWeapon = t.kind === 'fire' ? 'fire_gun' : 'auto_gun';
+          }
+          if (t.autoFire === undefined) {
+            t.autoFire = t.mountedWeapon !== null;
+          }
+          if (!t.ownedWeapons || typeof t.ownedWeapons !== 'object') {
+            t.ownedWeapons = {
+              auto_gun: t.kind === 'auto' || t.mountedWeapon === 'auto_gun',
+              fire_gun: t.kind === 'fire' || t.mountedWeapon === 'fire_gun'
+            };
+          }
+          var lvIdx = clamp(Math.floor(isFiniteNum(t.level) ? t.level : 0), 0, 2);
+          t.level = lvIdx;
+          if (t.mountedWeapon === 'auto_gun') {
+            var aMag = TURRET_DEFS.auto.levels[lvIdx].mag || 24;
+            t.maxAmmo = aMag;
+            if (!isFiniteNum(t.ammo)) t.ammo = aMag;
+          } else {
+            t.maxAmmo = 0;
+            t.ammo = 0;
+          }
+          if (!isFiniteNum(t.reloadTimer)) t.reloadTimer = 0;
+          return t;
+        }
+
         function findTurretSlotAtPoint(wx, wy) {
+          var hitR = clamp(32 / Math.max(0.45, (view && view.scale) || 1), 30, 56);
+          var best = null;
+          var bestD = hitR + 0.01;
           for (var i = 0; i < turretSlots.length; i++) {
             var sl = turretSlots[i];
-            if (dist(wx, wy, sl.x, sl.y) <= 26) return sl;
+            if (!sl) continue;
+            var d = dist(wx, wy, sl.x, sl.y);
+            if (d <= hitR && d < bestD) {
+              bestD = d;
+              best = sl;
+            }
           }
-          return null;
+          return best;
         }
 
         function openTurretPanel(slotId) {
-          closeWorkerPanel();
-          closeGunPanel();
-          closeInteriorPanel();
-          closeChiefPanel();
-          closeTradePanel();
-          closeMailPanel();
-          closeDiaryPanel();
-          closeSettingsPanel();
-          closeChatPanel();
-          if (typeof slotId === 'number') selectedTurretSlot = clamp(slotId, 0, turretSlots.length - 1);
+          try { if (typeof closeWorkerPanel === 'function') closeWorkerPanel(); } catch (e1) {}
+          try { if (typeof closeGunPanel === 'function') closeGunPanel(); } catch (e2) {}
+          try { if (typeof closeInteriorPanel === 'function') closeInteriorPanel(); } catch (e3) {}
+          try { if (typeof closeChiefPanel === 'function') closeChiefPanel(); } catch (e4) {}
+          try { if (typeof closeTradePanel === 'function') closeTradePanel(); } catch (e5) {}
+          try { if (typeof closeMailPanel === 'function') closeMailPanel(); } catch (e6) {}
+          try { if (typeof closeDiaryPanel === 'function') closeDiaryPanel(); } catch (e7) {}
+          try { if (typeof closeSettingsPanel === 'function') closeSettingsPanel(); } catch (e8) {}
+          try { if (typeof closeChatPanel === 'function') closeChatPanel(); } catch (e9) {}
+          if (typeof slotId === 'number' && turretSlots.length > 0) {
+            selectedTurretSlot = clamp(slotId, 0, turretSlots.length - 1);
+          }
           turretPanelOpen = true;
-          turretPanelEl.classList.remove('hidden');
-          turretToggleBtn.classList.add('active');
-          mouse.down = false;
+          lastTurretPanelKey = '';
+          if (turretPanelEl && turretPanelEl.classList) turretPanelEl.classList.remove('hidden');
+          if (turretToggleBtn && turretToggleBtn.classList) turretToggleBtn.classList.add('active');
+          if (mouse && typeof mouse === 'object') mouse.down = false;
           renderTurretPanel();
         }
 
@@ -18787,12 +19254,15 @@
           closeTurretPanel();
         });
         turretPanelEl.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        turretPanelEl.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        turretPanelEl.addEventListener('click', function (e) { e.stopPropagation(); });
         turretPanelEl.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
         for (var stIdx = 0; stIdx < slotTabs.length; stIdx++) {
           (function (tab) {
             tab.addEventListener('click', function () {
               ensureAudio();
               selectedTurretSlot = parseInt(tab.getAttribute('data-slot'), 10);
+              lastTurretPanelKey = '';
               renderTurretPanel();
             });
           })(slotTabs[stIdx]);
@@ -18801,19 +19271,31 @@
         function buildTurretOnSlot(slotId, kind) {
           var sl = turretSlots[slotId];
           var def = TURRET_DEFS[kind];
-          if (!sl || !def || sl.turret) return;
+          if (!sl || !def) return;
+          if (sl.turret) {
+            mountTurretWeapon(slotId, kind === 'fire' ? 'fire_gun' : 'auto_gun');
+            return;
+          }
           if (coins < def.cost) {
             spawnFloatText(sl.x, sl.y - 24, def.cost + ' কয়েন লাগবে', '#e58e7c');
             return;
           }
           coins -= def.cost;
           var lv0 = def.levels[0];
+          var wKey = kind === 'fire' ? 'fire_gun' : 'auto_gun';
+          var own = { auto_gun: wKey === 'auto_gun', fire_gun: wKey === 'fire_gun' };
           sl.turret = {
             kind: kind,
             level: 0,
             hp: lv0.maxHp,
             maxHp: lv0.maxHp,
             invested: def.cost,
+            mountedWeapon: wKey,
+            autoFire: true,
+            ammo: lv0.mag || 0,
+            maxAmmo: lv0.mag || 0,
+            reloadTimer: 0,
+            ownedWeapons: own,
             angle: sl.defaultAngle,
             fireCd: 0.1,
             muzzleTimer: 0,
@@ -18824,15 +19306,87 @@
           sfx.upgrade();
           spawnBurst(sl.x, sl.y, kind === 'fire' ? '#f0a24a' : '#d8c28c', 14, 72);
           spawnFloatText(sl.x, sl.y - 28, def.name + ' বসানো হয়েছে', '#f6df96');
+          lastTurretPanelKey = '';
           saveProgress();
           renderTurretPanel();
           syncHud();
         }
 
+        function mountTurretWeapon(slotId, weaponKey) {
+          var sl = turretSlots[slotId];
+          if (!sl) return;
+          var kind = weaponKey === 'fire_gun' ? 'fire' : 'auto';
+          var def = TURRET_DEFS[kind];
+          if (!sl.turret) {
+            buildTurretOnSlot(slotId, kind);
+            return;
+          }
+          var t = ensureTurretFields(sl.turret);
+          var owned = !!(t.ownedWeapons && t.ownedWeapons[weaponKey]);
+          if (!owned) {
+            if (coins < def.cost) {
+              spawnFloatText(sl.x, sl.y - 24, def.cost + ' কয়েন লাগবে', '#e58e7c');
+              return;
+            }
+            coins -= def.cost;
+            t.invested += def.cost;
+            t.ownedWeapons[weaponKey] = true;
+          }
+          t.kind = kind;
+          t.mountedWeapon = weaponKey;
+          t.autoFire = true;
+          var lvData = def.levels[t.level] || def.levels[0];
+          t.maxHp = lvData.maxHp;
+          t.hp = Math.min(t.maxHp, Math.max(t.hp, lvData.maxHp));
+          t.maxAmmo = lvData.mag || 0;
+          t.ammo = lvData.mag || 0;
+          t.reloadTimer = 0;
+          t.fireCd = 0.08;
+          sfx.upgrade();
+          spawnBurst(sl.x, sl.y, kind === 'fire' ? '#f0a24a' : '#9ee5a8', 12, 64);
+          spawnFloatText(sl.x, sl.y - 28, def.name + ' যুক্ত হয়েছে', '#c9f5cf');
+          lastTurretPanelKey = '';
+          saveProgress();
+          renderTurretPanel();
+          syncHud();
+        }
+
+        function unmountTurretWeapon(slotId) {
+          var sl = turretSlots[slotId];
+          if (!sl || !sl.turret) return;
+          var t = ensureTurretFields(sl.turret);
+          if (!t.mountedWeapon) return;
+          if (t.ownedWeapons) t.ownedWeapons[t.mountedWeapon] = true;
+          t.mountedWeapon = null;
+          t.autoFire = false;
+          t.ammo = 0;
+          t.maxAmmo = 0;
+          t.reloadTimer = 0;
+          t.firingTimer = 0;
+          sfx.sell();
+          spawnFloatText(sl.x, sl.y - 26, 'অস্ত্র খোলা হয়েছে (বেস থাকবে)', '#f2dc9b');
+          lastTurretPanelKey = '';
+          saveProgress();
+          renderTurretPanel();
+          syncHud();
+        }
+
+        function toggleTurretAutoFire(slotId) {
+          var sl = turretSlots[slotId];
+          if (!sl || !sl.turret) return;
+          var t = ensureTurretFields(sl.turret);
+          if (!t.mountedWeapon) return;
+          t.autoFire = !t.autoFire;
+          spawnFloatText(sl.x, sl.y - 24, t.autoFire ? 'অটো ফায়ার চালু' : 'অটো ফায়ার বন্ধ', t.autoFire ? '#a9f0bb' : '#dfd4b8');
+          lastTurretPanelKey = '';
+          saveProgress();
+          renderTurretPanel();
+        }
+
         function upgradeTurretOnSlot(slotId) {
           var sl = turretSlots[slotId];
           if (!sl || !sl.turret) return;
-          var t = sl.turret;
+          var t = ensureTurretFields(sl.turret);
           var def = TURRET_DEFS[t.kind];
           if (t.level >= def.levels.length - 1) return;
           var next = def.levels[t.level + 1];
@@ -18845,9 +19399,15 @@
           t.level++;
           t.maxHp = next.maxHp;
           t.hp = next.maxHp;
+          if (t.mountedWeapon === 'auto_gun') {
+            t.maxAmmo = next.mag || 24;
+            t.ammo = t.maxAmmo;
+            t.reloadTimer = 0;
+          }
           sfx.upgrade();
           spawnBurst(sl.x, sl.y, '#f5d47a', 16, 84);
           spawnFloatText(sl.x, sl.y - 28, def.name + ' Lv' + next.level, '#ffebb0');
+          lastTurretPanelKey = '';
           saveProgress();
           renderTurretPanel();
           syncHud();
@@ -18856,7 +19416,7 @@
         function repairTurretOnSlot(slotId) {
           var sl = turretSlots[slotId];
           if (!sl || !sl.turret) return;
-          var t = sl.turret;
+          var t = ensureTurretFields(sl.turret);
           if (t.hp >= t.maxHp && !t.ruined) return;
           if (coins < TURRET_REPAIR_COST) {
             spawnFloatText(sl.x, sl.y - 24, TURRET_REPAIR_COST + ' কয়েন লাগবে', '#e58e7c');
@@ -18868,6 +19428,7 @@
           sfx.upgrade();
           spawnBurst(sl.x, sl.y, '#9fd690', 12, 62);
           spawnFloatText(sl.x, sl.y - 28, 'মেরামত সম্পন্ন', '#b4e6a4');
+          lastTurretPanelKey = '';
           saveProgress();
           renderTurretPanel();
           syncHud();
@@ -18883,6 +19444,7 @@
           sfx.sell();
           spawnBurst(sl.x, sl.y, '#e5bd5a', 12, 70);
           spawnFloatText(sl.x, sl.y - 28, '+' + refund + ' কয়েন ফেরত', '#f7d87c');
+          lastTurretPanelKey = '';
           saveProgress();
           renderTurretPanel();
           syncHud();
@@ -18890,86 +19452,136 @@
 
         var lastTurretPanelKey = '';
         function renderTurretPanel() {
-          if (!turretPanelOpen) return;
+          if (!turretPanelOpen || !tpBody) return;
           var sl = turretSlots[selectedTurretSlot];
           if (!sl) return;
-          var t = sl.turret;
-          var key = [selectedTurretSlot, coins, t ? (t.kind + ':' + t.level + ':' + Math.ceil(t.hp) + (t.ruined ? 'R' : '')) : 'empty'].join('|');
+          var t = sl.turret ? ensureTurretFields(sl.turret) : null;
+          var key = [
+            selectedTurretSlot, coins,
+            t ? (t.kind + ':' + t.level + ':' + Math.ceil(t.hp) + ':' + (t.mountedWeapon || 'none') + ':' + (t.autoFire ? '1' : '0') + ':' + Math.floor(t.ammo || 0) + ':' + (t.reloadTimer > 0 ? 'RL' : '') + (t.ruined ? 'R' : '')) : 'empty'
+          ].join('|');
           if (key === lastTurretPanelKey && tpBody.innerHTML !== '') return;
           lastTurretPanelKey = key;
 
           for (var i = 0; i < slotTabs.length; i++) {
             var s = turretSlots[i];
+            if (!s) continue;
             slotTabs[i].classList.toggle('active', i === selectedTurretSlot);
-            slotTabs[i].textContent = s.label + (s.turret ? (s.turret.ruined ? ' · অচল' : (s.turret.kind === 'fire' ? ' · আ' : ' · অ')) : '');
+            var stTxt = '';
+            if (s.turret) {
+              ensureTurretFields(s.turret);
+              stTxt = s.turret.ruined ? ' · অচল' : (!s.turret.mountedWeapon ? ' · খালি' : (s.turret.mountedWeapon === 'fire_gun' ? ' · আ' : ' · অ'));
+            }
+            slotTabs[i].textContent = s.label + stTxt;
           }
 
           if (!t) {
             var autoDef = TURRET_DEFS.auto;
             var fireDef = TURRET_DEFS.fire;
             tpBody.innerHTML =
+              '<div class="tp-status-row">' +
+                '<span class="tp-status-badge empty">টারেট বেস খালি · ' + escapeHtml(sl.label) + '</span>' +
+                '<span class="int-row-meta tabular">কয়েন: ' + coins + '</span>' +
+              '</div>' +
               '<div class="turret-choices">' +
                 '<button class="turret-card" id="buildAutoBtn" type="button"' + (coins < autoDef.cost ? ' disabled' : '') + '>' +
-                  '<div class="tc-top"><span>অটো গান</span><span class="tc-cost tabular">' + autoDef.cost + '</span></div>' +
-                  '<div class="tc-desc">দ্রুত গুলি · ১১ ক্ষতি · ২৪৫ পাল্লা</div>' +
+                  '<div class="tc-top"><span>অটো গান (Auto Gun)</span><span class="tc-cost tabular">' + autoDef.cost + '</span></div>' +
+                  '<div class="tc-desc">দ্রুত স্বয়ংক্রিয় গুলি · ১১ ক্ষতি · ২৪৫ পাল্লা · ২৪ গুলি</div>' +
                 '</button>' +
                 '<button class="turret-card" id="buildFireBtn" type="button"' + (coins < fireDef.cost ? ' disabled' : '') + '>' +
                   '<div class="tc-top"><span>ফায়ার গান</span><span class="tc-cost tabular">' + fireDef.cost + '</span></div>' +
                   '<div class="tc-desc">আগুনের ঝাপটা · উষ্ণ আলো · ১৮ ডিপিএস</div>' +
                 '</button>' +
               '</div>';
-            document.getElementById('buildAutoBtn').addEventListener('click', function () {
-              ensureAudio();
-              buildTurretOnSlot(selectedTurretSlot, 'auto');
-            });
-            document.getElementById('buildFireBtn').addEventListener('click', function () {
-              ensureAudio();
-              buildTurretOnSlot(selectedTurretSlot, 'fire');
-            });
+            var baBtn = document.getElementById('buildAutoBtn');
+            var bfBtn = document.getElementById('buildFireBtn');
+            if (baBtn) baBtn.addEventListener('click', function () { ensureAudio(); buildTurretOnSlot(selectedTurretSlot, 'auto'); });
+            if (bfBtn) bfBtn.addEventListener('click', function () { ensureAudio(); buildTurretOnSlot(selectedTurretSlot, 'fire'); });
+          } else if (!t.mountedWeapon) {
+            var ownAuto = !!(t.ownedWeapons && t.ownedWeapons.auto_gun);
+            var ownFire = !!(t.ownedWeapons && t.ownedWeapons.fire_gun);
+            var aCost = ownAuto ? 0 : TURRET_DEFS.auto.cost;
+            var fCost = ownFire ? 0 : TURRET_DEFS.fire.cost;
+            var refundE = Math.round(t.invested * 0.65);
+            tpBody.innerHTML =
+              '<div class="tp-status-row">' +
+                '<span class="tp-status-badge empty">টারেট বেস প্রস্তুত · কোনো অস্ত্র যুক্ত নেই</span>' +
+                '<span class="int-row-meta tabular">Lv' + (t.level + 1) + ' · মজবুতি ' + Math.ceil(t.hp) + '/' + t.maxHp + '</span>' +
+              '</div>' +
+              '<div class="turret-choices" style="margin-bottom:8px;">' +
+                '<button class="turret-card" id="mountAutoBtn" type="button"' + (coins < aCost ? ' disabled' : '') + '>' +
+                  '<div class="tc-top"><span>অটো গান লাগান</span><span class="tc-cost tabular">' + (ownAuto ? 'ফ্রি' : aCost) + '</span></div>' +
+                  '<div class="tc-desc">স্বয়ংক্রিয় লক্ষ্যভেদ · ট্রেসার গুলি · অটো রিলোড</div>' +
+                '</button>' +
+                '<button class="turret-card" id="mountFireBtn" type="button"' + (coins < fCost ? ' disabled' : '') + '>' +
+                  '<div class="tc-top"><span>ফায়ার গান লাগান</span><span class="tc-cost tabular">' + (ownFire ? 'ফ্রি' : fCost) + '</span></div>' +
+                  '<div class="tc-desc">আগুনের ঝাপটা · কাছের শত্রু পোড়ায়</div>' +
+                '</button>' +
+              '</div>' +
+              '<div class="ti-actions">' +
+                '<button class="tp-action-btn danger" id="sellTurretBtn" type="button">বেস অপসারণ (+' + refundE + ')</button>' +
+              '</div>';
+            var maBtn = document.getElementById('mountAutoBtn');
+            var mfBtn = document.getElementById('mountFireBtn');
+            var stBtn = document.getElementById('sellTurretBtn');
+            if (maBtn) maBtn.addEventListener('click', function () { ensureAudio(); mountTurretWeapon(selectedTurretSlot, 'auto_gun'); });
+            if (mfBtn) mfBtn.addEventListener('click', function () { ensureAudio(); mountTurretWeapon(selectedTurretSlot, 'fire_gun'); });
+            if (stBtn) stBtn.addEventListener('click', function () { ensureAudio(); sellTurretOnSlot(selectedTurretSlot); });
           } else {
             var def = TURRET_DEFS[t.kind];
-            var cur = def.levels[t.level];
+            var cur = def.levels[t.level] || def.levels[0];
             var next = t.level < def.levels.length - 1 ? def.levels[t.level + 1] : null;
             var refund = Math.round(t.invested * 0.65);
-            var statLine = t.kind === 'auto'
-              ? (cur.dmg + ' ক্ষতি · ' + Math.round(1 / cur.fireRate) + '/সে · ' + cur.range + ' পাল্লা')
-              : (cur.dps + ' ডিপিএস · +' + cur.burnDps + '/সে পোড়া · ' + cur.range + ' পাল্লা');
             var hpPct = Math.round((t.hp / t.maxHp) * 100);
             var needRepair = t.ruined || t.hp < t.maxHp;
+            var ammoTxt = t.mountedWeapon === 'auto_gun'
+              ? (t.reloadTimer > 0 ? ('রিলোড ' + t.reloadTimer.toFixed(1) + 'সে') : (Math.floor(t.ammo || 0) + '/' + (cur.mag || 24)))
+              : 'নিরবচ্ছিন্ন';
+            var rateTxt = t.mountedWeapon === 'auto_gun'
+              ? (cur.fireRate.toFixed(2) + 'সে')
+              : (cur.dps + ' ডিপিএস');
+            var statusTxt = t.ruined
+              ? 'অচল — মেরামত লাগবে'
+              : (def.name + (t.autoFire !== false ? ' · অটো ফায়ার চালু' : ' · অটো ফায়ার বন্ধ'));
 
             tpBody.innerHTML =
-              '<div class="turret-info">' +
-                '<div>' +
-                  '<div class="ti-name">' + def.name + ' · Lv' + cur.level + (t.ruined ? ' <span style="color:#ff9f90">(অচল — মেরামত লাগবে)</span>' : '') + '</div>' +
-                  '<div class="ti-meta tabular">' + statLine + '</div>' +
-                '</div>' +
+              '<div class="tp-status-row">' +
+                '<span class="tp-status-badge ' + (t.ruined ? 'empty' : (t.autoFire !== false ? 'active' : '')) + '">' + statusTxt + '</span>' +
                 '<div class="ti-hp tabular">' +
-                  '<div class="meter-track" style="width:62px"><div class="meter-fill" style="width:' + hpPct + '%;background:' + (hpPct < 35 ? '#d9483b' : '#b89448') + '"></div></div>' +
+                  '<div class="meter-track" style="width:58px"><div class="meter-fill" style="width:' + hpPct + '%;background:' + (hpPct < 35 ? '#d9483b' : '#b89448') + '"></div></div>' +
                   '<span>' + Math.ceil(t.hp) + '/' + t.maxHp + '</span>' +
                 '</div>' +
               '</div>' +
-              '<div class="ti-actions">' +
+              '<div class="tp-stat-grid tabular">' +
+                '<div class="tp-stat-chip">লেভেল<strong>Lv' + cur.level + '</strong></div>' +
+                '<div class="tp-stat-chip">পাল্লা<strong>' + cur.range + '</strong></div>' +
+                '<div class="tp-stat-chip">কুলডাউন/ক্ষতি<strong>' + rateTxt + '</strong></div>' +
+                '<div class="tp-stat-chip">অ্যামো<strong>' + ammoTxt + '</strong></div>' +
+              '</div>' +
+              '<div class="ti-actions" style="flex-wrap:wrap;">' +
+                '<button class="tp-action-btn" id="toggleAutoFireBtn" type="button">' +
+                  (t.autoFire !== false ? 'অটো ফায়ার: চালু' : 'অটো ফায়ার: বন্ধ') +
+                '</button>' +
                 '<button class="tp-action-btn primary" id="upTurretBtn" type="button"' + (!next || coins < next.upgradeCost ? ' disabled' : '') + '>' +
                   (next ? ('উন্নয়ন · ' + next.upgradeCost) : 'সর্বোচ্চ লেভেল') +
                 '</button>' +
                 '<button class="tp-action-btn" id="repTurretBtn" type="button"' + (!needRepair || coins < TURRET_REPAIR_COST ? ' disabled' : '') + '>' +
                   (needRepair ? ('মেরামত · ' + TURRET_REPAIR_COST) : 'পূর্ণ মজবুতি') +
                 '</button>' +
-                '<button class="tp-action-btn danger" id="sellTurretBtn" type="button">বিক্রি +' + refund + '</button>' +
+                '<button class="tp-action-btn" id="unmountTurretBtn" type="button">অস্ত্র খুলুন</button>' +
+                '<button class="tp-action-btn danger" id="sellTurretBtn" type="button">অপসারণ +' + refund + '</button>' +
               '</div>';
 
-            document.getElementById('upTurretBtn').addEventListener('click', function () {
-              ensureAudio();
-              upgradeTurretOnSlot(selectedTurretSlot);
-            });
-            document.getElementById('repTurretBtn').addEventListener('click', function () {
-              ensureAudio();
-              repairTurretOnSlot(selectedTurretSlot);
-            });
-            document.getElementById('sellTurretBtn').addEventListener('click', function () {
-              ensureAudio();
-              sellTurretOnSlot(selectedTurretSlot);
-            });
+            var tfBtn = document.getElementById('toggleAutoFireBtn');
+            var upBtn = document.getElementById('upTurretBtn');
+            var rpBtn = document.getElementById('repTurretBtn');
+            var umBtn = document.getElementById('unmountTurretBtn');
+            var slBtn = document.getElementById('sellTurretBtn');
+            if (tfBtn) tfBtn.addEventListener('click', function () { ensureAudio(); toggleTurretAutoFire(selectedTurretSlot); });
+            if (upBtn) upBtn.addEventListener('click', function () { ensureAudio(); upgradeTurretOnSlot(selectedTurretSlot); });
+            if (rpBtn) rpBtn.addEventListener('click', function () { ensureAudio(); repairTurretOnSlot(selectedTurretSlot); });
+            if (umBtn) umBtn.addEventListener('click', function () { ensureAudio(); unmountTurretWeapon(selectedTurretSlot); });
+            if (slBtn) slBtn.addEventListener('click', function () { ensureAudio(); sellTurretOnSlot(selectedTurretSlot); });
           }
         }
 
@@ -19081,7 +19693,12 @@
             return null;
           }
 
-          // Check horse first so tapping horse mounts (or dismounts while mounted) effortlessly
+          // Check turret mounting bases first so taps on placed turrets always open weapon options
+          var hitTurretTap = findTurretSlotAtPoint(wx, wy);
+          if (hitTurretTap) {
+            return { kind: 'turret_slot', slotId: hitTurretTap.id, x: hitTurretTap.x, y: hitTurretTap.y };
+          }
+          // Check horse next so tapping horse mounts (or dismounts while mounted) effortlessly
           if (horse.mounted && dist(wx, wy, player.x, player.y) <= 34) {
             return { kind: 'horse', x: player.x, y: player.y };
           }
@@ -22291,14 +22908,33 @@
             var slot = turretSlots[ts];
             var tr = slot.turret;
             if (!tr || tr.ruined || tr.hp <= 0) continue;
+            ensureTurretFields(tr);
             if (tr.muzzleTimer > 0) tr.muzzleTimer -= dt;
             if (tr.firingTimer > 0) tr.firingTimer -= dt;
             if (tr.attackSoundCd > 0) tr.attackSoundCd -= dt;
             if (tr.hitFlash > 0) tr.hitFlash -= dt;
             if (tr.fireCd > 0) tr.fireCd -= dt;
+            if (!tr.mountedWeapon || tr.autoFire === false) continue;
 
             var def = TURRET_DEFS[tr.kind];
-            var st = def.levels[tr.level];
+            var st = def.levels[tr.level] || def.levels[0];
+
+            // Auto Gun magazine reload
+            if (tr.mountedWeapon === 'auto_gun') {
+              if (tr.reloadTimer > 0) {
+                tr.reloadTimer -= dt;
+                if (tr.reloadTimer <= 0) {
+                  tr.reloadTimer = 0;
+                  tr.ammo = st.mag || 24;
+                }
+                continue;
+              }
+              if ((tr.ammo || 0) <= 0) {
+                tr.reloadTimer = st.reload || 1.3;
+                continue;
+              }
+            }
+
             var bestZ = null;
             var bestD = st.range;
             for (var zi = 0; zi < zombies.length; zi++) {
@@ -22314,29 +22950,34 @@
               var diff = wantAng - tr.angle;
               while (diff > Math.PI) diff -= Math.PI * 2;
               while (diff < -Math.PI) diff += Math.PI * 2;
-              tr.angle += diff * Math.min(1, dt * (tr.kind === 'auto' ? 11 : 7));
+              tr.angle += diff * Math.min(1, dt * (tr.mountedWeapon === 'auto_gun' ? 11 : 7));
 
-              if (Math.abs(diff) < (tr.kind === 'auto' ? 0.34 : 0.6)) {
-                if (tr.kind === 'auto' && tr.fireCd <= 0) {
+              if (Math.abs(diff) < (tr.mountedWeapon === 'auto_gun' ? 0.34 : 0.6)) {
+                if (tr.mountedWeapon === 'auto_gun' && tr.fireCd <= 0 && (tr.ammo || 0) > 0) {
                   tr.fireCd = st.fireRate;
-                  tr.muzzleTimer = 0.055;
+                  tr.muzzleTimer = 0.06;
+                  tr.ammo = Math.max(0, (tr.ammo || 0) - 1);
+                  if (tr.ammo <= 0) {
+                    tr.reloadTimer = st.reload || 1.3;
+                  }
                   var sp = (Math.random() - 0.5) * 0.05;
                   var ba = tr.angle + sp;
-                  var mx = slot.x + Math.cos(tr.angle) * 20;
-                  var my = slot.y + Math.sin(tr.angle) * 20;
+                  var mx = slot.x + Math.cos(tr.angle) * 22;
+                  var my = slot.y + Math.sin(tr.angle) * 22;
                   bullets.push({
                     x: mx, y: my, prevX: mx, prevY: my,
                     vx: Math.cos(ba) * st.speed,
                     vy: Math.sin(ba) * st.speed,
                     damage: st.dmg,
-                    life: 0.48,
-                    fromTurret: true
+                    life: 0.5,
+                    fromTurret: true,
+                    tracer: true
                   });
                   if (tr.attackSoundCd <= 0) {
                     playNoiseBurst(0.055, 1180, 1.4, 0.06);
                     tr.attackSoundCd = 0.14;
                   }
-                } else if (tr.kind === 'fire') {
+                } else if (tr.mountedWeapon === 'fire_gun') {
                   tr.firingTimer = 0.16;
                   // Spawn warm flame cone particles
                   for (var fp = 0; fp < 2; fp++) {
@@ -22685,6 +23326,29 @@
               if (houseHp <= 0 && !houseRuined) {
                 houseRuined = true;
                 showAlert('⚠ মূল ঘর ক্ষতিগ্রস্ত হয়েছে — সকালে মেরামত করুন!', 'danger', 3.8);
+              }
+            } else if (zm.attackCd <= 0 && Array.isArray(blueprintZones)) {
+              // Zombies also damage completed blueprint structures (houses, hospitals, factories, watchtowers, etc.)
+              for (var bziDmg = 0; bziDmg < blueprintZones.length; bziDmg++) {
+                var dz = blueprintZones[bziDmg];
+                if (!dz || dz.status !== 'completed' || dz.ruined || !isDestructibleBlueprintKind(dz.buildKind)) continue;
+                if (zm.x >= dz.x - 16 && zm.x <= dz.x + dz.w + 16 && zm.y >= dz.y - 16 && zm.y <= dz.y + dz.h + 16) {
+                  if (!isFiniteNum(dz.maxHp) || dz.maxHp <= 0) dz.maxHp = getBlueprintMaxHp(dz.buildKind);
+                  if (!isFiniteNum(dz.hp)) dz.hp = dz.maxHp;
+                  var bDmg = Math.max(4, Math.round(zm.dmg * 0.72));
+                  dz.hp = Math.max(0, dz.hp - bDmg);
+                  dz.hitFlash = 0.16;
+                  dz.damageState = getStructureDamageState(dz.hp, dz.maxHp, dz.hp <= 0);
+                  if (dz.hp <= 0) {
+                    dz.ruined = true;
+                    spawnBurst(dz.x + dz.w * 0.5, dz.y + dz.h * 0.5, '#6e5c4a', 14, 72);
+                    showAlert('⚠ "' + (dz.buildNameBn || 'ভবন') + '" ধ্বংসস্তূপে পরিণত হয়েছে — মেরামত করুন বা সবুজ ভূমি করুন!', 'danger', 3.4);
+                  } else {
+                    spawnBurst(zm.x, zm.y, '#9c7d5c', 5, 42);
+                  }
+                  zm.attackCd = 1.15;
+                  break;
+                }
               }
             }
           }
@@ -24253,15 +24917,34 @@
           ctx.arc(sx, sy, 13, 0, Math.PI * 2);
           ctx.fill();
 
-          var tr = slot.turret;
+          var tr = slot.turret ? ensureTurretFields(slot.turret) : null;
           if (!tr) {
             // Subtle empty crosshair bracket inviting placement
-            ctx.strokeStyle = 'rgba(232, 214, 174, 0.42)';
-            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = isHighlighted ? 'rgba(248, 224, 152, 0.85)' : 'rgba(232, 214, 174, 0.46)';
+            ctx.lineWidth = isHighlighted ? 2 : 1.5;
             ctx.beginPath();
             ctx.moveTo(sx - 6, sy); ctx.lineTo(sx + 6, sy);
             ctx.moveTo(sx, sy - 6); ctx.lineTo(sx, sy + 6);
             ctx.stroke();
+            ctx.restore();
+            return;
+          }
+
+          if (!tr.mountedWeapon) {
+            // Placed turret base ready for weapon mounting (no weapon currently mounted)
+            ctx.strokeStyle = isHighlighted ? 'rgba(248, 224, 152, 0.9)' : 'rgba(218, 196, 148, 0.6)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(24, 28, 22, 0.88)';
+            roundRectPath(ctx, sx - 25, sy - 34, 50, 14, 3);
+            ctx.fill();
+            ctx.font = 'bold 9.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#f5d996';
+            ctx.fillText('অস্ত্র লাগান', sx, sy - 24);
+            ctx.textAlign = 'left';
             ctx.restore();
             return;
           }
@@ -24285,8 +24968,8 @@
             ctx.moveTo(-7, -7); ctx.lineTo(7, 7);
             ctx.moveTo(7, -7); ctx.lineTo(-7, 7);
             ctx.stroke();
-          } else if (tr.kind === 'auto') {
-            // Tripod shadow + iron housing + brass drum
+          } else if (tr.mountedWeapon === 'auto_gun') {
+            // Tripod shadow + iron housing + brass drum + active status LED
             ctx.fillStyle = tr.hitFlash > 0 ? '#f4e6cf' : '#3a3f42';
             roundRectPath(ctx, -11, -10, 22, 20, 5);
             ctx.fill();
@@ -24298,6 +24981,12 @@
             ctx.fillStyle = '#b98f43';
             ctx.beginPath();
             ctx.arc(-2, -10, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Active Auto Fire indicator LED on receiver top
+            ctx.fillStyle = tr.reloadTimer > 0 ? '#f4c052' : (tr.autoFire !== false ? '#6ee68e' : '#858b88');
+            ctx.beginPath();
+            ctx.arc(-4, 0, 2.5, 0, Math.PI * 2);
             ctx.fill();
 
             // Barrel(s) scaled by upgrade level
@@ -24378,6 +25067,13 @@
             ctx.fillStyle = '#ff9c8c';
             ctx.fillText('মেরামত', sx, sy - 24);
             ctx.textAlign = 'left';
+          } else if (tr.reloadTimer > 0 && tr.mountedWeapon === 'auto_gun') {
+            var rlMax = (TURRET_DEFS.auto.levels[tr.level] || TURRET_DEFS.auto.levels[0]).reload || 1.3;
+            var rlPct = clamp(1 - tr.reloadTimer / rlMax, 0, 1);
+            ctx.fillStyle = 'rgba(12,14,10,0.8)';
+            ctx.fillRect(sx - 18, sy - 27, 36, 4.5);
+            ctx.fillStyle = '#f2c55c';
+            ctx.fillRect(sx - 18, sy - 27, 36 * rlPct, 4.5);
           } else if (tr.hp < tr.maxHp) {
             ctx.fillStyle = 'rgba(12,14,10,0.75)';
             ctx.fillRect(sx - 18, sy - 27, 36, 4.5);
@@ -25574,13 +26270,28 @@
                 cw.workAnim = 'idle';
               }
             }
+            // Time-based billing for temporary hired contract workers (24/7 work)
+            if (!cw.isPermanent && cw.perMinuteRate > 0 && cw.workAnim !== 'idle') {
+              cw.workedSec = (cw.workedSec || 0) + dt;
+              cw.pendingBill = (cw.pendingBill || 0) + (cw.perMinuteRate / 60) * dt;
+              if (cw.pendingBill >= 1) {
+                var billNow = Math.floor(cw.pendingBill);
+                cw.pendingBill -= billNow;
+                if (coins >= billNow) {
+                  coins -= billNow;
+                  cw.totalBilled = (cw.totalBilled || 0) + billNow;
+                } else {
+                  unpaidWorkerDues = Math.max(0, Math.floor(unpaidWorkerDues || 0) + billNow);
+                  cw.salaryDue = Math.max(0, Math.floor((cw.salaryDue || 0) + billNow));
+                }
+              }
+            }
             updatePersonMotion(cw, dt);
           }
         }
 
         function updateWatchtowers(dt) {
           var activeCount = clamp(surroundings.watchtower || 0, 0, WATCHTOWER_COORDS.length);
-          if (activeCount <= 0) return;
           var wtRange = 295 + activeCount * 35 + (surroundings.lanterns || 0) * 14;
           var wtDmg = 18 + activeCount * 5 + villageDefenseBonus * 3;
           var wtRate = Math.max(0.32, 0.62 - activeCount * 0.08);
@@ -25608,6 +26319,35 @@
                   damage: wtDmg, life: 0.68, fromTurret: true
                 });
                 playNoiseBurst(0.05, 1020, 1.0, 0.045);
+              }
+            }
+          }
+          // Completed blueprint watchtowers specialized with auto_gun
+          if (Array.isArray(blueprintZones) && zombies.length > 0) {
+            for (var bzi = 0; bzi < blueprintZones.length; bzi++) {
+              var bz = blueprintZones[bzi];
+              if (!bz || bz.status !== 'completed' || bz.buildKind !== 'watchtower') continue;
+              if (bz.ruined || bz.specialization !== 'auto_gun' || bz.autoFire === false) continue;
+              bz._fireCd = Math.max(0, (bz._fireCd || 0) - dt);
+              var bCx = bz.x + bz.w * 0.5;
+              var bCy = bz.y + bz.h * 0.5;
+              var bBest = null, bBestD = 310 + (surroundings.lanterns || 0) * 12;
+              for (var bzj = 0; bzj < zombies.length; bzj++) {
+                var bd = dist(bCx, bCy, zombies[bzj].x, zombies[bzj].y);
+                if (bd < bBestD) { bBestD = bd; bBest = zombies[bzj]; }
+              }
+              if (bBest && bz._fireCd <= 0) {
+                var bAng = Math.atan2(bBest.y - bCy, bBest.x - bCx);
+                bz._fireCd = 0.52;
+                var bbx = bCx + Math.cos(bAng) * 18;
+                var bby = bCy + Math.sin(bAng) * 18;
+                bullets.push({
+                  x: bbx, y: bby, prevX: bbx, prevY: bby,
+                  vx: Math.cos(bAng) * 760,
+                  vy: Math.sin(bAng) * 760,
+                  damage: 20 + villageDefenseBonus * 3, life: 0.65, fromTurret: true
+                });
+                playNoiseBurst(0.045, 980, 1.0, 0.04);
               }
             }
           }
@@ -27585,6 +28325,51 @@
                   ctx.stroke();
                   ctx.restore();
                 }
+                // Visual damageState overlay (damaged/ruined cracks, HP bar, badge) on completed structures
+                if (isDestructibleBlueprintKind(bz.buildKind)) {
+                  if (bz.hitFlash > 0) bz.hitFlash = Math.max(0, bz.hitFlash - 0.03);
+                  if (!isFiniteNum(bz.maxHp) || bz.maxHp <= 0) bz.maxHp = getBlueprintMaxHp(bz.buildKind);
+                  if (!isFiniteNum(bz.hp)) bz.hp = bz.maxHp;
+                  var bDs = getStructureDamageState(bz.hp, bz.maxHp, bz.ruined);
+                  bz.damageState = bDs;
+                  if (bDs === 'ruined' || bDs === 'damaged') {
+                    ctx.save();
+                    if (bDs === 'ruined') {
+                      ctx.fillStyle = 'rgba(32, 20, 16, 0.56)';
+                      roundRectPath(ctx, bz.x + 2, bz.y + 2, bz.w - 4, bz.h - 4, 5);
+                      ctx.fill();
+                    }
+                    ctx.strokeStyle = bDs === 'ruined' ? 'rgba(220, 74, 56, 0.85)' : 'rgba(26, 16, 12, 0.72)';
+                    ctx.lineWidth = bDs === 'ruined' ? 2.2 : 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(bz.x + bz.w * 0.22, bz.y + bz.h * 0.2);
+                    ctx.lineTo(bz.x + bz.w * 0.52, bz.y + bz.h * 0.54);
+                    ctx.lineTo(bz.x + bz.w * 0.72, bz.y + bz.h * 0.36);
+                    ctx.stroke();
+                    // Compact HP bar & damage badge
+                    ctx.fillStyle = 'rgba(12, 14, 10, 0.82)';
+                    ctx.fillRect(bz.x + 8, bz.y - 8, Math.max(30, bz.w - 16), 5);
+                    ctx.fillStyle = bDs === 'ruined' ? '#d9483b' : '#e6a84c';
+                    ctx.fillRect(bz.x + 8, bz.y - 8, Math.max(30, bz.w - 16) * clamp((bz.hp || 0) / bz.maxHp, 0, 1), 5);
+                    ctx.font = 'bold 10px "Noto Sans Bengali", "Nirmala UI", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = bDs === 'ruined' ? '#ff9d8c' : '#ffd88a';
+                    ctx.fillText(getDamageStateLabelBn(bDs), bz.x + bz.w * 0.5, bz.y - 12);
+                    ctx.textAlign = 'left';
+                    ctx.restore();
+                  } else if (bz.buildKind === 'watchtower' && bz.specialization === 'auto_gun') {
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(20, 48, 30, 0.88)';
+                    ctx.beginPath();
+                    ctx.arc(bz.x + bz.w * 0.5, bz.y + bz.h * 0.35, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#8ef0a8';
+                    ctx.beginPath();
+                    ctx.arc(bz.x + bz.w * 0.5, bz.y + bz.h * 0.35, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                  }
+                }
                 // Completed build: keep the permanent structure rendered, clear blueprint frame & floating instruction label
                 bz._labelRect = null;
                 continue;
@@ -27922,12 +28707,27 @@
           // 10. Tracer bullets & hit rings
           for (var bi = 0; bi < bullets.length; bi++) {
             var bl = bullets[bi];
-            ctx.strokeStyle = 'rgba(255, 228, 152, 0.92)';
-            ctx.lineWidth = 2.4;
-            ctx.beginPath();
-            ctx.moveTo(bl.prevX, bl.prevY);
-            ctx.lineTo(bl.x, bl.y);
-            ctx.stroke();
+            if (bl.tracer || bl.fromTurret) {
+              ctx.strokeStyle = 'rgba(255, 198, 72, 0.42)';
+              ctx.lineWidth = 4.6;
+              ctx.beginPath();
+              ctx.moveTo(bl.prevX, bl.prevY);
+              ctx.lineTo(bl.x, bl.y);
+              ctx.stroke();
+              ctx.strokeStyle = 'rgba(255, 246, 190, 0.98)';
+              ctx.lineWidth = 2.0;
+              ctx.beginPath();
+              ctx.moveTo(bl.prevX, bl.prevY);
+              ctx.lineTo(bl.x, bl.y);
+              ctx.stroke();
+            } else {
+              ctx.strokeStyle = 'rgba(255, 228, 152, 0.92)';
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.moveTo(bl.prevX, bl.prevY);
+              ctx.lineTo(bl.x, bl.y);
+              ctx.stroke();
+            }
           }
           for (var hri = 0; hri < hitRings.length; hri++) {
             var hr = hitRings[hri];
