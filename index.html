@@ -971,6 +971,7 @@
     #chiefPanel,
     #tradePanel,
     #mailPanel,
+    #diaryPanel,
     #settingsPanel,
     #chatPanel,
     #houseInspectCard {
@@ -993,6 +994,11 @@
       pointer-events: auto;
     }
 
+    #diaryPanel {
+      z-index: 30;
+      width: min(540px, calc(100vw - max(16px, var(--safe-left)) - max(16px, var(--safe-right))));
+    }
+
     #turretPanel.hidden,
     #workerPanel.hidden,
     #gunPanel.hidden,
@@ -1000,6 +1006,7 @@
     #chiefPanel.hidden,
     #tradePanel.hidden,
     #mailPanel.hidden,
+    #diaryPanel.hidden,
     #settingsPanel.hidden,
     #chatPanel.hidden,
     #houseInspectCard.hidden {
@@ -1899,6 +1906,17 @@
     .oq-btn.mobile-accent:hover {
       border-color: #6ce89e;
       background: linear-gradient(180deg, rgba(35, 96, 64, 0.98), rgba(24, 68, 45, 0.98));
+    }
+
+    .oq-btn.expense-accent {
+      background: linear-gradient(180deg, rgba(102, 38, 32, 0.96), rgba(72, 24, 21, 0.96));
+      border-color: rgba(232, 168, 86, 0.72);
+      color: #fff2e0;
+    }
+
+    .oq-btn.expense-accent:hover {
+      border-color: #ffd37a;
+      background: linear-gradient(180deg, rgba(126, 46, 38, 0.98), rgba(90, 30, 26, 0.98));
     }
 
     .oq-badge {
@@ -3164,6 +3182,7 @@
   <!-- Always-Visible Chief's Office Quick Bar (Diary, Mobile, Assembly, Blueprint) -->
   <div id="officeQuickBar" class="hidden" role="toolbar" aria-label="অফিসের দ্রুত কাজ">
     <button class="oq-btn" id="oqDiaryBtn" type="button">📖 নাগরিক ডাইরি</button>
+    <button class="oq-btn expense-accent" id="oqExpenseBtn" type="button">📒 খরচের ডাইরি <span class="oq-badge tabular" id="oqExpenseCount">0</span></button>
     <button class="oq-btn mobile-accent" id="oqMobileBtn" type="button">📱 মোবাইল <span class="oq-badge tabular" id="oqMobileCount">0</span></button>
     <button class="oq-btn" id="oqAssemblyBtn" type="button">🏛 সাধারণ সভা (<span class="tabular" id="oqAssemblyCount">0</span>)</button>
     <button class="oq-btn" id="oqBlueprintBtn" type="button">📐 দাগ দিন / নকশা</button>
@@ -3869,12 +3888,13 @@
 
         var OFFICE_INT = {
           door: { x: 340, y: 400, w: 74, h: 24 },
-          desk: { x: 238, y: 74, w: 204, h: 74, cx: 340, cy: 111 },
-          chair: { x: 316, y: 42, w: 48, h: 32, cx: 340, cy: 58 },
-          diary: { x: 266, y: 86, w: 54, h: 38, cx: 293, cy: 105 },
-          mobilePhone: { x: 370, y: 82, w: 48, h: 46, cx: 394, cy: 105 },
-          assemblyPodium: { x: 472, y: 86, w: 92, h: 52, cx: 518, cy: 112 },
-          noticeBoard: { x: 96, y: 42, w: 108, h: 34, cx: 150, cy: 59 },
+          desk: { x: 196, y: 92, w: 268, h: 72, cx: 330, cy: 128 },
+          chair: { x: 306, y: 54, w: 48, h: 34, cx: 330, cy: 71 },
+          diary: { x: 226, y: 104, w: 56, h: 38, cx: 254, cy: 123 },
+          expenseDiary: { x: 308, y: 104, w: 56, h: 38, cx: 336, cy: 123 },
+          mobilePhone: { x: 392, y: 100, w: 48, h: 46, cx: 416, cy: 123 },
+          assemblyPodium: { x: 514, y: 92, w: 86, h: 52, cx: 557, cy: 118 },
+          noticeBoard: { x: 64, y: 40, w: 116, h: 34, cx: 122, cy: 57 },
           rug: { x: 160, y: 174, w: 360, h: 170, cx: 340, cy: 259 },
           meetingPts: [
             { x: 210, y: 212 }, { x: 264, y: 206 }, { x: 318, y: 206 }, { x: 372, y: 206 }, { x: 426, y: 206 }, { x: 480, y: 212 },
@@ -6394,6 +6414,8 @@
         var cpOpenMobileBtnEl = document.getElementById('cpOpenMobileBtn');
         var officeQuickBarEl = document.getElementById('officeQuickBar');
         var oqDiaryBtn = document.getElementById('oqDiaryBtn');
+        var oqExpenseBtn = document.getElementById('oqExpenseBtn');
+        var oqExpenseCountEl = document.getElementById('oqExpenseCount');
         var oqMobileBtn = document.getElementById('oqMobileBtn');
         var oqMobileCountEl = document.getElementById('oqMobileCount');
         var oqAssemblyBtn = document.getElementById('oqAssemblyBtn');
@@ -9534,7 +9556,7 @@
           closeChatPanel({ keepAssembly: true });
           diaryPanelOpen = true;
           if (diaryPanelEl) diaryPanelEl.classList.remove('hidden');
-          mouse.down = false;
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
           renderDiaryPanel();
         }
 
@@ -9731,8 +9753,18 @@
         }
         if (diaryCloseBtn) diaryCloseBtn.addEventListener('click', function (e) { e.stopPropagation(); closeDiaryPanel(); });
         if (diaryPanelEl) {
+          diaryPanelEl.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
           diaryPanelEl.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+          diaryPanelEl.addEventListener('click', function (e) { e.stopPropagation(); });
           diaryPanelEl.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+          diaryPanelEl.addEventListener('keydown', function (e) {
+            var tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') e.stopPropagation();
+          });
+          diaryPanelEl.addEventListener('keyup', function (e) {
+            var tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') e.stopPropagation();
+          });
         }
         if (diaryCallAssemblyBtn) {
           diaryCallAssemblyBtn.addEventListener('click', function (e) {
@@ -14648,7 +14680,9 @@
           if (isInteriorScene()) {
             var hitInt = findInteractableAtPoint(wp.x, wp.y);
             if (hitInt) {
-              if (hitInt.kind === 'office_mobile' || hitInt.kind === 'office_diary' || hitInt.kind === 'office_assembly' || dist(player.x, player.y, hitInt.x, hitInt.y) < 130) {
+              e.preventDefault();
+              e.stopPropagation();
+              if (hitInt.kind === 'office_mobile' || hitInt.kind === 'office_diary' || hitInt.kind === 'office_expenses' || hitInt.kind === 'office_assembly' || dist(player.x, player.y, hitInt.x, hitInt.y) < 130) {
                 interactWithTarget(hitInt);
               } else {
                 autoWalkTarget = { x: hitInt.x, y: hitInt.y, interact: hitInt };
@@ -14780,7 +14814,7 @@
               enter_warehouse: true, warehouse: true, loom: true, caravan: true,
               chief_plot: true, lease_board: true, mailbox: true, talk_citizen: true,
               horse: true, hospital: true, hunt_animal: true,
-              office_mobile: true, office_diary: true, office_assembly: true
+              office_mobile: true, office_diary: true, office_expenses: true, office_assembly: true
             };
             if (instantKinds[hitTarget.kind] || dist(player.x, player.y, hitTarget.x, hitTarget.y) < 155) {
               interactWithTarget(hitTarget);
@@ -17126,8 +17160,8 @@
           lastChiefKey = '';
           chiefPanelEl.classList.remove('hidden');
           chiefToggleBtn.classList.add('active');
-          mouse.down = false;
-          renderChiefPanel();
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
+          renderChiefPanel(true);
         }
 
         function closeChiefPanel() {
@@ -17198,6 +17232,9 @@
             return false;
           }
           coins -= step.coins;
+          if (typeof logExpense === 'function') {
+            logExpense(step.coins, 'নির্মাণ ও উন্নয়ন', def.name + ' (স্তর ' + (curLv + 1) + ')', 'defense');
+          }
           warehouse.upgradeGoods[def.goodKey] = Math.max(0, haveGoods - step.goodQty);
           surroundings[key] = curLv + 1;
           syncWarehouseTotals();
@@ -17400,19 +17437,32 @@
             oqMobileCountEl.textContent = totalUnread > 0 ? String(totalUnread) : String(houseCnt);
             oqMobileCountEl.classList.toggle('unread', totalUnread > 0);
           }
+          if (oqExpenseCountEl) {
+            oqExpenseCountEl.textContent = String((Array.isArray(expenseDiary) ? expenseDiary.length : 0));
+          }
           if (oqAssemblyCountEl) {
             oqAssemblyCountEl.textContent = String(assemblyActive ? getAssemblyAttendees().length : 0);
           }
         }
         if (officeQuickBarEl) {
+          officeQuickBarEl.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
           officeQuickBarEl.addEventListener('mousedown', function (e) { e.stopPropagation(); });
           officeQuickBarEl.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
         }
         if (oqDiaryBtn) {
           oqDiaryBtn.addEventListener('click', function (e) {
+            e.preventDefault();
             e.stopPropagation();
             ensureAudio();
             openDiaryPanel();
+          });
+        }
+        if (oqExpenseBtn) {
+          oqExpenseBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            ensureAudio();
+            openChiefPanel('expenses');
           });
         }
         if (oqMobileBtn) {
@@ -19611,19 +19661,27 @@
               bestDist = odd;
             }
             var dyO = OFFICE_INT.diary;
-            var odkd = dist(player.x, player.y, dyO.cx, dyO.cy + 14);
+            var odkd = dist(player.x, player.y, dyO.cx, dyO.cy + 20);
             if (odkd < 92 && odkd < bestDist + 12) {
               best = { kind: 'office_diary', x: dyO.cx, y: dyO.cy - 10, label: 'নাগরিক ডাইরি — তালিকা ও আদেশ', shortLabel: 'ডাইরি', ready: true };
               bestDist = odkd;
             }
+            var edO = OFFICE_INT.expenseDiary;
+            if (edO) {
+              var eddO = dist(player.x, player.y, edO.cx, edO.cy + 20);
+              if (eddO < 92 && eddO < bestDist + 10) {
+                best = { kind: 'office_expenses', x: edO.cx, y: edO.cy - 10, label: 'খরচের ডাইরি — সব ব্যয়ের হিসাব (' + (Array.isArray(expenseDiary) ? expenseDiary.length : 0) + ')', shortLabel: 'খরচ', ready: true };
+                bestDist = eddO;
+              }
+            }
             var mpO = OFFICE_INT.mobilePhone;
-            var mpdO = dist(player.x, player.y, mpO.cx, mpO.cy + 14);
+            var mpdO = dist(player.x, player.y, mpO.cx, mpO.cy + 20);
             if (mpdO < 92 && mpdO < bestDist + 12) {
               best = { kind: 'office_mobile', x: mpO.cx, y: mpO.cy - 10, label: 'মোবাইল — সরদার চ্যাট, আমদানি ও শ্রমিক', shortLabel: 'মোবাইল', ready: true };
               bestDist = mpdO;
             }
-            var apd = dist(player.x, player.y, OFFICE_INT.assemblyPodium.cx, OFFICE_INT.assemblyPodium.cy + 10);
-            if (apd < 86 && apd < bestDist + 18) {
+            var apd = dist(player.x, player.y, OFFICE_INT.assemblyPodium.cx, OFFICE_INT.assemblyPodium.cy + 14);
+            if (apd < 88 && apd < bestDist + 18) {
               best = {
                 kind: 'office_assembly',
                 x: OFFICE_INT.assemblyPodium.cx,
@@ -19634,9 +19692,9 @@
               };
               bestDist = apd;
             }
-            var nbd = dist(player.x, player.y, OFFICE_INT.noticeBoard.cx, OFFICE_INT.noticeBoard.cy + 16);
-            if (nbd < 78 && nbd < bestDist + 12) {
-              best = { kind: 'office_diary', x: OFFICE_INT.noticeBoard.cx, y: OFFICE_INT.noticeBoard.cy + 6, label: 'ঘোষণা বোর্ড ও ডাইরি', shortLabel: 'ডাইরি', ready: true };
+            var nbd = dist(player.x, player.y, OFFICE_INT.noticeBoard.cx, OFFICE_INT.noticeBoard.cy + 28);
+            if (nbd < 98 && nbd < bestDist + 14) {
+              best = { kind: 'office_diary', x: OFFICE_INT.noticeBoard.cx, y: OFFICE_INT.noticeBoard.cy + 34, label: 'ঘোষণা বোর্ড ও ডাইরি', shortLabel: 'ডাইরি', ready: true };
               bestDist = nbd;
             }
             if (assemblyActive) {
@@ -20470,20 +20528,33 @@
               return { kind: 'exit_office', x: od.x, y: od.y - 14 };
             }
             var mpHit = OFFICE_INT.mobilePhone;
-            if (wx >= mpHit.x - 16 && wx <= mpHit.x + mpHit.w + 16 && wy >= mpHit.y - 12 && wy <= mpHit.y + mpHit.h + 30) {
+            if (wx >= mpHit.x - 14 && wx <= mpHit.x + mpHit.w + 18 && wy >= mpHit.y - 14 && wy <= mpHit.y + mpHit.h + 36) {
               return { kind: 'office_mobile', x: mpHit.cx, y: mpHit.cy };
             }
+            var edHit = OFFICE_INT.expenseDiary;
+            if (edHit && wx >= edHit.x - 12 && wx <= edHit.x + edHit.w + 12 && wy >= edHit.y - 14 && wy <= edHit.y + edHit.h + 40) {
+              return { kind: 'office_expenses', x: edHit.cx, y: edHit.cy };
+            }
+            var dyHit = OFFICE_INT.diary;
+            if (wx >= dyHit.x - 18 && wx <= dyHit.x + dyHit.w + 12 && wy >= dyHit.y - 14 && wy <= dyHit.y + dyHit.h + 40) {
+              return { kind: 'office_diary', x: dyHit.cx, y: dyHit.cy };
+            }
             var odk2 = OFFICE_INT.desk;
-            if (wx >= odk2.x - 10 && wx <= odk2.x + odk2.w + 10 && wy >= odk2.y - 12 && wy <= odk2.y + odk2.h + 26) {
+            if (wx >= odk2.x - 12 && wx <= odk2.x + odk2.w + 12 && wy >= odk2.y - 14 && wy <= odk2.y + odk2.h + 30) {
+              var dDy = Math.abs(wx - OFFICE_INT.diary.cx);
+              var dEd = OFFICE_INT.expenseDiary ? Math.abs(wx - OFFICE_INT.expenseDiary.cx) : 9999;
+              var dMp = Math.abs(wx - OFFICE_INT.mobilePhone.cx);
+              if (dMp <= dEd && dMp <= dDy) return { kind: 'office_mobile', x: OFFICE_INT.mobilePhone.cx, y: OFFICE_INT.mobilePhone.cy };
+              if (dEd <= dDy) return { kind: 'office_expenses', x: OFFICE_INT.expenseDiary.cx, y: OFFICE_INT.expenseDiary.cy };
               return { kind: 'office_diary', x: OFFICE_INT.diary.cx, y: OFFICE_INT.diary.cy };
             }
             var oap = OFFICE_INT.assemblyPodium;
-            if (wx >= oap.x - 10 && wx <= oap.x + oap.w + 10 && wy >= oap.y - 10 && wy <= oap.y + oap.h + 10) {
+            if (wx >= oap.x - 12 && wx <= oap.x + oap.w + 12 && wy >= oap.y - 12 && wy <= oap.y + oap.h + 24) {
               return { kind: 'office_assembly', x: oap.cx, y: oap.cy };
             }
             var onb = OFFICE_INT.noticeBoard;
-            if (wx >= onb.x - 10 && wx <= onb.x + onb.w + 10 && wy >= 14 && wy <= onb.y + onb.h + 14) {
-              return { kind: 'office_diary', x: onb.cx, y: onb.cy + 12 };
+            if (wx >= onb.x - 18 && wx <= onb.x + onb.w + 18 && wy >= 8 && wy <= onb.y + onb.h + 28) {
+              return { kind: 'office_diary', x: onb.cx, y: onb.cy + 20 };
             }
             if (assemblyActive) {
               var attTap = getAssemblyAttendees();
@@ -20766,6 +20837,8 @@
             startSceneTransition(officeReturnScene === 'HOUSE' ? 'HOUSE' : 'OUTDOOR');
           } else if (target.kind === 'office_diary') {
             openDiaryPanel();
+          } else if (target.kind === 'office_expenses') {
+            openChiefPanel('expenses');
           } else if (target.kind === 'office_mobile') {
             mobileSubTab = 'chat';
             openChiefPanel('mobile');
@@ -20785,6 +20858,9 @@
           } else if (target.kind === 'hosp_med_table') {
             if (player.hp < MAX_PLAYER_HP && coins >= 20) {
               coins -= 20;
+              if (typeof logExpense === 'function') {
+                logExpense(20, 'চিকিৎসা ও হাসপাতাল', 'হাসপাতালের ওষুধ ও প্রাথমিক চিকিৎসা', 'general');
+              }
               player.hp = Math.min(MAX_PLAYER_HP, player.hp + 35);
               sfx.harvest();
               spawnFloatText(HOSPITAL_INT.medTable.cx, HOSPITAL_INT.medTable.y - 10, '+35 স্বাস্থ্য', '#9ee6ad');
@@ -22774,11 +22850,18 @@
             pushOutOfRect(player, HOSPITAL_INT.medTable.x, HOSPITAL_INT.medTable.y, HOSPITAL_INT.medTable.w, HOSPITAL_INT.medTable.h);
             pushOutOfRect(player, HOSPITAL_INT.desk.x, HOSPITAL_INT.desk.y, HOSPITAL_INT.desk.w, HOSPITAL_INT.desk.h);
           } else if (scene === 'OFFICE') {
-            player.x = clamp(player.x, INT_WALL + 18, INT_W - INT_WALL - 18);
-            player.y = clamp(player.y, INT_WALL + 22, INT_H - INT_WALL - 16);
-            pushOutOfRect(player, OFFICE_INT.desk.x, OFFICE_INT.desk.y, OFFICE_INT.desk.w, OFFICE_INT.desk.h);
-            pushOutOfRect(player, OFFICE_INT.assemblyPodium.x, OFFICE_INT.assemblyPodium.y, OFFICE_INT.assemblyPodium.w, OFFICE_INT.assemblyPodium.h);
-            pushOutOfRect(player, OFFICE_INT.chair.x, OFFICE_INT.chair.y, OFFICE_INT.chair.w, OFFICE_INT.chair.h);
+            player.x = clamp(player.x, INT_WALL + 20, INT_W - INT_WALL - 20);
+            player.y = clamp(player.y, INT_WALL + 28, INT_H - INT_WALL - 18);
+            // Solid back band from y=-200 through desk + podium front so player cannot wedge behind desk/chair/north wall
+            var dkCol = OFFICE_INT.desk;
+            pushOutOfRect(player, dkCol.x, -200, dkCol.w, dkCol.y + dkCol.h + 200);
+            pushOutOfRect(player, OFFICE_INT.assemblyPodium.x, -200, OFFICE_INT.assemblyPodium.w, OFFICE_INT.assemblyPodium.y + OFFICE_INT.assemblyPodium.h + 200);
+            player.x = clamp(player.x, INT_WALL + 20, INT_W - INT_WALL - 20);
+            player.y = clamp(player.y, INT_WALL + 28, INT_H - INT_WALL - 18);
+            // Top-left notice board corner slide-out clearance so player glides smoothly instead of wedging
+            if (player.x < 74 && player.y < 82) {
+              player.y = Math.max(player.y, 78);
+            }
           } else {
             player.x = clamp(player.x, 38, WORLD_W - 38);
             player.y = clamp(player.y, 44, WORLD_H - 36);
@@ -28783,14 +28866,20 @@
           roundRectPath(ctx, dk.x + 8, dk.y + 8, dk.w - 16, dk.h - 16, 4); ctx.fill();
           // Brass inkwell & candle on left side of desk
           ctx.fillStyle = '#d4a64a';
-          ctx.beginPath(); ctx.arc(dk.x + 24, dk.y + 24, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(dk.x + 17, dk.y + 24, 5.5, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#ffe294';
-          ctx.beginPath(); ctx.arc(dk.x + 24, dk.y + 24, 2.8, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(dk.x + 17, dk.y + 24, 2.6, 0, Math.PI * 2); ctx.fill();
 
           // Open Citizen Diary ledger on desk
           var dy = OFFICE_INT.diary;
-          ctx.fillStyle = '#3e2216';
+          var dyHl = !!(nearInt && nearInt.kind === 'office_diary');
+          ctx.fillStyle = dyHl ? '#8b5e2d' : '#3e2216';
           roundRectPath(ctx, dy.x - 3, dy.y - 2, dy.w + 6, dy.h + 4, 4); ctx.fill();
+          if (dyHl) {
+            ctx.strokeStyle = '#ffd978';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
           ctx.fillStyle = '#f6ecd3';
           ctx.fillRect(dy.x, dy.y, dy.w * 0.5 - 1, dy.h);
           ctx.fillRect(dy.x + dy.w * 0.5 + 1, dy.y, dy.w * 0.5 - 1, dy.h);
@@ -28803,6 +28892,54 @@
             ctx.moveTo(dy.x + dy.w * 0.5 + 4, dy.y + 8 + dl * 7);
             ctx.lineTo(dy.x + dy.w - 4, dy.y + 8 + dl * 7);
             ctx.stroke();
+          }
+
+          // Visible Crimson-Gold Expense Diary ledger book next to Citizen Diary & Mobile
+          var edy = OFFICE_INT.expenseDiary;
+          var edHl = !!(nearInt && nearInt.kind === 'office_expenses');
+          ctx.fillStyle = 'rgba(0,0,0,0.32)';
+          roundRectPath(ctx, edy.x - 1, edy.y + 1, edy.w + 6, edy.h + 4, 4); ctx.fill();
+          ctx.fillStyle = '#6f1f1d';
+          roundRectPath(ctx, edy.x - 3, edy.y - 2, edy.w + 6, edy.h + 4, 4); ctx.fill();
+          ctx.strokeStyle = edHl ? '#ffe38d' : '#d8a64a';
+          ctx.lineWidth = edHl ? 2.4 : 1.5;
+          ctx.stroke();
+          // Gold spine & warm parchment pages
+          ctx.fillStyle = '#c49236';
+          ctx.fillRect(edy.x + edy.w * 0.5 - 2, edy.y - 2, 4, edy.h + 4);
+          ctx.fillStyle = '#fff3d6';
+          ctx.fillRect(edy.x + 1, edy.y + 2, edy.w * 0.5 - 4, edy.h - 4);
+          ctx.fillRect(edy.x + edy.w * 0.5 + 3, edy.y + 2, edy.w * 0.5 - 4, edy.h - 4);
+          // Coin emblem on right page + ledger lines on left page
+          ctx.strokeStyle = 'rgba(130, 36, 30, 0.55)';
+          ctx.lineWidth = 1;
+          for (var el = 0; el < 4; el++) {
+            ctx.beginPath();
+            ctx.moveTo(edy.x + 4, edy.y + 9 + el * 7);
+            ctx.lineTo(edy.x + edy.w * 0.5 - 5, edy.y + 9 + el * 7);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#d49a2a';
+          ctx.beginPath();
+          ctx.arc(edy.x + edy.w * 0.75 + 1, edy.cy, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff8dc';
+          ctx.font = '700 9px "Noto Sans Bengali", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('৳', edy.x + edy.w * 0.75 + 1, edy.cy + 0.5);
+          ctx.textBaseline = 'alphabetic';
+          if (Array.isArray(expenseDiary) && expenseDiary.length > 0) {
+            ctx.fillStyle = '#ff6b57';
+            ctx.beginPath();
+            ctx.arc(edy.x + edy.w + 2, edy.y - 1, 7.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.font = '700 8.5px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(expenseDiary.length > 99 ? '99+' : String(expenseDiary.length), edy.x + edy.w + 2, edy.y - 0.5);
+            ctx.textBaseline = 'alphabetic';
           }
 
           // Always-visible Office Smartphone / Sardar Mobile Stand on desk
@@ -28915,10 +29052,13 @@
           ctx.restore();
 
           // Bangla labels
-          ctx.font = '700 11px "Noto Sans Bengali", "Nirmala UI", sans-serif';
+          ctx.font = '700 10.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(248, 238, 214, 0.9)';
+          ctx.fillStyle = 'rgba(248, 238, 214, 0.94)';
+          ctx.fillText('ঘোষণা বোর্ড', nb.cx, nb.y + nb.h + 13);
           ctx.fillText('নাগরিক ডাইরি', dy.cx, dk.y + dk.h + 15);
+          ctx.fillStyle = '#ffd59a';
+          ctx.fillText('খরচের ডাইরি', edy.cx, dk.y + dk.h + 15);
           ctx.fillStyle = '#8ef5b4';
           ctx.fillText('📱 মোবাইল', mpC.cx, dk.y + dk.h + 15);
           ctx.fillStyle = 'rgba(248, 238, 214, 0.9)';
@@ -28927,8 +29067,8 @@
           ctx.textAlign = 'left';
 
           if (state === 'PLAYING' && nearInt) {
-            var pxO = clamp(nearInt.x, 110, INT_W - 110);
-            var pyO = clamp(nearInt.y - 26, 30, INT_H - 26);
+            var pxO = clamp(nearInt.x, 120, INT_W - 120);
+            var pyO = nearInt.y < 102 ? clamp(nearInt.y + 18, 66, INT_H - 26) : clamp(nearInt.y - 26, 56, INT_H - 26);
             ctx.font = '600 12px "Noto Sans Bengali", "Nirmala UI", sans-serif';
             var lO = (touchActive ? '' : '[E] ') + nearInt.label;
             var twO = ctx.measureText(lO).width + 18;
