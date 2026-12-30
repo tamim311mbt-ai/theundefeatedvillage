@@ -1239,6 +1239,9 @@
       font-family: inherit;
       font-size: 12.5px;
       outline: none;
+      position: relative;
+      z-index: 20;
+      pointer-events: auto;
       user-select: text;
       -webkit-user-select: text;
       touch-action: auto;
@@ -1393,6 +1396,20 @@
       display: flex;
       gap: 6px;
       align-items: flex-end;
+      position: relative;
+      z-index: 20;
+      pointer-events: auto;
+    }
+
+    textarea#chatInput,
+    .chat-input-row input,
+    .chat-input-row textarea {
+      position: relative;
+      z-index: 20;
+      pointer-events: auto;
+      user-select: text;
+      -webkit-user-select: text;
+      touch-action: auto;
     }
 
     textarea#chatInput {
@@ -3084,7 +3101,7 @@
   </div>
 
   <!-- Settlement Chief Drawer (Plots, Shops, Hospital, Citizens) -->
-  <div id="chiefPanel" class="hidden" role="dialog" aria-label="সর্দার ও গ্রাম পরিচালনা">
+  <div id="chiefPanel" class="hidden" role="dialog" data-chat-modal="true" aria-label="সর্দার ও গ্রাম পরিচালনা">
     <div class="tp-head">
       <span class="tp-title">পরাজয়হীন গ্রাম — সর্দার ও হাসপাতাল</span>
       <span class="wc-count tabular" id="cpSummary">বাসিন্দা: 0</span>
@@ -3110,7 +3127,7 @@
   </div>
 
   <!-- Quick House Inspect & Family Command Card -->
-  <div id="houseInspectCard" class="hidden" role="dialog" aria-label="বাড়ি ও পরিবারের তথ্য">
+  <div id="houseInspectCard" class="hidden" role="dialog" data-chat-modal="true" aria-label="বাড়ি ও পরিবারের তথ্য">
     <div class="tp-head">
       <span class="tp-title" id="hiTitle">ভাড়া বাড়ি</span>
       <span class="wc-count tabular" id="hiCount">সদস্য: 0</span>
@@ -3120,7 +3137,7 @@
   </div>
 
   <!-- Economy, Warehouse, Weaving & Foreign Caravan Drawer -->
-  <div id="tradePanel" class="hidden" role="dialog" aria-label="গুদাম, তাঁত ও বাণিজ্য">
+  <div id="tradePanel" class="hidden" role="dialog" data-chat-modal="true" aria-label="গুদাম, তাঁত ও বাণিজ্য">
     <div class="tp-head">
       <span class="tp-title">গুদাম, তাঁত ও কাফেলা</span>
       <span class="wc-count tabular" id="trSummary">ওষুধ: 1</span>
@@ -3134,7 +3151,7 @@
   </div>
 
   <!-- Citizen Grievance Mailbox Drawer -->
-  <div id="mailPanel" class="hidden" role="dialog" aria-label="ডাকবাক্স ও নাগরিকদের চিঠি">
+  <div id="mailPanel" class="hidden" role="dialog" data-chat-modal="true" aria-label="ডাকবাক্স ও নাগরিকদের চিঠি">
     <div class="tp-head">
       <span class="tp-title">ডাকবাক্স — নাগরিকদের চিঠি</span>
       <span class="wc-count tabular" id="mpSummary">অপঠিত: 0</span>
@@ -3144,7 +3161,7 @@
   </div>
 
   <!-- Chief's Office Citizen Diary Drawer -->
-  <div id="diaryPanel" class="hidden" role="dialog" aria-label="নাগরিক ডাইরি ও সভা">
+  <div id="diaryPanel" class="hidden" role="dialog" data-chat-modal="true" aria-label="নাগরিক ডাইরি ও সভা">
     <div class="tp-head">
       <span class="tp-title">পরাজয়হীন গ্রাম — নাগরিক ডাইরি</span>
       <span class="wc-count tabular" id="diarySummary">মোট নাগরিক: 0</span>
@@ -3174,7 +3191,7 @@
   </div>
 
   <!-- Settings & Gemini AI Dialogue Drawer -->
-  <div id="settingsPanel" class="hidden" role="dialog" aria-label="সেটিংস ও AI কথোপকথন">
+  <div id="settingsPanel" class="hidden" role="dialog" data-chat-modal="true" aria-label="সেটিংস ও AI কথোপকথন">
     <div class="tp-head">
       <span class="tp-title">সেটিংস — নাগরিক সংলাপ ও AI</span>
       <button class="tp-close" id="spCloseBtn" type="button" aria-label="বন্ধ করুন">&times;</button>
@@ -3216,7 +3233,7 @@
   </div>
 
   <!-- Citizen Dialogue & Office Assembly Drawer -->
-  <div id="chatPanel" class="hidden" role="dialog" aria-label="নাগরিকের সাথে কথোপকথন">
+  <div id="chatPanel" class="hidden" role="dialog" data-chat-modal="true" aria-label="নাগরিকের সাথে কথোপকথন">
     <div class="tp-head">
       <span class="tp-title" id="chatTitle">নাগরিক</span>
       <span class="wc-count" id="chatModeBadge">অফলাইন</span>
@@ -4852,6 +4869,15 @@
           warehouse.cloth = Math.max(0, Math.floor(isFiniteNum(warehouse.cloth) ? warehouse.cloth : 0));
           warehouse.meat = Math.max(0, Math.floor(isFiniteNum(warehouse.meat) ? warehouse.meat : 0));
           refreshOpenFoodTable();
+          if (typeof getBlueprintMaterialStockSig === 'function' && typeof checkAndResumeWaitingBlueprintZones === 'function') {
+            var nextStockSig = getBlueprintMaterialStockSig();
+            if (typeof lastBlueprintStockSig === 'number' && nextStockSig > lastBlueprintStockSig && !_resumingWaitingZones) {
+              lastBlueprintStockSig = nextStockSig;
+              checkAndResumeWaitingBlueprintZones();
+            } else {
+              lastBlueprintStockSig = nextStockSig;
+            }
+          }
         }
         function normalizeWarehouse(raw) {
           var w = createEmptyWarehouse();
@@ -6560,27 +6586,184 @@
           return true;
         }
 
+        var lastBlueprintStockSig = -1;
+        var _resumingWaitingZones = false;
+        var waitingZoneCheckCd = 0;
+
+        function getBlueprintMaterialStockSig() {
+          var ug = (warehouse && warehouse.upgradeGoods) ? warehouse.upgradeGoods : {};
+          return (
+            Math.max(0, Math.floor(isFiniteNum(warehouse && warehouse.wood) ? warehouse.wood : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(wood) ? wood : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(warehouse && warehouse.cropItems && warehouse.cropItems[0]) ? warehouse.cropItems[0] : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(bag && bag[0]) ? bag[0] : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(warehouse && warehouse.cloth) ? warehouse.cloth : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(cloth) ? cloth : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(ug.iron_fence) ? ug.iron_fence : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(ug.stone_brick) ? ug.stone_brick : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(ug.lantern_oil) ? ug.lantern_oil : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(ug.watchtower_kit) ? ug.watchtower_kit : 0)) +
+            Math.max(0, Math.floor(isFiniteNum(ug.masonry_kit) ? ug.masonry_kit : 0))
+          );
+        }
+
+        function findVillagerByIdForZone(cid) {
+          if (!cid) return null;
+          for (var i = 0; i < settlers.length; i++) {
+            if (settlers[i] && settlers[i].id === cid) return settlers[i];
+          }
+          for (var j = 0; j < workers.length; j++) {
+            if (workers[j] && workers[j].id === cid) return workers[j];
+          }
+          return null;
+        }
+
+        function dispatchVillagerToBlueprintZone(ent, zone) {
+          if (!ent || !zone) return false;
+          zone.assigneeType = 'citizen';
+          zone.assigneeId = ent.id;
+          zone.assigneeLabel = ent.name || 'গ্রামবাসী';
+          if (ent.inHospital || (ent.hospitalStayRemainingMs && ent.hospitalStayRemainingMs > 0)) {
+            showAlert('🏥 ' + (ent.name || 'নাগরিক') + ' এখন হাসপাতালে চিকিৎসায় আছেন।', 'danger', 2.8);
+            return false;
+          }
+          var zcx = zone.x + zone.w * 0.5;
+          var edgeY = clamp(zone.y + zone.h + 16, 56, WORLD_H - 54);
+          ent.assignedTask = 'build_zone';
+          ent.assignedZoneId = zone.id;
+          ent.customOrderBn = (zone.buildNameBn || 'নকশা নির্মাণ').slice(0, 26);
+          ent.orderTimer = Math.max(150, (zone.durationSec || 22) + 95);
+          ent.orderActionCd = 0;
+          ent.assemblyAttending = false;
+          ent.orderTargetPos = {
+            x: clamp(zcx, 54, WORLD_W - 54),
+            y: edgeY
+          };
+          ent.chatBubble = 'জি! "' + (zone.buildNameBn || 'কাজ').slice(0, 14) + '" শুরু করছি';
+          ent.chatBubbleTimer = 2.8;
+          if (!Array.isArray(ent.memory)) ent.memory = [];
+          ent.memory.unshift('দিন ' + dayNum + ': নকশা কাজ — ' + zone.buildNameBn);
+          if (ent.memory.length > 5) ent.memory.length = 5;
+          return true;
+        }
+
+        function dispatchBoundAssigneeToZone(zone) {
+          if (!zone) return false;
+          if (zone.assigneeType === 'house' && zone.assigneeId) {
+            var cp = findHousePlotByQuery(zone.assigneeId);
+            if (cp) return dispatchHouseholdToBlueprintZone(cp, zone) > 0;
+          } else if (zone.assigneeType === 'citizen' && zone.assigneeId) {
+            var ent = findVillagerByIdForZone(zone.assigneeId);
+            if (ent) return dispatchVillagerToBlueprintZone(ent, zone);
+          } else if (zone.assigneeType === 'contractor') {
+            for (var ci = 0; ci < contractWorkers.length; ci++) {
+              if (contractWorkers[ci] && contractWorkers[ci].assignedZoneId === zone.id) {
+                contractWorkers[ci].remainingSec = Math.max(95, (zone.durationSec || 22) + 65);
+                return true;
+              }
+            }
+            return spawnContractWorkerForZone(zone);
+          }
+          return false;
+        }
+
+        function canDispatchContractorForZone(zone) {
+          if (!zone) return false;
+          for (var ci = 0; ci < contractWorkers.length; ci++) {
+            if (contractWorkers[ci] && contractWorkers[ci].assignedZoneId === zone.id) return true;
+          }
+          if (contractWorkers.length >= 6) return false;
+          var fee = CONTRACT_WORKER_TASKS.build_zone.fee;
+          return coins >= fee;
+        }
+
+        function checkAndResumeWaitingBlueprintZones() {
+          if (typeof state !== 'undefined' && state !== 'PLAYING') return 0;
+          if (_resumingWaitingZones || !Array.isArray(blueprintZones) || blueprintZones.length === 0) return 0;
+          _resumingWaitingZones = true;
+          var resumed = 0;
+          try {
+            for (var i = 0; i < blueprintZones.length; i++) {
+              var bz = blueprintZones[i];
+              if (!bz || bz.status !== 'waiting_materials' || bz.consumedMaterials) continue;
+              var missing = getZoneMissingMaterials(bz);
+              if (missing.length > 0) continue;
+              if (bz.assigneeType === 'contractor' && !canDispatchContractorForZone(bz)) continue;
+              if (bz.assigneeType === 'citizen' && bz.assigneeId) {
+                var wEnt = findVillagerByIdForZone(bz.assigneeId);
+                if (!wEnt || wEnt.inHospital || (wEnt.hospitalStayRemainingMs && wEnt.hospitalStayRemainingMs > 0)) continue;
+              }
+              if (!consumeZoneMaterials(bz)) continue;
+              bz.status = 'in_progress';
+              dispatchBoundAssigneeToZone(bz);
+              resumed++;
+              showAlert('✅ প্রয়োজনীয় মাল পৌঁছেছে — "' + bz.buildNameBn + '"-এর কাজ শুরু হয়েছে!', 'good', 3.4);
+              spawnFloatText(bz.x + bz.w * 0.5, bz.y - 14, '✅ মাল পৌঁছেছে — কাজ শুরু!', '#b8f5bf');
+              addDiaryLog('build', 'মাল পৌঁছানোয় স্বয়ংক্রিয়ভাবে কাজ শুরু: "' + bz.buildNameBn + '" (' + (bz.assigneeLabel || 'কর্মী') + ')');
+              if (blueprintZoneCardOpen && activeBlueprintZoneId === bz.id) {
+                openBlueprintZoneCard(bz.id);
+              }
+            }
+            if (resumed > 0) {
+              saveProgress();
+              syncHud();
+            }
+          } finally {
+            _resumingWaitingZones = false;
+            lastBlueprintStockSig = getBlueprintMaterialStockSig();
+          }
+          return resumed;
+        }
+
         function assignBlueprintZone(zone, assigneeVal) {
           if (!zone) return false;
           if (zone.status === 'completed') return false;
-          var ok = false;
+          var boundHouse = null;
+          var boundEnt = null;
+          var boundContractor = false;
           if (assigneeVal && assigneeVal.indexOf('house:') === 0) {
             var hQuery = assigneeVal.slice(6);
             var cp = findHousePlotByQuery(hQuery);
             if (cp) {
-              ok = dispatchHouseholdToBlueprintZone(cp, zone) > 0;
+              ensurePlotHouseIdentity(cp, null);
+              zone.assigneeType = 'house';
+              zone.assigneeId = cp.houseId || ('house_' + cp.id);
+              zone.assigneeLabel = cp.houseName;
+              boundHouse = cp;
+            }
+          } else if (assigneeVal && assigneeVal.indexOf('cit:') === 0) {
+            var cid = assigneeVal.slice(4);
+            var ent = findVillagerByIdForZone(cid);
+            if (ent) {
+              zone.assigneeType = 'citizen';
+              zone.assigneeId = ent.id;
+              zone.assigneeLabel = ent.name || 'গ্রামবাসী';
+              boundEnt = ent;
             }
           } else if (assigneeVal === 'contractor') {
-            ok = spawnContractWorkerForZone(zone);
+            zone.assigneeType = 'contractor';
+            zone.assigneeLabel = 'ঠিকা শ্রমিক';
+            boundContractor = true;
           } else {
-            // Default: pick first household with healthy members if available, otherwise keep marked
             zone.status = 'marked';
           }
           var missing = getZoneMissingMaterials(zone);
           if (!zone.consumedMaterials && missing.length > 0) {
             zone.status = 'waiting_materials';
-            showAlert('⚠️ এই কাজের জন্য প্রয়োজনীয় মাল কম আছে: ' + formatMissingMaterialsBn(missing), 'danger', 3.6);
-          } else if (ok) {
+            showAlert('⚠️ এই কাজের জন্য প্রয়োজনীয় মাল কম আছে: ' + formatMissingMaterialsBn(missing) + ' (মাল এলে কাজ নিজেই শুরু হবে)', 'danger', 3.8);
+            saveProgress();
+            syncHud();
+            return false;
+          }
+          var ok = false;
+          if (boundHouse) {
+            ok = dispatchHouseholdToBlueprintZone(boundHouse, zone) > 0;
+          } else if (boundEnt) {
+            ok = dispatchVillagerToBlueprintZone(boundEnt, zone);
+          } else if (boundContractor) {
+            ok = spawnContractWorkerForZone(zone);
+          }
+          if (ok) {
             consumeZoneMaterials(zone);
             zone.status = 'in_progress';
             showAlert('📐 নকশা কাজ শুরু হয়েছে: "' + zone.buildNameBn + '" (' + (zone.assigneeLabel || 'কর্মী') + ')', 'good', 3.0);
@@ -6647,6 +6830,16 @@
             houseOpts.push('<option value="house:' + escapeHtml(hId) + '">🏠 ' + escapeHtml(cp.houseName) + ' (' + healthy + '/' + res.length + ' সুস্থ)</option>');
           }
           html += houseOpts.join('');
+          var citOpts = [];
+          for (var si = 0; si < settlers.length; si++) {
+            var st = settlers[si];
+            if (!st || !st.id) continue;
+            var hTag = st.inHospital ? ' (হাসপাতালে)' : '';
+            citOpts.push('<option value="cit:' + escapeHtml(st.id) + '">👤 ' + escapeHtml(st.name || 'গ্রামবাসী') + hTag + '</option>');
+          }
+          if (citOpts.length > 0) {
+            html += '<optgroup label="একক গ্রামবাসী">' + citOpts.join('') + '</optgroup>';
+          }
           html += '<option value="contractor">👷 ঠিকা শ্রমিক নিয়োগ (২৫ কয়েন)</option>';
           html += '<option value="">📐 শুধু দাগিয়ে রাখুন (পরে কাজ দেবেন)</option>';
           selEl.innerHTML = html;
@@ -6726,6 +6919,7 @@
           blueprintPromptOpen = false;
           pendingBlueprintDraft = null;
           if (blueprintPromptModalEl) blueprintPromptModalEl.classList.add('hidden');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         function openBlueprintZoneCard(zoneId) {
@@ -6903,6 +7097,7 @@
           blueprintZoneCardOpen = false;
           activeBlueprintZoneId = '';
           if (blueprintZoneCardEl) blueprintZoneCardEl.classList.add('hidden');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         function attachZoneModalEventIsolation(el) {
@@ -7836,6 +8031,7 @@
         function closeDiaryPanel() {
           diaryPanelOpen = false;
           if (diaryPanelEl) diaryPanelEl.classList.add('hidden');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         function toggleDiaryPanel() {
@@ -8083,6 +8279,7 @@
           settingsPanelOpen = false;
           if (settingsPanelEl) settingsPanelEl.classList.add('hidden');
           if (settingsBtn) settingsBtn.classList.remove('active');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         function toggleSettingsPanel() {
@@ -9901,7 +10098,9 @@
           chatBusy = false;
           setVoiceStatus('');
           if (chatPanelEl) chatPanelEl.classList.remove('hidden');
+          keys = {};
           mouse.down = false;
+          touchFire = false;
           if (opts && opts.isSardarSummon && found && found.ref && activeChatHouseId) {
             recordCitizenMemory('দিন ' + dayNum + ': সর্দারের অফিসে "' + (found.ref.houseName || 'পরিবার') + '"-এর সরদার ' + found.ref.name + '-কে তলব করা হয়েছে।');
           }
@@ -9917,6 +10116,7 @@
           activeChatHousePlotId = -1;
           lastGeminiChatError = '';
           if (chatPanelEl) chatPanelEl.classList.add('hidden');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
           if (wasAssemblyChat && assemblyActive && !(opts && opts.keepAssembly)) {
             endAssembly({ silent: !!(opts && opts.silent) });
           }
@@ -9932,18 +10132,37 @@
           });
         }
         if (chatPanelEl) {
-          chatPanelEl.addEventListener('mousedown', function (e) { e.stopPropagation(); });
-          chatPanelEl.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+          var chatEvs = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'keydown', 'keyup', 'keypress'];
+          for (var cei = 0; cei < chatEvs.length; cei++) {
+            chatPanelEl.addEventListener(chatEvs[cei], function (e) { e.stopPropagation(); }, chatEvs[cei].indexOf('touch') === 0 ? { passive: true } : false);
+          }
         }
         if (chatSendBtn) {
-          chatSendBtn.addEventListener('click', function () {
+          chatSendBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
             ensureAudio();
             var valToSend = chatInputEl ? chatInputEl.value : '';
             sendCitizenChatMessage(valToSend);
             if (chatInputEl && chatInputEl.tagName === 'TEXTAREA') chatInputEl.style.height = 'auto';
+            if (chatInputEl && typeof chatInputEl.focus === 'function') {
+              requestAnimationFrame(function () { if (chatPanelOpen && chatInputEl) chatInputEl.focus(); });
+            }
           });
         }
         if (chatInputEl) {
+          var chatRowEl = chatInputEl.closest ? chatInputEl.closest('.chat-input-row') : null;
+          if (chatRowEl) {
+            var rowEvs = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'];
+            for (var rei = 0; rei < rowEvs.length; rei++) {
+              chatRowEl.addEventListener(rowEvs[rei], function (e) { e.stopPropagation(); }, rowEvs[rei].indexOf('touch') === 0 ? { passive: true } : false);
+            }
+          }
+          var inpClickEvs = ['pointerdown', 'mousedown', 'touchstart', 'click'];
+          for (var ice = 0; ice < inpClickEvs.length; ice++) {
+            chatInputEl.addEventListener(inpClickEvs[ice], function (e) {
+              e.stopPropagation();
+            }, inpClickEvs[ice].indexOf('touch') === 0 ? { passive: true } : false);
+          }
           chatInputEl.addEventListener('input', function () {
             if (chatInputEl.tagName === 'TEXTAREA') {
               chatInputEl.style.height = 'auto';
@@ -12345,6 +12564,9 @@
           });
         }
 
+        var isInputFocused = false;
+        var MODAL_INPUT_GUARD_SELECTOR = 'input, textarea, select, [contenteditable="true"], [data-chat-modal="true"], [data-zone-modal="true"]';
+
         function isInsideZoneModal(el) {
           if (!el || !el.closest) return false;
           return !!el.closest('[data-zone-modal="true"]');
@@ -12352,9 +12574,69 @@
 
         function isEditableTarget(el) {
           if (!el) return false;
+          if (el.closest && el.closest(MODAL_INPUT_GUARD_SELECTOR)) return true;
           var tag = el.tagName ? el.tagName.toUpperCase() : '';
-          return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable || isInsideZoneModal(el);
+          return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
         }
+
+        function releaseAllInputsAndFocus() {
+          keys = {};
+          isInputFocused = false;
+          mouse.down = false;
+          touchFire = false;
+          if (typeof bpDrag === 'object' && bpDrag) {
+            bpDrag.active = false;
+            bpDrag.touchId = null;
+          }
+          if (typeof joy === 'object' && joy) {
+            joy.active = false;
+            joy.id = null;
+            joy.dx = 0;
+            joy.dy = 0;
+            if (typeof joystickKnob !== 'undefined' && joystickKnob) {
+              joystickKnob.style.transform = 'translate(0px,0px)';
+            }
+          }
+          if (typeof fireBtn !== 'undefined' && fireBtn && fireBtn.classList) {
+            fireBtn.classList.remove('active');
+          }
+          if (typeof player === 'object' && player) {
+            player.dx = 0;
+            player.dy = 0;
+            player.vx = 0;
+            player.vy = 0;
+            player._isMoving = false;
+          }
+          if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === 'function') {
+            try { document.activeElement.blur(); } catch (err) {}
+          }
+        }
+
+        document.addEventListener('focusin', function (e) {
+          if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) {
+            isInputFocused = true;
+            keys = {};
+          }
+        });
+        document.addEventListener('focusout', function () {
+          setTimeout(function () {
+            var ae = document.activeElement;
+            isInputFocused = !!(ae && ae.closest && ae.closest('input, textarea, select, [contenteditable="true"]'));
+          }, 0);
+        });
+        window.addEventListener('blur', function () {
+          releaseAllInputsAndFocus();
+        });
+
+        // Unified event isolation for all modals/drawers (prevents click/key leaks without blocking native typing/scroll)
+        ['chiefPanel', 'houseInspectCard', 'tradePanel', 'mailPanel', 'diaryPanel', 'settingsPanel', 'interiorPanel'].forEach(function (mId) {
+          var mEl = document.getElementById(mId);
+          if (!mEl) return;
+          var evs = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'keydown', 'keyup', 'keypress'];
+          for (var mi = 0; mi < evs.length; mi++) {
+            mEl.addEventListener(evs[mi], function (e) { e.stopPropagation(); }, evs[mi].indexOf('touch') === 0 ? { passive: true } : false);
+          }
+        });
 
         function isChatOrOfficeModalOpen() {
           return !!(
@@ -12371,9 +12653,24 @@
         }
 
         window.addEventListener('keydown', function (e) {
+          if (e.target && e.target.closest && e.target.closest(MODAL_INPUT_GUARD_SELECTOR)) {
+            if (e.code === 'Escape' && !e.shiftKey) {
+              if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+              if (typeof closeBlueprintPromptModal === 'function' && typeof blueprintPromptOpen !== 'undefined' && blueprintPromptOpen) closeBlueprintPromptModal();
+              else if (typeof closeBlueprintZoneCard === 'function' && typeof blueprintZoneCardOpen !== 'undefined' && blueprintZoneCardOpen) closeBlueprintZoneCard();
+              else if (chatPanelOpen) closeChatPanel();
+              else if (settingsPanelOpen) closeSettingsPanel();
+              else if (diaryPanelOpen) closeDiaryPanel();
+              else if (mailPanelOpen) closeMailPanel();
+              else if (houseInspectOpen) closeHouseInspectCard();
+              else if (chiefPanelOpen) closeChiefPanel();
+              else if (tradePanelOpen) closeTradePanel();
+            }
+            return;
+          }
           var code = e.code;
           var isShiftKey = (e.key === 'Shift' || code === 'ShiftLeft' || code === 'ShiftRight');
-          var editing = isEditableTarget(e.target) || isEditableTarget(document.activeElement) || isInsideZoneModal(e.target) || isInsideZoneModal(document.activeElement);
+          var editing = isInputFocused || isEditableTarget(e.target) || isEditableTarget(document.activeElement);
           if (editing) {
             if (isShiftKey || e.shiftKey) return;
             if (code === 'Escape') {
@@ -12449,7 +12746,10 @@
         });
 
         window.addEventListener('keyup', function (e) {
-          if (isEditableTarget(e.target) || isEditableTarget(document.activeElement) || isChatOrOfficeModalOpen()) {
+          if (e.target && e.target.closest && e.target.closest(MODAL_INPUT_GUARD_SELECTOR)) {
+            return;
+          }
+          if (isInputFocused || isEditableTarget(e.target) || isEditableTarget(document.activeElement)) {
             return;
           }
           if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
@@ -12459,7 +12759,10 @@
         });
 
         window.addEventListener('keypress', function (e) {
-          if (isEditableTarget(e.target) || isEditableTarget(document.activeElement) || isChatOrOfficeModalOpen()) {
+          if (e.target && e.target.closest && e.target.closest(MODAL_INPUT_GUARD_SELECTOR)) {
+            return;
+          }
+          if (isInputFocused || isEditableTarget(e.target) || isEditableTarget(document.activeElement) || isChatOrOfficeModalOpen()) {
             return;
           }
         });
@@ -13310,6 +13613,7 @@
           interiorPanelOpen = false;
           interiorPanelMode = '';
           interiorPanelEl.classList.add('hidden');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         intCloseBtn.addEventListener('click', function (e) {
@@ -13569,6 +13873,7 @@
           workerPanelOpen = false;
           workerPanelEl.classList.add('hidden');
           workerToggleBtn.classList.remove('active');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         function openGunPanel() {
@@ -13592,6 +13897,7 @@
           gunPanelOpen = false;
           gunPanelEl.classList.add('hidden');
           gunToggleBtn.classList.remove('active');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         function toggleGunPanel() {
@@ -14066,6 +14372,7 @@
           mailPanelOpen = false;
           if (mailPanelEl) mailPanelEl.classList.add('hidden');
           if (mailToggleBtn) mailToggleBtn.classList.remove('active');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         function toggleMailPanel() {
@@ -14762,6 +15069,7 @@
           houseInspectOpen = false;
           activeInspectPlotId = -1;
           if (houseInspectCardEl) houseInspectCardEl.classList.add('hidden');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         function dispatchHouseTask(plotId, task, noteBn) {
@@ -14863,6 +15171,14 @@
               saveProgress();
               renderHouseInspectCard();
             });
+            rnInp.addEventListener('keydown', function (e) {
+              e.stopPropagation();
+              if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.shiftKey) return;
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                rnBtn.click();
+              }
+            });
           }
           var cBtnEls = hiBodyEl.querySelectorAll('.hi-cmd-btn');
           for (var ci = 0; ci < cBtnEls.length; ci++) {
@@ -14952,6 +15268,7 @@
           chiefPanelOpen = false;
           chiefPanelEl.classList.add('hidden');
           chiefToggleBtn.classList.remove('active');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         function toggleChiefPanel() {
@@ -15652,6 +15969,16 @@
                 submitCustomOrderForm();
               }
             });
+            if (ftCQty) {
+              ftCQty.addEventListener('keydown', function (e) {
+                e.stopPropagation();
+                if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') return;
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  submitCustomOrderForm();
+                }
+              });
+            }
           }
           var ftChips = cpBody.querySelectorAll('.ft-chip');
           for (var fc = 0; fc < ftChips.length; fc++) {
@@ -16343,6 +16670,7 @@
           pendingCaravanSaleKind = '';
           tradePanelEl.classList.add('hidden');
           tradeToggleBtn.classList.remove('active');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         function toggleTradePanel() {
@@ -17194,6 +17522,7 @@
           turretPanelOpen = false;
           turretPanelEl.classList.add('hidden');
           turretToggleBtn.classList.remove('active');
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
         }
 
         function toggleTurretPanel() {
@@ -19821,6 +20150,15 @@
           }
           // Foreign import order delivery ticks
           tickForeignOrders(dt);
+          if (typeof waitingZoneCheckCd === 'number') {
+            waitingZoneCheckCd -= dt;
+            if (waitingZoneCheckCd <= 0) {
+              waitingZoneCheckCd = 1.25;
+              if (typeof checkAndResumeWaitingBlueprintZones === 'function') {
+                checkAndResumeWaitingBlueprintZones();
+              }
+            }
+          }
           checkMapExpansionMilestone();
 
           // Keep dismounted horse outside all building footprints
