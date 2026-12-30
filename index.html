@@ -3460,12 +3460,13 @@
       }
 
       function wipeAllSavedStorage() {
-        var keys = [
+        // Clear only game save & legacy backup keys; preserve dedicated Gemini API key & AI settings
+        var saveKeys = [
           'porajoyhin_gram_save_v1', 'porajoyhin_gram_armory_v1', 'porajoyhin_gram_best_v1',
           'hollowstead_save_v1', 'hollowstead_armory_v1', 'hollowstead_best_v1'
         ];
-        for (var k = 0; k < keys.length; k++) {
-          try { localStorage.removeItem(keys[k]); } catch (e) {}
+        for (var k = 0; k < saveKeys.length; k++) {
+          try { localStorage.removeItem(saveKeys[k]); } catch (e) {}
         }
       }
 
@@ -11313,20 +11314,23 @@
           officeExitingList = [];
           officeReturnScene = 'OUTDOOR';
           mobileSubTab = 'chat';
-          closeTurretPanel();
-          closeWorkerPanel();
-          closeGunPanel();
-          closeInteriorPanel();
-          closeDiaryPanel();
-          closeChatPanel({ silent: true, keepAssembly: true });
-          if (typeof closeChiefPanel === 'function') closeChiefPanel();
-          if (typeof closeHouseInspectCard === 'function') closeHouseInspectCard();
-          if (typeof closeTradePanel === 'function') closeTradePanel();
-          if (typeof closeMailPanel === 'function') closeMailPanel();
-          if (typeof closeFarmCropPicker === 'function') closeFarmCropPicker();
-          if (typeof closeBlueprintPromptModal === 'function') closeBlueprintPromptModal();
-          if (typeof closeBlueprintZoneCard === 'function') closeBlueprintZoneCard();
-          skipNightBtn.style.display = 'inline-flex';
+          try {
+            if (typeof closeTurretPanel === 'function') closeTurretPanel();
+            if (typeof closeWorkerPanel === 'function') closeWorkerPanel();
+            if (typeof closeGunPanel === 'function') closeGunPanel();
+            if (typeof closeInteriorPanel === 'function') closeInteriorPanel();
+            if (typeof closeDiaryPanel === 'function') closeDiaryPanel();
+            if (typeof closeChatPanel === 'function') closeChatPanel({ silent: true, keepAssembly: true });
+            if (typeof closeChiefPanel === 'function') closeChiefPanel();
+            if (typeof closeHouseInspectCard === 'function') closeHouseInspectCard();
+            if (typeof closeTradePanel === 'function') closeTradePanel();
+            if (typeof closeMailPanel === 'function') closeMailPanel();
+            if (typeof closeFarmCropPicker === 'function') closeFarmCropPicker();
+            if (typeof closeBlueprintPromptModal === 'function') closeBlueprintPromptModal();
+            if (typeof closeBlueprintZoneCard === 'function') closeBlueprintZoneCard();
+          } catch (closeErr) {}
+          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
+          if (skipNightBtn && skipNightBtn.style) skipNightBtn.style.display = 'inline-flex';
           selectCrop(0);
           syncZoomReadout();
           syncHud();
@@ -12380,12 +12384,16 @@
         });
 
         // ---- INPUT ----
-        var keys = {};
-        var mouse = { x: WORLD_W / 2, y: WORLD_H / 2, screenX: 0, screenY: 0, down: false, active: false };
-
-        var joy = { active: false, id: null, dx: 0, dy: 0, originX: 0, originY: 0 };
-        var touchFire = false;
-        var autoWalkTarget = null;
+        var keys, mouse, joy, touchFire, autoWalkTarget;
+        if (!keys || typeof keys !== 'object') keys = {};
+        if (!mouse || typeof mouse !== 'object') {
+          mouse = { x: WORLD_W / 2, y: WORLD_H / 2, screenX: 0, screenY: 0, down: false, active: false };
+        }
+        if (!joy || typeof joy !== 'object') {
+          joy = { active: false, id: null, dx: 0, dy: 0, originX: 0, originY: 0 };
+        }
+        if (typeof touchFire !== 'boolean') touchFire = false;
+        if (typeof autoWalkTarget === 'undefined') autoWalkTarget = null;
 
         function setTouchVisibility() {
           if (state === 'PLAYING' && (touchActive || window.innerWidth <= 820)) {
@@ -12580,36 +12588,57 @@
         }
 
         function releaseAllInputsAndFocus() {
-          keys = {};
-          isInputFocused = false;
-          mouse.down = false;
-          touchFire = false;
-          if (typeof bpDrag === 'object' && bpDrag) {
-            bpDrag.active = false;
-            bpDrag.touchId = null;
-          }
-          if (typeof joy === 'object' && joy) {
-            joy.active = false;
-            joy.id = null;
-            joy.dx = 0;
-            joy.dy = 0;
-            if (typeof joystickKnob !== 'undefined' && joystickKnob) {
-              joystickKnob.style.transform = 'translate(0px,0px)';
+          try {
+            if (typeof keys !== 'undefined' && keys) {
+              if (typeof Set !== 'undefined' && keys instanceof Set) {
+                keys.clear();
+              } else if (typeof Map !== 'undefined' && keys instanceof Map) {
+                keys.clear();
+              } else if (typeof keys === 'object') {
+                keys = {};
+              } else {
+                keys = {};
+              }
+            } else {
+              keys = {};
             }
-          }
-          if (typeof fireBtn !== 'undefined' && fireBtn && fireBtn.classList) {
-            fireBtn.classList.remove('active');
-          }
-          if (typeof player === 'object' && player) {
-            player.dx = 0;
-            player.dy = 0;
-            player.vx = 0;
-            player.vy = 0;
-            player._isMoving = false;
-          }
-          if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === 'function') {
-            try { document.activeElement.blur(); } catch (err) {}
-          }
+            if (typeof isInputFocused !== 'undefined') isInputFocused = false;
+            if (typeof mouse !== 'undefined' && mouse && typeof mouse === 'object') {
+              mouse.down = false;
+            }
+            if (typeof touchFire !== 'undefined') touchFire = false;
+            if (typeof inputState !== 'undefined' && inputState && typeof inputState === 'object') {
+              if ('down' in inputState) inputState.down = false;
+              if ('dx' in inputState) inputState.dx = 0;
+              if ('dy' in inputState) inputState.dy = 0;
+            }
+            if (typeof bpDrag !== 'undefined' && bpDrag && typeof bpDrag === 'object') {
+              bpDrag.active = false;
+              bpDrag.touchId = null;
+            }
+            if (typeof joy !== 'undefined' && joy && typeof joy === 'object') {
+              joy.active = false;
+              joy.id = null;
+              joy.dx = 0;
+              joy.dy = 0;
+              if (typeof joystickKnob !== 'undefined' && joystickKnob && joystickKnob.style) {
+                joystickKnob.style.transform = 'translate(0px,0px)';
+              }
+            }
+            if (typeof fireBtn !== 'undefined' && fireBtn && fireBtn.classList) {
+              fireBtn.classList.remove('active');
+            }
+            if (typeof player !== 'undefined' && player && typeof player === 'object') {
+              player.dx = 0;
+              player.dy = 0;
+              player.vx = 0;
+              player.vy = 0;
+              player._isMoving = false;
+            }
+            if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === 'function') {
+              document.activeElement.blur();
+            }
+          } catch (releaseErr) {}
         }
 
         document.addEventListener('focusin', function (e) {
@@ -13870,10 +13899,12 @@
         }
 
         function closeWorkerPanel() {
-          workerPanelOpen = false;
-          workerPanelEl.classList.add('hidden');
-          workerToggleBtn.classList.remove('active');
-          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
+          try {
+            workerPanelOpen = false;
+            if (workerPanelEl && workerPanelEl.classList) workerPanelEl.classList.add('hidden');
+            if (workerToggleBtn && workerToggleBtn.classList) workerToggleBtn.classList.remove('active');
+            if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
+          } catch (err) {}
         }
 
         function openGunPanel() {
@@ -13894,10 +13925,12 @@
         }
 
         function closeGunPanel() {
-          gunPanelOpen = false;
-          gunPanelEl.classList.add('hidden');
-          gunToggleBtn.classList.remove('active');
-          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
+          try {
+            gunPanelOpen = false;
+            if (gunPanelEl && gunPanelEl.classList) gunPanelEl.classList.add('hidden');
+            if (gunToggleBtn && gunToggleBtn.classList) gunToggleBtn.classList.remove('active');
+            if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
+          } catch (err) {}
         }
 
         function toggleGunPanel() {
@@ -17519,10 +17552,12 @@
         }
 
         function closeTurretPanel() {
-          turretPanelOpen = false;
-          turretPanelEl.classList.add('hidden');
-          turretToggleBtn.classList.remove('active');
-          if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
+          try {
+            turretPanelOpen = false;
+            if (turretPanelEl && turretPanelEl.classList) turretPanelEl.classList.add('hidden');
+            if (turretToggleBtn && turretToggleBtn.classList) turretToggleBtn.classList.remove('active');
+            if (typeof releaseAllInputsAndFocus === 'function') releaseAllInputsAndFocus();
+          } catch (err) {}
         }
 
         function toggleTurretPanel() {
