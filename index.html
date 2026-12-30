@@ -3296,6 +3296,7 @@
       <button class="drawer-tab" data-ctab="import" type="button">বিদেশি আমদানি</button>
       <button class="drawer-tab" data-ctab="upgrades" type="button">উন্নয়ন ও শ্রমিক</button>
       <button class="drawer-tab" data-ctab="economy" type="button">রাজস্ব</button>
+      <button class="drawer-tab" data-ctab="expenses" type="button">খরচের ডায়েরি</button>
       <button class="drawer-tab" data-ctab="hospital" type="button">হাসপাতাল</button>
       <button class="drawer-tab" data-ctab="citizens" type="button">নাগরিক</button>
     </div>
@@ -3814,7 +3815,7 @@
         var familyGrowthTimer = 55;
         var OX = 560;
         var OY = 380;
-        var DAY_DURATION = 300; // 5 real minutes day
+        var DAY_DURATION = 480; // 8 real minutes day
         var NIGHT_DURATION = 120; // 2 real minutes night
         var SEASON_DURATION = 1200; // 20 real minutes per season
         var lastCycleTimestamp = Date.now();
@@ -5745,6 +5746,16 @@
         var foreignTradeOffer = null;
         var foreignOrderSeq = 1;
         var foreignChatBusy = false;
+        var foreignChatDraft = '';
+        var foreignCustomNameDraft = '';
+        var foreignCustomQtyDraft = '1';
+        var foreignTargetZoneDraft = '';
+        var expenseDiary = [];
+        var expenseSeq = 1;
+        var expenseFilter = 'all';
+        var lastTrackedCoins = null;
+        var expenseLoggedTickCoins = 0;
+        var winterSnowCover = 0;
         var rotateHintBannerEl = document.getElementById('rotateHintBanner');
         var rotateLockBtn = document.getElementById('rotateLockBtn');
         var rotateDismissBtn = document.getElementById('rotateDismissBtn');
@@ -5760,6 +5771,167 @@
           });
           if (diaryLogs.length > 18) diaryLogs.length = 18;
           if (diaryPanelOpen && typeof renderDiaryPanel === 'function') renderDiaryPanel();
+        }
+
+        function logExpense(amount, categoryBn, detailBn, catKey) {
+          var amt = Math.round(isFiniteNum(amount) ? amount : 0);
+          if (amt <= 0) return null;
+          var remain = Math.max(0, Math.ceil((isNight ? NIGHT_DURATION : DAY_DURATION) - phaseTime));
+          var mins = Math.floor(remain / 60);
+          var secs = remain % 60;
+          var ts = 'দিন ' + dayNum + ' · ' + (isNight ? 'রাত' : 'দিন') + ' (' + mins + ':' + (secs < 10 ? '0' + secs : secs) + ')';
+          var entry = {
+            id: 'ex_' + (expenseSeq++),
+            day: dayNum,
+            timeStr: ts,
+            amount: amt,
+            categoryKey: catKey || 'general',
+            categoryBn: String(categoryBn || 'সাধারণ খরচ').slice(0, 32),
+            detailBn: String(detailBn || 'কোষাগার ব্যয়').slice(0, 80),
+            balanceAfter: Math.max(0, Math.floor(coins))
+          };
+          expenseDiary.unshift(entry);
+          if (expenseDiary.length > 150) expenseDiary.length = 150;
+          expenseLoggedTickCoins += amt;
+          return entry;
+        }
+
+        function syncExpenseDeltaTracker() {
+          if (lastTrackedCoins === null || !isFiniteNum(lastTrackedCoins)) {
+            lastTrackedCoins = Math.floor(coins);
+            expenseLoggedTickCoins = 0;
+            return;
+          }
+          var cur = Math.floor(coins);
+          var drop = lastTrackedCoins - cur;
+          if (drop > 0) {
+            var unlogged = drop - expenseLoggedTickCoins;
+            if (unlogged > 0) {
+              logExpense(unlogged, 'সাধারণ খরচ', 'ক্রয় / উন্নয়ন / মেরামত ব্যয়', 'general');
+            }
+          }
+          lastTrackedCoins = cur;
+          expenseLoggedTickCoins = 0;
+        }
+
+        function returnForeignWorker(idOrName, reasonBn) {
+          if (!Array.isArray(contractWorkers) || contractWorkers.length === 0) return null;
+          var q = String(idOrName || '').trim().toLowerCase();
+          var hitIdx = -1;
+          for (var i = 0; i < contractWorkers.length; i++) {
+            var cw = contractWorkers[i];
+            if (!cw) continue;
+            if (cw.id === idOrName || (q && cw.isPermanent && (String(cw.name || '').toLowerCase().indexOf(q) !== -1 || String(cw.jobTitle || '').toLowerCase().indexOf(q) !== -1))) {
+              hitIdx = i;
+              break;
+            }
+          }
+          // Fallback: if no specific match and only 1 permanent foreign worker exists
+          if (hitIdx < 0 && !q) {
+            var permIdx = -1, permCount = 0;
+            for (var p = 0; p < contractWorkers.length; p++) {
+              if (contractWorkers[p] && contractWorkers[p].isPermanent) { permIdx = p; permCount++; }
+            }
+            if (permCount === 1) hitIdx = permIdx;
+          }
+          if (hitIdx < 0) return null;
+          var removed = contractWorkers[hitIdx];
+          var rName = removed.name || 'বিদেশি কর্মী';
+          var rTitle = removed.jobTitle || removed.taskBn || 'বিশেষজ্ঞ';
+          // Clear assigned tasks & night-guard duty safely
+          removed.nightGuard = false;
+          removed.nightGuardPost = null;
+          removed.nightGuardRestTimer = 0;
+          removed.nightGuardRetreat = false;
+          removed.assignedTask = '';
+          removed.assignedZoneId = '';
+          removed.customOrderBn = '';
+          removed.orderTimer = 0;
+          removed.salaryDue = 0;
+          if (Array.isArray(blueprintZones)) {
+            for (var bi = 0; bi < blueprintZones.length; bi++) {
+              var bz = blueprintZones[bi];
+              if (bz && bz.assigneeType === 'contract' && bz.assigneeId === removed.id) {
+                bz.assigneeType = '';
+                bz.assigneeId = '';
+                bz.assigneeLabel = 'অনির্ধারিত';
+              }
+            }
+          }
+          contractWorkers.splice(hitIdx, 1);
+          var msg = 'বিদেশি কর্মী ফেরত পাঠানো হয়েছে: ' + rName + ' (' + rTitle + ')' + (reasonBn ? (' — ' + reasonBn) : '') + '। বেতন চার্জ বন্ধ হয়েছে।';
+          addDiaryLog('econ', msg);
+          showAlert('👋 ' + msg, 'good', 3.4);
+          lastChiefKey = '';
+          saveProgress();
+          syncHud();
+          return removed;
+        }
+
+        function extractTargetLocationName(text) {
+          var s = String(text || '').trim();
+          if (!s) return '';
+          var m = s.match(/(?:এটা|এটি|পণ্যটি|এগুলো)?\s*["'“”]?([^"'“”\n,.।]{2,36}?)["'“”]?\s*(?:জায়গায়|জায়গায়|স্থানে|নকশায়|নকশায়|এলাকায়|এলাকায়|জোনে)\s*(?:সেট\s*হবে|বসাও|বসান|বসবে|তৈরি\s*হবে|পাঠাও|ডেলিভারি|দিন|রাখুন)?/i);
+          if (m && m[1]) {
+            var cand = m[1].replace(/^(এটা|এটি|পণ্যটি|আমি|চাই|এবং|ও)\s+/g, '').trim();
+            if (cand.length >= 2) return cand.slice(0, 36);
+          }
+          var mEn = s.match(/(?:place|set|deliver|build)\s+(?:at|in|on)\s+([A-Za-z0-9\u0980-\u09FF _-]{2,32})/i);
+          if (mEn && mEn[1]) return mEn[1].trim().slice(0, 36);
+          return '';
+        }
+
+        function resolveNamedBlueprintZone(nameQuery, autoCreateIfMissing) {
+          var q = String(nameQuery || '').trim();
+          if (!q) return null;
+          var ql = q.toLowerCase();
+          if (Array.isArray(blueprintZones)) {
+            for (var i = 0; i < blueprintZones.length; i++) {
+              var bz = blueprintZones[i];
+              if (!bz) continue;
+              var lbl = String(bz.label || bz.instructionBn || bz.buildNameBn || '').toLowerCase();
+              if (lbl && (lbl === ql || lbl.indexOf(ql) !== -1 || ql.indexOf(lbl) !== -1)) {
+                return bz;
+              }
+            }
+          }
+          if (autoCreateIfMissing && q.length >= 2) {
+            var px = clamp((player ? player.x : HOUSE.doorX) + 96 + (blueprintZones.length % 3) * 72, 110, WORLD_W - 180);
+            var py = clamp((player ? player.y : HOUSE.doorY + 120) + 40, 110, WORLD_H - 160);
+            var zNew = {
+              id: 'bp_' + (blueprintSeq++),
+              x: Math.round(px),
+              y: Math.round(py),
+              w: 96,
+              h: 82,
+              label: q,
+              instructionBn: q,
+              buildKind: 'house',
+              buildNameBn: q,
+              status: 'waiting_materials',
+              progress: 0,
+              elapsedSec: 0,
+              durationSec: 120,
+              materials: [],
+              missingMaterials: [],
+              assigneeType: '',
+              assigneeId: '',
+              assigneeLabel: 'বিদেশি ডেলিভারি',
+              createdAtDay: dayNum
+            };
+            blueprintZones.push(zNew);
+            return zNew;
+          }
+          return null;
+        }
+
+        function isTypingInsideChiefPanel() {
+          if (!chiefPanelOpen || !chiefPanelEl) return false;
+          var ae = document.activeElement;
+          if (!ae) return false;
+          var tag = (ae.tagName || '').toUpperCase();
+          if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return false;
+          return !!(chiefPanelEl.contains && chiefPanelEl.contains(ae));
         }
 
         function countMedicCitizens() {
@@ -12680,6 +12852,16 @@
           foreignTradeOffer = null;
           foreignOrderSeq = 1;
           foreignChatBusy = false;
+          foreignChatDraft = '';
+          foreignCustomNameDraft = '';
+          foreignCustomQtyDraft = '1';
+          foreignTargetZoneDraft = '';
+          expenseDiary = [];
+          expenseSeq = 1;
+          expenseFilter = 'all';
+          lastTrackedCoins = null;
+          expenseLoggedTickCoins = 0;
+          winterSnowCover = 0;
           letters = [];
           letterSeq = 1;
           damageLetterDay = 0;
@@ -12876,6 +13058,9 @@
             nightGuardZoneSeq: nightGuardZoneSeq,
             nightGuardZones: Array.isArray(nightGuardZones) ? nightGuardZones.slice(0, 20) : [],
             diaryLogs: diaryLogs.slice(0, 18),
+            expenseSeq: expenseSeq,
+            expenseDiary: Array.isArray(expenseDiary) ? expenseDiary.slice(0, 150) : [],
+            winterSnowCover: isFiniteNum(winterSnowCover) ? clamp(winterSnowCover, 0, 1) : 0,
             foreignOrderSeq: foreignOrderSeq,
             foreignOrders: foreignOrders.slice(0, 12),
             foreignTradeHistory: foreignTradeHistory.slice(0, 12),
@@ -13253,6 +13438,11 @@
               }
             }
             diaryLogs = Array.isArray(d.diaryLogs) ? d.diaryLogs.slice(0, 18).filter(function (l) { return l && typeof l.text === 'string'; }) : [];
+            expenseSeq = Math.max(1, Math.floor(isFiniteNum(d.expenseSeq) ? d.expenseSeq : 1));
+            expenseDiary = Array.isArray(d.expenseDiary) ? d.expenseDiary.slice(0, 150).filter(function (ex) { return ex && isFiniteNum(ex.amount) && ex.amount > 0; }) : [];
+            winterSnowCover = isFiniteNum(d.winterSnowCover) ? clamp(d.winterSnowCover, 0, 1) : (getCurrentSeason().id === 'winter' ? 0.55 : 0);
+            lastTrackedCoins = Math.floor(coins);
+            expenseLoggedTickCoins = 0;
             foreignOrderSeq = Math.max(1, Math.floor(isFiniteNum(d.foreignOrderSeq) ? d.foreignOrderSeq : 1));
             foreignOrders = Array.isArray(d.foreignOrders) ? d.foreignOrders.slice(0, 12).filter(function (o) { return o && typeof o.itemKey === 'string'; }) : [];
             foreignTradeHistory = Array.isArray(d.foreignTradeHistory) ? d.foreignTradeHistory.slice(0, 12).filter(function (h) { return h && typeof h.text === 'string'; }) : [];
@@ -15897,6 +16087,7 @@
             return;
           }
           coins -= payrollDue;
+          logExpense(payrollDue, 'বেতন ও শ্রমিক', 'রক্ষীদের সাপ্তাহিক বকেয়া বেতন', 'payroll');
           payrollDue = 0;
           payrollMissed = 0;
           guardStrike = false;
@@ -16962,6 +17153,18 @@
         });
         chiefPanelEl.addEventListener('mousedown', function (e) { e.stopPropagation(); });
         chiefPanelEl.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+        chiefPanelEl.addEventListener('keydown', function (e) {
+          var tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+            e.stopPropagation();
+          }
+        });
+        chiefPanelEl.addEventListener('keyup', function (e) {
+          var tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+            e.stopPropagation();
+          }
+        });
         for (var ctb = 0; ctb < chiefTabBtns.length; ctb++) {
           (function (btn) {
             btn.addEventListener('click', function () {
@@ -17024,6 +17227,7 @@
             return false;
           }
           coins -= tDef.fee;
+          logExpense(tDef.fee, 'বেতন ও শ্রমিক', 'অস্থায়ী শ্রমিক ভাড়া: ' + tDef.name, 'payroll');
           var cwNames = ['আলম', 'নাসির', 'কাদের', 'ইমন', 'সাগর', 'মামুন', 'হাবিব'];
           var idx = contractWorkerSeq++;
           var spawnX = clamp(HOUSE.doorX + (Math.random() - 0.5) * 90, 80, WORLD_W - 80);
@@ -17117,6 +17321,7 @@
               if (unpaidWorkerDues <= 0 || coins <= 0) return;
               var payAmt = Math.min(coins, unpaidWorkerDues);
               coins -= payAmt;
+              logExpense(payAmt, 'বেতন ও শ্রমিক', 'বকেয়া ঠিকাদার শ্রমিক বিল পরিশোধ', 'payroll');
               unpaidWorkerDues = Math.max(0, unpaidWorkerDues - payAmt);
               var rem = payAmt;
               for (var ci = 0; ci < contractWorkers.length && rem > 0; ci++) {
@@ -17318,9 +17523,29 @@
             };
           }
           syncWarehouseTotals();
-          var msg = 'বিদেশি অর্ডার পৌঁছেছে: ' + ord.qty + '× ' + ord.itemLabel + ' (গুদামে জমা)';
+          var targetZone = null;
+          if (ord.targetZoneId) targetZone = findBlueprintZoneById(ord.targetZoneId);
+          if (!targetZone && ord.targetZoneName) targetZone = resolveNamedBlueprintZone(ord.targetZoneName, true);
+          var placeMsg = '';
+          if (targetZone) {
+            ord.targetZoneId = targetZone.id;
+            ord.targetZoneName = targetZone.label || targetZone.instructionBn || targetZone.buildNameBn || ord.targetZoneName;
+            if (targetZone.status !== 'completed') {
+              targetZone.status = 'in_progress';
+              targetZone.missingMaterials = [];
+              if (!targetZone.assigneeLabel || targetZone.assigneeLabel === 'অনির্ধারিত') {
+                targetZone.assigneeLabel = 'বিদেশি ডেলিভারি';
+              }
+            }
+            var tCx = targetZone.x + targetZone.w * 0.5;
+            var tCy = targetZone.y + targetZone.h * 0.5;
+            spawnBurst(tCx, tCy, '#9af0b8', 16, 76);
+            spawnFloatText(tCx, targetZone.y - 14, '📍 ' + ord.itemLabel + ' পৌঁছেছে!', '#9af0b8');
+            placeMsg = ' → "' + ord.targetZoneName + '" স্থানে স্থাপন/কাজ শুরু!';
+          }
+          var msg = 'বিদেশি অর্ডার পৌঁছেছে: ' + ord.qty + '× ' + ord.itemLabel + (placeMsg || ' (গুদামে জমা)');
           addDiaryLog('trade', msg + ' — মূল্য: ' + ord.agreedPrice + ' কয়েন।');
-          showAlert('🚢 ' + msg, 'good', 3.4);
+          showAlert('🚢 ' + msg, 'good', 3.6);
           sfx.coin();
           lastTradeKey = '';
           lastChiefKey = '';
@@ -17362,6 +17587,9 @@
             return;
           }
           coins -= of.currentPrice;
+          var locName = String(of.targetZoneName || foreignTargetZoneDraft || '').trim().slice(0, 36);
+          var locZone = locName ? resolveNamedBlueprintZone(locName, true) : (of.targetZoneId ? findBlueprintZoneById(of.targetZoneId) : null);
+          logExpense(of.currentPrice, 'বিদেশি আমদানি', of.qty + '× ' + of.itemLabel + (locZone ? (' → ' + (locZone.label || locName)) : ''), 'import');
           var ord = {
             id: 'fo_' + (foreignOrderSeq++),
             itemKey: of.itemKey,
@@ -17369,21 +17597,25 @@
             customItemName: of.customItemName || '',
             qty: of.qty,
             agreedPrice: of.currentPrice,
+            targetZoneId: locZone ? locZone.id : '',
+            targetZoneName: locZone ? (locZone.label || locZone.instructionBn || locName) : locName,
             status: 'shipping',
             dayOrdered: dayNum,
             deliverInSec: of.kind === 'upgrade' ? 10 : 18
           };
           foreignOrders.unshift(ord);
           if (foreignOrders.length > 12) foreignOrders.length = 12;
-          var dealText = 'আমদানি চুক্তি: ' + ord.qty + '× ' + ord.itemLabel + ' (' + ord.agreedPrice + ' কয়েন)';
+          var destTag = ord.targetZoneName ? (' · গন্তব্য: ' + ord.targetZoneName) : '';
+          var dealText = 'আমদানি চুক্তি: ' + ord.qty + '× ' + ord.itemLabel + ' (' + ord.agreedPrice + ' কয়েন)' + destTag;
           foreignTradeHistory.unshift({ day: dayNum, text: dealText });
           if (foreignTradeHistory.length > 12) foreignTradeHistory.length = 12;
           addDiaryLog('trade', dealText + ' — সরবরাহ পথে আছে।');
           foreignChatHistory.push({
             who: 'agent',
-            text: 'চুক্তি পাকা হয়েছে! ' + ord.qty + '× ' + ord.itemLabel + ' মাত্র ' + ord.agreedPrice + ' কয়েনে পাঠানো হচ্ছে (' + Math.ceil(ord.deliverInSec) + ' সেকেন্ডে গুদামে পৌঁছাবে)।'
+            text: 'চুক্তি পাকা হয়েছে! ' + ord.qty + '× ' + ord.itemLabel + ' মাত্র ' + ord.agreedPrice + ' কয়েনে পাঠানো হচ্ছে (' + Math.ceil(ord.deliverInSec) + ' সেকেন্ডে ' + (ord.targetZoneName ? ('"' + ord.targetZoneName + '" স্থানে') : 'গুদামে') + ' পৌঁছাবে)।'
           });
           foreignTradeOffer = null;
+          foreignTargetZoneDraft = '';
           sfx.sell();
           showAlert('🚢 ' + dealText + '!', 'good', 3.0);
           lastChiefKey = '';
@@ -17402,8 +17634,21 @@
           return cleaned.slice(0, 50);
         }
 
-        function parseOfflineForeignNegotiation(userText, explicitCustomName, explicitQty) {
+        function parseOfflineForeignNegotiation(userText, explicitCustomName, explicitQty, explicitLoc) {
           var t = String(userText || '').trim();
+          var targetLoc = String(explicitLoc || extractTargetLocationName(t) || foreignTargetZoneDraft || '').trim().slice(0, 36);
+          if (targetLoc) foreignTargetZoneDraft = targetLoc;
+
+          // Return / dismiss permanent foreign worker via chat!
+          if (/ফেরত\s*(পাঠাও|পাঠান|দাও|দিন|করো|করুন)?|বিদায়|বিদায়|বরখাস্ত|return\s+worker|dismiss\s+worker|send\s+back/i.test(t)) {
+            var cleanedTarget = t.replace(/ফেরত\s*(পাঠাও|পাঠান|দাও|দিন|করো|করুন)?|বিদায়|বিদায়|বরখাস্ত|বিদেশি|কর্মী|শ্রমিক|কে|return|dismiss|worker|send|back/gi, ' ').replace(/[.,!?।"']/g, ' ').trim();
+            var ret = returnForeignWorker(cleanedTarget, 'বিদেশি চ্যাট থেকে ফেরত');
+            if (ret) {
+              return 'ঠিক আছে সর্দার! ' + ret.name + ' (' + (ret.jobTitle || ret.taskBn) + ')-কে ফেরত নেওয়া হয়েছে এবং তার বেতন চার্জ এখন থেকে বন্ধ।';
+            }
+            return 'কোনো মিল থাকা স্থায়ী বিদেশি কর্মী পাওয়া যায়নি। নিচের তালিকা থেকে নাম দেখে বাছাই বা ফেরত পাঠান বোতামে চাপুন।';
+          }
+
           var nums = t.match(/\d+/g);
           var firstNum = isFiniteNum(explicitQty) && explicitQty > 0 ? Math.floor(explicitQty) : (nums && nums.length > 0 ? parseInt(nums[0], 10) : 0);
           var isBargain = /কম|ছাড়|ছাড়|দাম\s*কমা|কমান|discount|less|lower|reduce|বার্গেইন|সস্তা/i.test(t) && !explicitCustomName;
@@ -17421,11 +17666,13 @@
               qty: qty,
               basePrice: basePrice,
               currentPrice: initPrice,
+              targetZoneName: targetLoc,
               round: 1
             };
-            return 'চমৎকার পছন্দ সর্দার! ' + qty + '× ' + foundItem.name + '-এর জন্য আমাদের দাম ' + initPrice + ' কয়েন। চাইলে দামাদামি করতে পারেন অথবা এখনই অর্ডার নিশ্চিত করুন।';
+            return 'চমৎকার পছন্দ সর্দার! ' + qty + '× ' + foundItem.name + '-এর জন্য আমাদের দাম ' + initPrice + ' কয়েন' + (targetLoc ? (' (গন্তব্য: "' + targetLoc + '")') : '') + '। চাইলে দামাদামি করতে পারেন অথবা এখনই অর্ডার নিশ্চিত করুন।';
           }
           if (foreignTradeOffer && (isBargain || (/^\d+$/.test(t) && firstNum > 0))) {
+            if (targetLoc) foreignTradeOffer.targetZoneName = targetLoc;
             var floor = Math.max(8, Math.round(foreignTradeOffer.basePrice * 0.72));
             var round = (foreignTradeOffer.round || 1) + 1;
             var proposed = firstNum >= 8 ? firstNum : Math.round(foreignTradeOffer.currentPrice * 0.88);
@@ -17451,31 +17698,44 @@
               qty: calc.qty,
               basePrice: calc.basePrice,
               currentPrice: calc.currentPrice,
+              targetZoneName: targetLoc,
               round: 1
             };
-            return 'অবশ্যই সর্দার! বিশেষ অর্ডারে ' + calc.qty + '× "' + customName + '" এনে দিতে পারব ' + calc.currentPrice + ' কয়েনে। দামাদামি করতে পারেন বা এখনই অর্ডার নিশ্চিত করুন।';
+            return 'অবশ্যই সর্দার! বিশেষ অর্ডারে ' + calc.qty + '× "' + customName + '" এনে দিতে পারব ' + calc.currentPrice + ' কয়েনে' + (targetLoc ? (' (গন্তব্য: "' + targetLoc + '")') : '') + '। দামাদামি করতে পারেন বা এখনই অর্ডার নিশ্চিত করুন।';
           }
-          return 'সর্দার, পরিচিত পণ্যের পাশাপাশি যেকোনো কাস্টম সামগ্রী লিখতে পারেন—যেমন: "২টি সিমেন্টের বস্তা", "১টি পানির পাম্প" বা "৩টি ওষুধ অর্ডার করব"।';
+          return 'সর্দার, পরিচিত পণ্যের পাশাপাশি যেকোনো কাস্টম সামগ্রী লিখতে পারেন—যেমন: "২টি সিমেন্টের বস্তা পূর্ব জায়গায় সেট হবে", অথবা "কর্মী ফেরত পাঠাও"।';
         }
 
         function sendForeignTradeMessage(rawText, customItemOpts) {
           var clean = String(rawText || '').trim();
           var explicitName = customItemOpts && customItemOpts.name ? String(customItemOpts.name).trim().slice(0, 50) : '';
           var explicitQty = customItemOpts && isFiniteNum(customItemOpts.qty) ? clamp(Math.floor(customItemOpts.qty), 1, 50) : 0;
+          var explicitLoc = customItemOpts && customItemOpts.targetZone ? String(customItemOpts.targetZone).trim().slice(0, 36) : extractTargetLocationName(clean);
+          if (explicitLoc) foreignTargetZoneDraft = explicitLoc;
           if (!clean && explicitName) {
-            clean = (explicitQty || 1) + '× "' + explicitName + '" কাস্টম আমদানি করতে চাই।';
+            clean = (explicitQty || 1) + '× "' + explicitName + '" কাস্টম আমদানি করতে চাই' + (explicitLoc ? (' — এটা ' + explicitLoc + ' জায়গায় সেট হবে।') : '।');
           }
           if (!clean || foreignChatBusy) return;
+          foreignChatDraft = '';
           foreignChatHistory.push({ who: 'user', text: clean });
           if (foreignChatHistory.length > 16) foreignChatHistory = foreignChatHistory.slice(-16);
           lastForeignTradeError = '';
 
+          // Handle direct worker return intent even when AI is enabled
+          if (/ফেরত\s*(পাঠাও|পাঠান|দাও|দিন|করো|করুন)?|বিদায়|বিদায়|return\s+worker|dismiss\s+worker/i.test(clean)) {
+            var rRep = parseOfflineForeignNegotiation(clean, explicitName, explicitQty, explicitLoc);
+            foreignChatHistory.push({ who: 'agent', text: rRep });
+            lastChiefKey = '';
+            renderChiefPanel(true);
+            return;
+          }
+
           var canGemini = !!(aiSettings.useAi && aiSettings.apiKey);
           if (!canGemini) {
-            var offRep = parseOfflineForeignNegotiation(clean, explicitName, explicitQty);
+            var offRep = parseOfflineForeignNegotiation(clean, explicitName, explicitQty, explicitLoc);
             foreignChatHistory.push({ who: 'agent', text: offRep });
             lastChiefKey = '';
-            renderChiefPanel();
+            renderChiefPanel(true);
             return;
           }
 
@@ -17503,9 +17763,10 @@
                 if (fb !== -1 && lb > fb) cleanJ = cleanJ.slice(fb, lb + 1);
                 var parsed = JSON.parse(cleanJ);
                 lastForeignTradeError = '';
-                var rep = (parsed && typeof parsed.reply_bn === 'string' && parsed.reply_bn.trim()) ? parsed.reply_bn.trim() : parseOfflineForeignNegotiation(clean, explicitName, explicitQty);
+                var rep = (parsed && typeof parsed.reply_bn === 'string' && parsed.reply_bn.trim()) ? parsed.reply_bn.trim() : parseOfflineForeignNegotiation(clean, explicitName, explicitQty, explicitLoc);
                 if (parsed && parsed.offer && (parsed.offer.itemKey || parsed.offer.itemLabel)) {
                   var cat = !parsed.offer.isCustom && !explicitName ? findForeignCatalogItem(parsed.offer.itemKey || parsed.offer.itemLabel) : null;
+                  var offerLoc = explicitLoc || (foreignTradeOffer && foreignTradeOffer.targetZoneName) || foreignTargetZoneDraft || '';
                   if (cat) {
                     var q = clamp(Math.floor(isFiniteNum(parsed.offer.qty) ? parsed.offer.qty : cat.defaultQty), 1, 50);
                     if (cat.key === 'warm_gear') q = 1;
@@ -17521,6 +17782,7 @@
                       qty: q,
                       basePrice: baseP,
                       currentPrice: pCoins,
+                      targetZoneName: offerLoc,
                       round: (foreignTradeOffer ? (foreignTradeOffer.round || 1) + 1 : 1)
                     };
                   } else {
@@ -17536,6 +17798,7 @@
                       qty: cQty,
                       basePrice: calcC.basePrice,
                       currentPrice: cPrice,
+                      targetZoneName: offerLoc,
                       round: (foreignTradeOffer ? (foreignTradeOffer.round || 1) + 1 : 1)
                     };
                   }
@@ -17543,14 +17806,14 @@
                 foreignChatHistory.push({ who: 'agent', text: rep });
               } catch (pe) {
                 lastForeignTradeError = 'Gemini বাণিজ্য JSON ত্রুটি (' + (res.model || 'AI') + ') — অফলাইন দরদাম চালু।';
-                foreignChatHistory.push({ who: 'agent', text: parseOfflineForeignNegotiation(clean, explicitName, explicitQty) });
+                foreignChatHistory.push({ who: 'agent', text: parseOfflineForeignNegotiation(clean, explicitName, explicitQty, explicitLoc) });
               }
             } else {
               var isFtTimeout = res && res.reason === 'timeout';
               lastForeignTradeError = isFtTimeout
                 ? ('সংযোগ টাইমআউট (' + (res.timeoutSec || 25) + ' সেকেন্ড), আবার চেষ্টা করুন — অফলাইন দরদাম চালু আছে।')
                 : ('Gemini সংযোগ ত্রুটি: ' + formatGeminiErrorBn(res));
-              var offFtReply = parseOfflineForeignNegotiation(clean, explicitName, explicitQty);
+              var offFtReply = parseOfflineForeignNegotiation(clean, explicitName, explicitQty, explicitLoc);
               foreignChatHistory.push({
                 who: 'agent',
                 text: (isFtTimeout ? ('সংযোগে সময় লাগছে (' + (res.timeoutSec || 25) + 'সে), তাই অফলাইনে জানাচ্ছি: ') : '') + offFtReply
@@ -17634,16 +17897,37 @@
               histHtml += '<div class="int-row-meta" style="padding:2px 4px;">দিন ' + foreignTradeHistory[hi].day + ': ' + escapeHtml(foreignTradeHistory[hi].text) + '</div>';
             }
           }
+          var permWorkers = contractWorkers.filter(function (cw) { return cw && cw.isPermanent; });
+          var permReturnBox = '';
+          if (permWorkers.length > 0) {
+            var prRows = '';
+            for (var pwi = 0; pwi < permWorkers.length; pwi++) {
+              var pw = permWorkers[pwi];
+              prRows += '<div class="foreign-order-row"><span>🌍 ' + escapeHtml(pw.name) + ' · ' + escapeHtml(pw.jobTitle || pw.taskBn) + ' (' + (pw.salary || 0) + 'ক/চক্র)</span><button class="tp-action-btn danger ft-return-worker-btn" data-id="' + escapeHtml(pw.id) + '" type="button" style="padding:3px 7px;font-size:11px;">ফেরত পাঠান</button></div>';
+            }
+            permReturnBox = '<div class="inv-cat-head"><span>স্থায়ী বিদেশি কর্মী ফেরত পাঠান (' + permWorkers.length + ')</span></div>' + prRows;
+          }
+          var zoneOptsHtml = '';
+          if (Array.isArray(blueprintZones)) {
+            for (var bzo = 0; bzo < blueprintZones.length; bzo++) {
+              var bzOpt = blueprintZones[bzo];
+              if (!bzOpt) continue;
+              var zlbl = bzOpt.label || bzOpt.instructionBn || bzOpt.buildNameBn || '';
+              if (zlbl) zoneOptsHtml += '<option value="' + escapeHtml(zlbl) + '"></option>';
+            }
+          }
           var customOrderBox =
             '<div class="foreign-offer-card" style="margin-bottom:7px;background:rgba(18,28,22,.82);">' +
-              '<div class="int-row-meta" style="margin-bottom:5px;color:#ffe6a1;">যেকোনো পণ্য / কাস্টম আমদানি (নাম লিখে অর্ডার করুন):</div>' +
+              '<div class="int-row-meta" style="margin-bottom:5px;color:#ffe6a1;">যেকোনো পণ্য / কাস্টম আমদানি (নাম ও গন্তব্য জায়গা লিখুন):</div>' +
               '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
-                '<input id="ftCustomName" class="bangla-input" type="text" placeholder="যেমন: সৌর প্যানেল, সিমেন্ট, রড, কাচ, পাম্প..." maxlength="50" style="flex:1;min-width:140px;" />' +
-                '<input id="ftCustomQty" type="number" min="1" max="50" value="1" style="width:62px;min-height:34px;padding:4px 7px;border-radius:8px;background:rgba(12,18,13,.88);color:#f3ebd2;border:1px solid rgba(201,182,135,.35);font-size:12.5px;" />' +
+                '<input id="ftCustomName" class="bangla-input" type="text" value="' + escapeHtml(foreignCustomNameDraft) + '" placeholder="যেমন: সৌর প্যানেল, সিমেন্ট, পাম্প..." maxlength="50" style="flex:1;min-width:130px;" />' +
+                '<input id="ftCustomQty" type="number" min="1" max="50" value="' + escapeHtml(foreignCustomQtyDraft || '1') + '" style="width:58px;min-height:34px;padding:4px 7px;border-radius:8px;background:rgba(12,18,13,.88);color:#f3ebd2;border:1px solid rgba(201,182,135,.35);font-size:12.5px;" />' +
+                '<input id="ftTargetZone" list="ftZoneList" class="bangla-input" type="text" value="' + escapeHtml(foreignTargetZoneDraft) + '" placeholder="গন্তব্য জায়গা (ঐচ্ছিক)" maxlength="36" style="flex:1;min-width:120px;" />' +
+                '<datalist id="ftZoneList">' + zoneOptsHtml + '</datalist>' +
                 '<button class="tp-action-btn primary" id="ftCustomOrderBtn" type="button"' + (foreignChatBusy ? ' disabled' : '') + '>দাম দেখুন</button>' +
               '</div>' +
             '</div>';
-          return '<div class="int-row-meta" style="margin-bottom:4px;">' + (aiSettings.useAi && aiSettings.apiKey ? 'Gemini AI দরদাম সক্রিয়' : 'অফলাইন দরদাম সক্রিয়') + ' · সব পণ্য গুদামে জমা হলে অপেক্ষমাণ কাজ নিজেই শুরু হবে।</div>' +
+          return '<div class="int-row-meta" style="margin-bottom:4px;">' + (aiSettings.useAi && aiSettings.apiKey ? 'Gemini AI দরদাম সক্রিয়' : 'অফলাইন দরদাম সক্রিয়') + ' · সব পণ্য গুদামে জমা হবে বা নির্ধারিত স্থানে পৌঁছে যাবে।</div>' +
             '<div class="int-row-meta" style="margin-bottom:5px;color:#d6e7b8;">' + escapeHtml(stockStrip) + '</div>' +
             missingBoxHtml +
             customOrderBox +
@@ -17652,10 +17936,10 @@
             offerHtml +
             '<div class="chat-chips">' + chipHtml + '</div>' +
             '<div class="chat-input-row">' +
-              '<input id="ftInput" class="bangla-input" type="text" placeholder="যেমন: ২টি সিমেন্টের বস্তা / ২টি রড / ৩টি কাচ..." maxlength="140" />' +
+              '<input id="ftInput" class="bangla-input" type="text" value="' + escapeHtml(foreignChatDraft) + '" placeholder="যেমন: ২টি সিমেন্ট পূর্ব জায়গায় সেট হবে / কর্মী ফেরত পাঠাও..." maxlength="180" />' +
               '<button class="tp-action-btn primary" id="ftSendBtn" type="button"' + (foreignChatBusy ? ' disabled' : '') + '>পাঠান</button>' +
             '</div>' +
-            pendHtml + histHtml;
+            permReturnBox + pendHtml + histHtml;
         }
 
         function wireForeignImportEvents() {
@@ -17664,13 +17948,15 @@
           var ftInput = document.getElementById('ftInput');
           var ftSend = document.getElementById('ftSendBtn');
           if (ftSend && ftInput) {
+            ftInput.addEventListener('input', function () { foreignChatDraft = ftInput.value; });
+            ftInput.addEventListener('keyup', function (e) { e.stopPropagation(); });
             ftSend.addEventListener('click', function () {
               ensureAudio();
               sendForeignTradeMessage(ftInput.value);
             });
             ftInput.addEventListener('keydown', function (e) {
               e.stopPropagation();
-              if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') return;
+              if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.shiftKey) return;
               if (e.key === 'Enter') {
                 e.preventDefault();
                 sendForeignTradeMessage(ftInput.value);
@@ -17679,13 +17965,33 @@
           }
           var ftCName = document.getElementById('ftCustomName');
           var ftCQty = document.getElementById('ftCustomQty');
+          var ftTZone = document.getElementById('ftTargetZone');
           var ftCBtn = document.getElementById('ftCustomOrderBtn');
+          if (ftCName) {
+            ftCName.addEventListener('input', function () { foreignCustomNameDraft = ftCName.value; });
+            ftCName.addEventListener('keyup', function (e) { e.stopPropagation(); });
+          }
+          if (ftCQty) {
+            ftCQty.addEventListener('input', function () { foreignCustomQtyDraft = ftCQty.value; });
+            ftCQty.addEventListener('keyup', function (e) { e.stopPropagation(); });
+          }
+          if (ftTZone) {
+            ftTZone.addEventListener('input', function () { foreignTargetZoneDraft = ftTZone.value; });
+            ftTZone.addEventListener('keyup', function (e) { e.stopPropagation(); });
+            ftTZone.addEventListener('keydown', function (e) {
+              e.stopPropagation();
+              if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.shiftKey) return;
+            });
+          }
           if (ftCBtn && ftCName) {
             function submitCustomOrderForm() {
               var nm = (ftCName.value || '').trim();
               if (!nm) return;
               var q = clamp(parseInt(ftCQty ? ftCQty.value : '1', 10) || 1, 1, 50);
-              sendForeignTradeMessage(q + 'টি "' + nm + '" বিদেশ থেকে আমদানি করতে চাই।', { name: nm, qty: q });
+              var tz = (ftTZone ? ftTZone.value : '').trim();
+              foreignCustomNameDraft = '';
+              foreignCustomQtyDraft = '1';
+              sendForeignTradeMessage(q + 'টি "' + nm + '" বিদেশ থেকে আমদানি করতে চাই' + (tz ? (' — এটা ' + tz + ' জায়গায় সেট হবে।') : '।'), { name: nm, qty: q, targetZone: tz });
             }
             ftCBtn.addEventListener('click', function () {
               ensureAudio();
@@ -17693,7 +17999,7 @@
             });
             ftCName.addEventListener('keydown', function (e) {
               e.stopPropagation();
-              if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') return;
+              if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.shiftKey) return;
               if (e.key === 'Enter') {
                 e.preventDefault();
                 submitCustomOrderForm();
@@ -17702,13 +18008,21 @@
             if (ftCQty) {
               ftCQty.addEventListener('keydown', function (e) {
                 e.stopPropagation();
-                if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') return;
+                if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.shiftKey) return;
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   submitCustomOrderForm();
                 }
               });
             }
+          }
+          var retBtns = cpBody.querySelectorAll('.ft-return-worker-btn');
+          for (var rw = 0; rw < retBtns.length; rw++) {
+            retBtns[rw].addEventListener('click', function () {
+              ensureAudio();
+              returnForeignWorker(this.getAttribute('data-id'), 'বিদেশি যোগাযোগ প্যানেল থেকে ফেরত');
+              renderChiefPanel(true);
+            });
           }
           var ftMissBtns = cpBody.querySelectorAll('.ft-missing-btn');
           for (var fm = 0; fm < ftMissBtns.length; fm++) {
@@ -17788,6 +18102,7 @@
           var nm = String(spec.name || '').trim().slice(0, 32) || 'বিদেশি বিশেষজ্ঞ';
           var jt = String(spec.jobTitle || '').trim().slice(0, 32) || 'বিশেষজ্ঞ';
           coins -= fee;
+          logExpense(fee, 'বেতন ও শ্রমিক', 'স্থায়ী বিদেশি নিয়োগ: ' + nm + ' (' + jt + ')', 'payroll');
           var idx = contractWorkerSeq++;
           var sx = clamp(OFFICE.x + OFFICE.w * 0.5 + (Math.random() - 0.5) * 60, 72, WORLD_W - 72);
           var sy = clamp(OFFICE.y + OFFICE.h + 26, 76, WORLD_H - 72);
@@ -17831,6 +18146,7 @@
             if (need <= 0) continue;
             if (coins >= need) {
               coins -= need;
+              logExpense(need, 'বেতন ও শ্রমিক', 'বেতন পরিশোধ: ' + (s.name || 'কর্মী') + ' (' + (s.jobTitle || '') + ')', 'payroll');
               s.ref.salaryDue = 0;
               paidCount++;
               paidTotal += need;
@@ -17934,7 +18250,7 @@
                   '<div class="wc-head"><span>' + (sObj.isPermanent ? '🌍 ' : '👤 ') + escapeHtml(sObj.name) + ' — <strong>' + escapeHtml(sObj.jobTitle) + '</strong></span><span class="chief-badge' + (sObj.salaryDue > 0 ? ' ruined' : ' leased') + '">' + sObj.salary + 'ক/চক্র</span></div>' +
                   '<div class="int-row-meta" style="margin:3px 0 5px;">' + (sObj.isPermanent ? 'স্থায়ী বিদেশি বিশেষজ্ঞ (বরখাস্ত না করা পর্যন্ত থাকবেন)' : 'স্থানীয় কর্মী') + (sObj.salaryDue > 0 ? (' · বকেয়া: ' + sObj.salaryDue + ' কয়েন') : '') + '</div>' +
                   '<div class="wc-btns">' +
-                    '<button class="tp-action-btn danger job-dismiss-btn" data-kind="' + sObj.kind + '" data-id="' + escapeHtml(sObj.id) + '" type="button">' + (sObj.isPermanent ? 'বরখাস্ত করুন' : 'চাকরি বাদ দিন') + '</button>' +
+                    '<button class="tp-action-btn danger job-dismiss-btn" data-kind="' + sObj.kind + '" data-id="' + escapeHtml(sObj.id) + '" type="button">' + (sObj.isPermanent ? 'ফেরত পাঠান (Return)' : 'চাকরি বাদ দিন') + '</button>' +
                   '</div>' +
                 '</div>';
             }
@@ -18053,14 +18369,7 @@
               var knd = this.getAttribute('data-kind');
               var id = this.getAttribute('data-id');
               if (knd === 'foreign') {
-                for (var fi = contractWorkers.length - 1; fi >= 0; fi--) {
-                  if (contractWorkers[fi] && contractWorkers[fi].id === id) {
-                    var nm = contractWorkers[fi].name || 'কর্মী';
-                    contractWorkers.splice(fi, 1);
-                    showAlert('👋 ' + nm + '-কে বরখাস্ত করা হয়েছে।', '', 2.4);
-                    break;
-                  }
-                }
+                returnForeignWorker(id, 'কর্মী তালিকা থেকে ফেরত');
               } else if (knd === 'settler') {
                 for (var si = 0; si < settlers.length; si++) {
                   if (settlers[si] && settlers[si].id === id) {
@@ -18300,8 +18609,65 @@
           wireContractWorkerButtons(cpBody);
         }
 
-        function renderChiefPanel() {
+        function renderExpenseDiaryTab() {
+          var list = Array.isArray(expenseDiary) ? expenseDiary : [];
+          var filtered = list.filter(function (ex) {
+            if (!ex) return false;
+            if (expenseFilter === 'all') return true;
+            return ex.categoryKey === expenseFilter;
+          });
+          var totalSpent = 0;
+          for (var i = 0; i < filtered.length; i++) totalSpent += (filtered[i].amount || 0);
+          var fBtns = [
+            { k: 'all', lbl: 'সব খরচ' },
+            { k: 'import', lbl: 'বিদেশি আমদানি' },
+            { k: 'payroll', lbl: 'বেতন ও শ্রমিক' },
+            { k: 'defense', lbl: 'নির্মাণ ও প্রতিরক্ষা' },
+            { k: 'general', lbl: 'অন্যান্য' }
+          ];
+          var fHtml = '';
+          for (var fi = 0; fi < fBtns.length; fi++) {
+            fHtml += '<button class="tax-btn exp-filter-btn' + (expenseFilter === fBtns[fi].k ? ' active' : '') + '" data-ek="' + fBtns[fi].k + '" type="button">' + fBtns[fi].lbl + '</button>';
+          }
+          var rowsHtml = '';
+          if (filtered.length === 0) {
+            rowsHtml = '<div class="int-row-meta" style="padding:10px 4px;">এই বিভাগে এখনও কোনো খরচের হিসাব জমা হয়নি।</div>';
+          } else {
+            for (var ri = 0; ri < filtered.length; ri++) {
+              var e = filtered[ri];
+              rowsHtml +=
+                '<div class="int-row" style="padding:6px 8px;">' +
+                  '<div>' +
+                    '<div style="font-size:12.5px;color:#f6ebd2;"><strong>' + escapeHtml(e.categoryBn || 'খরচ') + '</strong> · ' + escapeHtml(e.detailBn || '') + '</div>' +
+                    '<div class="int-row-meta">' + escapeHtml(e.timeStr || ('দিন ' + e.day)) + ' · অবশিষ্ট ব্যালেন্স: <strong>' + (e.balanceAfter || 0) + ' কয়েন</strong></div>' +
+                  '</div>' +
+                  '<span class="chief-badge ruined tabular" style="white-space:nowrap;">-' + e.amount + ' ক</span>' +
+                '</div>';
+            }
+          }
+          cpBody.innerHTML =
+            '<div class="econ-stats">' +
+              '<div class="econ-stat"><div class="lbl">এন্ট্রি</div><div class="val tabular">' + filtered.length + '</div></div>' +
+              '<div class="econ-stat"><div class="lbl">মোট ব্যয়</div><div class="val tabular" style="color:#ff9f90;">-' + totalSpent + '</div></div>' +
+              '<div class="econ-stat"><div class="lbl">বর্তমান জের</div><div class="val tabular" style="color:#b4f0c2;">' + Math.floor(coins) + '</div></div>' +
+            '</div>' +
+            '<div class="tax-row" style="margin-bottom:8px;flex-wrap:wrap;">' + fHtml + '</div>' +
+            '<div class="int-list" style="max-height:360px;overflow-y:auto;">' + rowsHtml + '</div>';
+          var eb = cpBody.querySelectorAll('.exp-filter-btn');
+          for (var b = 0; b < eb.length; b++) {
+            eb[b].addEventListener('click', function () {
+              ensureAudio();
+              expenseFilter = this.getAttribute('data-ek') || 'all';
+              lastChiefKey = '';
+              renderChiefPanel(true);
+            });
+          }
+        }
+
+        function renderChiefPanel(force) {
           if (!chiefPanelOpen) return;
+          // Prevent background game-loop ticks from destroying focused inputs (fixes Foreign Chat mid-sentence reset!)
+          if (!force && isTypingInsideChiefPanel()) return;
           populateSardarSelect();
           for (var ti = 0; ti < chiefTabBtns.length; ti++) {
             chiefTabBtns[ti].classList.toggle('active', chiefTabBtns[ti].getAttribute('data-ctab') === chiefTab);
@@ -18312,6 +18678,7 @@
             chiefTab, mobileSubTab, scene, assemblyActive ? 1 : 0, aiSettings.useAi ? 1 : 0, aiSettings.apiKey ? 1 : 0,
             coins, wood, medicine, settlers.length, getTotalPopulation(), getHouseholdCount(), mapTier, pCount, villageAlerts.length,
             taxRate, Math.round(citizenMood), Math.round(unrest), unpaidDues, payrollDue, nextPayrollDay, lastEconomyCycleDay, guardStrike, Math.round(guardMorale),
+            expenseDiary.length, expenseFilter,
             foreignChatHistory.length, foreignChatBusy ? 1 : 0, lastForeignTradeError, foreignTradeOffer ? (foreignTradeOffer.itemKey + ':' + foreignTradeOffer.currentPrice) : '',
             foreignOrders.map(function (o) { return o.id + ':' + o.status + ':' + Math.ceil(o.deliverInSec || 0); }).join(','),
             surroundings.fence, surroundings.paths, surroundings.lanterns, surroundings.watchtower, surroundings.facility,
@@ -18324,7 +18691,7 @@
             settlers.map(function (s) { return s.id + ':' + Math.ceil(s.hp) + ':' + Math.round(isFiniteNum(s.hunger) ? s.hunger : 100) + (s.inHospital ? ('H' + Math.ceil((s.hospitalStayRemainingMs || 0) / 1000)) : ''); }).join(','),
             workers.map(function (w, wi) { return wi + ':' + Math.ceil(isFiniteNum(w.hp) ? w.hp : 100) + (w.inHospital ? ('H' + Math.ceil((w.hospitalStayRemainingMs || 0) / 1000)) : ''); }).join(',')
           ].join('|');
-          if (key === lastChiefKey && cpBody.innerHTML !== '') return;
+          if (!force && key === lastChiefKey && cpBody.innerHTML !== '') return;
           lastChiefKey = key;
           cpSummary.textContent = 'জনসংখ্যা: ' + getTotalPopulation() + ' (' + getHouseholdCount() + ' পরিবার)' + (contractWorkers.length > 0 ? (' · ঠিকা: ' + contractWorkers.length) : '') + (mapTier > 0 ? (' · মানচিত্র ' + (mapTier + 1)) : '') + (tenantRequests.length > 0 ? (' · আবেদন: ' + tenantRequests.length) : '') + (pCount > 0 ? (' · রোগী: ' + pCount) : '');
 
@@ -18334,6 +18701,10 @@
           }
           if (chiefTab === 'upgrades') {
             renderChiefUpgradesAndContractorsTab();
+            return;
+          }
+          if (chiefTab === 'expenses') {
+            renderExpenseDiaryTab();
             return;
           }
           if (chiefTab === 'plots') {
@@ -18519,6 +18890,8 @@
             if (ppBtn) ppBtn.addEventListener('click', function () { ensureAudio(); payGuardPayroll(); });
           } else if (chiefTab === 'import') {
             renderForeignImportTab();
+          } else if (chiefTab === 'expenses') {
+            renderExpenseDiaryTab();
           } else {
             var allCitizens = getTalkableCitizens();
             var cRows = '';
@@ -19751,6 +20124,7 @@
             return;
           }
           coins -= def.cost;
+          logExpense(def.cost, 'নির্মাণ ও প্রতিরক্ষা', 'টারেট স্থাপন: ' + def.name, 'defense');
           var lv0 = def.levels[0];
           var wKey = kind === 'fire' ? 'fire_gun' : 'auto_gun';
           var own = { auto_gun: wKey === 'auto_gun', fire_gun: wKey === 'fire_gun' };
@@ -22204,6 +22578,12 @@
           } else {
             coldExposeTime = Math.max(0, coldExposeTime - dt * 2.5);
           }
+          // Smooth winter snow accumulation & spring thaw
+          if (curSeason.id === 'winter') {
+            winterSnowCover = Math.min(1, winterSnowCover + dt * 0.018);
+          } else {
+            winterSnowCover = Math.max(0, winterSnowCover - dt * 0.035);
+          }
 
           // Crop growth & seasonal moisture/waterlogging physics
           var builtCanals = getBuiltCanalsCount();
@@ -23917,6 +24297,7 @@
 
         // ---- HUD SYNC ----
         function syncHud() {
+          syncExpenseDeltaTracker();
           var remain = Math.max(0, Math.ceil((isNight ? NIGHT_DURATION : DAY_DURATION) - phaseTime));
           var mins = Math.floor(remain / 60);
           var secs = remain % 60;
@@ -24271,18 +24652,19 @@
             }
           }
 
-          // Winter frost rim around pond edge
-          if (getCurrentSeason().id === 'winter') {
+          // Winter frost rim & progressive ice sheen around pond edge
+          if (getCurrentSeason().id === 'winter' || winterSnowCover > 0.02) {
+            var iceAmt = getCurrentSeason().id === 'winter' ? Math.max(0.35, winterSnowCover) : winterSnowCover;
             ctx.beginPath();
             for (var fpi = 0; fpi < pondPoints.length; fpi++) {
               var fpt = pondPoints[fpi];
               if (fpi === 0) ctx.moveTo(fpt.x, fpt.y); else ctx.lineTo(fpt.x, fpt.y);
             }
             ctx.closePath();
-            ctx.strokeStyle = 'rgba(218, 242, 255, 0.72)';
-            ctx.lineWidth = 10;
+            ctx.strokeStyle = 'rgba(224, 245, 255, ' + (0.78 * iceAmt).toFixed(3) + ')';
+            ctx.lineWidth = 8 + iceAmt * 8;
             ctx.stroke();
-            ctx.fillStyle = 'rgba(206, 236, 252, 0.28)';
+            ctx.fillStyle = 'rgba(210, 238, 255, ' + (0.38 * iceAmt).toFixed(3) + ')';
             ctx.fill();
           }
 
@@ -24824,6 +25206,14 @@
           ctx.fillRect(h.x - 4, midY - 5, h.w + 8, 10);
           ctx.fillStyle = 'rgba(202, 168, 124, 0.28)';
           ctx.fillRect(h.x - 4, midY - 4, h.w + 8, 2);
+          // Winter snow cap on main house roof
+          if (winterSnowCover > 0.02) {
+            ctx.fillStyle = 'rgba(240, 248, 255, ' + (0.68 * winterSnowCover).toFixed(3) + ')';
+            roundRectPath(ctx, h.x + 2, h.y + 2, h.w - 4, Math.max(14, (midY - h.y) * 0.85), 5);
+            ctx.fill();
+            roundRectPath(ctx, h.x + 8, midY + 4, h.w - 16, Math.max(10, (h.y + h.h - midY - 26) * 0.52), 4);
+            ctx.fill();
+          }
 
           if (houseRuined) {
             ctx.strokeStyle = 'rgba(24, 14, 10, 0.72)';
@@ -27110,6 +27500,12 @@
             ctx.lineTo(bx + bw + 5, by + bh * 0.42);
             ctx.stroke();
           }
+          // Winter snow cap on villager house / shop roof
+          if (winterSnowCover > 0.02) {
+            ctx.fillStyle = 'rgba(238, 248, 255, ' + (0.64 * winterSnowCover).toFixed(3) + ')';
+            roundRectPath(ctx, bx - 2, by - 2, bw + 4, Math.max(12, bh * 0.34), 4);
+            ctx.fill();
+          }
           if (cp.ruined) {
             ctx.strokeStyle = 'rgba(20, 12, 8, 0.72)';
             ctx.lineWidth = 2;
@@ -29078,6 +29474,24 @@
           // 1. Pre-baked layered grass & dirt texture
           ctx.drawImage(groundCanvas, 0, 0);
 
+          // 1b. Progressive winter snow/frost drift layer across green ground
+          if (winterSnowCover > 0.015) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(226, 242, 255, ' + (0.28 * winterSnowCover).toFixed(3) + ')';
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+            ctx.fillStyle = 'rgba(244, 250, 255, ' + (0.56 * winterSnowCover).toFixed(3) + ')';
+            for (var sdi = 0; sdi < 46; sdi++) {
+              var sdx = ((sdi * 379 + 140) % (WORLD_W - 140)) + 70;
+              var sdy = ((sdi * 257 + 110) % (WORLD_H - 120)) + 60;
+              var sdrx = 42 + (sdi % 5) * 18;
+              var sdry = 22 + (sdi % 4) * 10;
+              ctx.beginPath();
+              ctx.ellipse(sdx, sdy, sdrx, sdry, (sdi % 7) * 0.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+
           // 2. Pond with subtle reflections & ripples
           drawPond(nightF);
 
@@ -29122,6 +29536,13 @@
           for (var pi = 0; pi < plots.length; pi++) {
             var hl = !!(nearInt && nearInt.plot && nearInt.plot.id === plots[pi].id);
             drawPlot(plots[pi], hl);
+            if (winterSnowCover > 0.02 && isFarmPlot(plots[pi])) {
+              ctx.save();
+              ctx.fillStyle = 'rgba(232, 246, 255, ' + (0.42 * winterSnowCover).toFixed(3) + ')';
+              roundRectPath(ctx, plots[pi].x + 3, plots[pi].y + 3, Math.max(8, plots[pi].w - 6), Math.max(8, plots[pi].h - 6), 4);
+              ctx.fill();
+              ctx.restore();
+            }
           }
 
           // 6. Pickups (coin pouches & hunted meat)
