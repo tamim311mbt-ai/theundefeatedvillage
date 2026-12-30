@@ -3254,6 +3254,7 @@
     <div id="bpParsedPreview" class="bp-ok-box" style="margin-top:8px;"></div>
     <div id="bpMissingWarn" class="bp-missing-box hidden"></div>
     <div class="bp-modal-actions">
+      <button class="tp-action-btn" id="bpQuickFarmBtn" type="button" title="দাগানো জায়গা সরাসরি চাষের জমি বানান">🌾 চাষের জমি</button>
       <button class="tp-action-btn" id="bpCancelBtn" type="button">বাতিল</button>
       <button class="tp-action-btn primary" id="bpConfirmBtn" type="button">দাগ নিশ্চিত করুন</button>
     </div>
@@ -6082,6 +6083,8 @@
           road: 'পাকা সড়ক/রাস্তা',
           canal: 'নালা/খাল',
           garden: 'ফুল ও সবজি বাগান',
+          farm: 'চাষের জমি',
+          grass: 'সবুজ ভূমি',
           custom: 'কাস্টম নির্মাণ'
         };
 
@@ -6123,6 +6126,16 @@
             buildNameBn = txt ? txt.slice(0, 34) : 'জল নিষ্কাশন নালা';
             durationSec = 16;
             req = { wood: 2 };
+          } else if (txt.indexOf('সবুজ ভূমি') !== -1 || txt.indexOf('ঘাস') !== -1 || txt.indexOf('সমান') !== -1 || txt.indexOf('খালি জমি') !== -1 || low.indexOf('grass') !== -1 || low.indexOf('flatten') !== -1) {
+            buildKind = 'grass';
+            buildNameBn = txt ? txt.slice(0, 34) : 'সবুজ ভূমি';
+            durationSec = 10;
+            req = {};
+          } else if (txt.indexOf('চাষ') !== -1 || txt.indexOf('ক্ষেত') !== -1 || txt.indexOf('খামার') !== -1 || txt.indexOf('আবাদ') !== -1 || txt.indexOf('ফসলের জমি') !== -1 || low.indexOf('farm') !== -1) {
+            buildKind = 'farm';
+            buildNameBn = txt ? txt.slice(0, 34) : 'চাষের জমি';
+            durationSec = 14;
+            req = { wood: 1 };
           } else if (txt.indexOf('বাগান') !== -1 || txt.indexOf('ফুল') !== -1 || txt.indexOf('পার্ক') !== -1 || txt.indexOf('ফসল') !== -1 || low.indexOf('garden') !== -1) {
             buildKind = 'garden';
             buildNameBn = txt ? txt.slice(0, 34) : 'সবুজ বাগান';
@@ -6251,12 +6264,218 @@
             var bz = blueprintZones[i];
             if (!bz) continue;
             if (wx >= bz.x && wx <= bz.x + bz.w && wy >= bz.y && wy <= bz.y + bz.h) return bz;
-            if (bz._labelRect) {
+            if (bz.status !== 'completed' && bz._labelRect) {
               var lr = bz._labelRect;
               if (wx >= lr.x - 4 && wx <= lr.x + lr.w + 4 && wy >= lr.y - 4 && wy <= lr.y + lr.h + 4) return bz;
             }
           }
           return null;
+        }
+
+        function isFarmPlot(p) {
+          return !!p && p.terrain !== 'grass';
+        }
+
+        function getNextPlotId() {
+          var maxId = -1;
+          for (var i = 0; i < plots.length; i++) {
+            if (plots[i] && isFiniteNum(plots[i].id) && plots[i].id > maxId) maxId = plots[i].id;
+          }
+          return maxId + 1;
+        }
+
+        function convertPlotToGrass(plot) {
+          if (!plot) return false;
+          plot.terrain = 'grass';
+          plot.cropId = -1;
+          plot.growth = 0;
+          plot.watered = 0;
+          plot.moisture = 70;
+          plot.waterlog = 0;
+          plot.needsTill = false;
+          plot.autoRotateCrops = false;
+          plot.cropRotationIndex = 0;
+          plot._hasPlantedOnce = false;
+          plot.hp = 100;
+          plot.hitFlash = 0;
+          var cx = plot.x + plot.w * 0.5;
+          var cy = plot.y + plot.h * 0.5;
+          spawnBurst(cx, cy, '#6e9a4b', 12, 52);
+          spawnFloatText(cx, cy - 10, '🌿 সবুজ ভূমি করা হয়েছে', '#c5f0b6');
+          showAlert('🌿 চাষের জমি সমান করে সবুজ ভূমি করা হয়েছে।', 'good', 2.4);
+          addDiaryLog('build', 'জমি রূপান্তর: প্লট #' + (plot.id + 1) + ' → সবুজ ভূমি');
+          saveProgress();
+          syncHud();
+          return true;
+        }
+
+        function convertPlotToFarm(plot) {
+          if (!plot) return false;
+          plot.terrain = 'farm';
+          plot.cropId = -1;
+          plot.growth = 0;
+          plot.watered = 0;
+          plot.moisture = 84;
+          plot.waterlog = 0;
+          plot.needsTill = false;
+          plot.autoRotateCrops = true;
+          plot.cropRotationIndex = Math.abs(plot.id || 0) % CROPS.length;
+          plot._hasPlantedOnce = false;
+          plot.hp = 100;
+          plot.maxHp = 100;
+          plot.hitFlash = 0;
+          var cx = plot.x + plot.w * 0.5;
+          var cy = plot.y + plot.h * 0.5;
+          sfx.till();
+          spawnBurst(cx, cy, '#7d5f3c', 12, 52);
+          spawnFloatText(cx, cy - 10, '🌾 চাষের জমি প্রস্তুত!', '#f3d277');
+          showAlert('🌾 সবুজ ভূমি চাষের জমিতে রূপান্তরিত হয়েছে।', 'good', 2.4);
+          addDiaryLog('build', 'জমি রূপান্তর: প্লট #' + (plot.id + 1) + ' → চাষের জমি');
+          saveProgress();
+          syncHud();
+          return true;
+        }
+
+        function rectOverlaps(a, b, pad) {
+          var p = pad || 0;
+          return !(a.x + a.w + p <= b.x || b.x + b.w + p <= a.x || a.y + a.h + p <= b.y || b.y + b.h + p <= a.y);
+        }
+
+        function addFarmPlotFromRect(rect) {
+          if (!rect) return null;
+          var pw = clamp(Math.round(rect.w || 144), 84, 220);
+          var ph = clamp(Math.round(rect.h || 100), 64, 160);
+          var px = clamp(Math.round(rect.x), 52, WORLD_W - pw - 52);
+          var py = clamp(Math.round(rect.y), 56, WORLD_H - ph - 52);
+          var cand = { x: px, y: py, w: pw, h: ph };
+
+          // If overlapping an existing flattened grass plot, restore it directly
+          for (var gi = 0; gi < plots.length; gi++) {
+            var gp = plots[gi];
+            if (!gp) continue;
+            if (rectOverlaps(cand, gp, -8)) {
+              if (gp.terrain === 'grass') {
+                convertPlotToFarm(gp);
+                return gp;
+              }
+              showAlert('এই জায়গায় আগেই একটি চাষের জমি আছে।', 'warn', 2.4);
+              return null;
+            }
+          }
+          if (plots.length >= 24) {
+            showAlert('সর্বোচ্চ ২৪টি চাষের জমি রাখা যাবে।', 'warn', 2.4);
+            return null;
+          }
+          var blocked = [HOUSE, OFFICE, HOSPITAL, WAREHOUSE, LOOM, STALL];
+          for (var bi = 0; bi < blocked.length; bi++) {
+            if (rectOverlaps(cand, blocked[bi], 6)) {
+              showAlert('ভবনের ওপর চাষের জমি করা যাবে না — খালি সবুজ জায়গায় দাগ দিন।', 'danger', 2.8);
+              return null;
+            }
+          }
+          for (var cpi = 0; cpi < chiefPlots.length; cpi++) {
+            if (chiefPlots[cpi] && chiefPlots[cpi].buildingType && rectOverlaps(cand, chiefPlots[cpi], 4)) {
+              showAlert('বাড়ি/দোকানের ওপর চাষের জমি করা যাবে না।', 'danger', 2.6);
+              return null;
+            }
+          }
+          if (isInsidePond(px + pw * 0.5, py + ph * 0.5, 24)) {
+            showAlert('পুকুরের ভেতরে চাষের জমি করা যাবে না।', 'danger', 2.6);
+            return null;
+          }
+          var newId = getNextPlotId();
+          var newPlot = {
+            id: newId,
+            x: px,
+            y: py,
+            w: pw,
+            h: ph,
+            gateSide: 'bottom',
+            terrain: 'farm',
+            isCustom: true,
+            cropId: -1,
+            growth: 0,
+            watered: 0,
+            moisture: 84,
+            waterlog: 0,
+            hp: 100,
+            maxHp: 100,
+            hitFlash: 0,
+            needsTill: false,
+            autoRotateCrops: true,
+            cropRotationIndex: newId % CROPS.length,
+            _hasPlantedOnce: false
+          };
+          plots.push(newPlot);
+          sfx.till();
+          spawnBurst(px + pw * 0.5, py + ph * 0.5, '#7d5f3c', 16, 62);
+          spawnFloatText(px + pw * 0.5, py + 8, '🌾 নতুন চাষের জমি তৈরি!', '#f3d277');
+          showAlert('🌾 সবুজ ভূমি থেকে নতুন চাষের জমি তৈরি হয়েছে!', 'good', 2.8);
+          addDiaryLog('build', 'নতুন চাষের জমি তৈরি (' + pw + '×' + ph + ')');
+          saveProgress();
+          syncHud();
+          return newPlot;
+        }
+
+        function flattenAreaToGrass(rect) {
+          if (!rect) return 0;
+          var changed = 0;
+          for (var pi = 0; pi < plots.length; pi++) {
+            var pl = plots[pi];
+            if (pl && isFarmPlot(pl) && rectOverlaps(rect, pl, -6)) {
+              convertPlotToGrass(pl);
+              changed++;
+            }
+          }
+          for (var zi = blueprintZones.length - 1; zi >= 0; zi--) {
+            var bz = blueprintZones[zi];
+            if (bz && rectOverlaps(rect, bz, -6)) {
+              flattenBlueprintZoneToGrass(bz, true);
+              changed++;
+            }
+          }
+          if (changed > 0) {
+            saveProgress();
+            syncHud();
+          }
+          return changed;
+        }
+
+        function clearZoneAssignees(zoneId) {
+          if (!zoneId) return;
+          for (var i = 0; i < settlers.length; i++) {
+            if (settlers[i] && settlers[i].assignedZoneId === zoneId) {
+              settlers[i].assignedZoneId = '';
+              if (settlers[i].assignedTask === 'build_zone') settlers[i].assignedTask = '';
+            }
+          }
+          for (var j = 0; j < contractWorkers.length; j++) {
+            if (contractWorkers[j] && contractWorkers[j].assignedZoneId === zoneId) {
+              contractWorkers[j].assignedZoneId = '';
+            }
+          }
+        }
+
+        function flattenBlueprintZoneToGrass(zone, silent) {
+          if (!zone) return false;
+          var zcx = zone.x + zone.w * 0.5;
+          var zcy = zone.y + zone.h * 0.5;
+          clearZoneAssignees(zone.id);
+          for (var zi = 0; zi < blueprintZones.length; zi++) {
+            if (blueprintZones[zi] && blueprintZones[zi].id === zone.id) {
+              blueprintZones.splice(zi, 1);
+              break;
+            }
+          }
+          spawnBurst(zcx, zcy, '#6e9a4b', 14, 58);
+          spawnFloatText(zcx, zone.y + 8, '🌿 সবুজ ভূমি করা হয়েছে', '#c5f0b6');
+          if (!silent) {
+            showAlert('🌿 জায়গাটি সমান করে সবুজ ভূমি করা হয়েছে।', 'good', 2.4);
+            addDiaryLog('build', 'নকশা/স্থাপনা অপসারণ → সবুজ ভূমি');
+            saveProgress();
+            syncHud();
+          }
+          return true;
         }
 
         function dispatchHouseholdToBlueprintZone(cp, zone) {
@@ -6560,7 +6779,9 @@
           }
           html +=
             '<div class="wc-btns">' +
+              (zone.status !== 'completed' ? '<button class="tp-action-btn primary" id="bzcToFarmBtn" type="button">🌾 চাষের জমি করুন</button>' : '') +
               (zone.status === 'completed' && zone.buildKind === 'pond' ? '<button class="tp-action-btn primary" id="bzcFishTipBtn" type="button">পুকুর পাড়ে যান/মাছ ধরুন</button>' : '') +
+              '<button class="tp-action-btn" id="bzcToGrassBtn" type="button">🌿 সবুজ ভূমি করুন</button>' +
               '<button class="tp-action-btn danger" id="bzcDeleteBtn" type="button">নকশা মুছুন</button>' +
             '</div>';
           bzcBodyEl.innerHTML = html;
@@ -6631,11 +6852,40 @@
               autoWalkTarget = { x: clamp(zone.x - 22, 54, WORLD_W - 54), y: clamp(zone.y + zone.h * 0.5, 56, WORLD_H - 54), interact: { kind: 'fish' } };
             });
           }
+          var toFarmBtn = document.getElementById('bzcToFarmBtn');
+          if (toFarmBtn) {
+            toFarmBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              ensureAudio();
+              var created = addFarmPlotFromRect(zone);
+              if (created) {
+                clearZoneAssignees(zone.id);
+                for (var zfi = 0; zfi < blueprintZones.length; zfi++) {
+                  if (blueprintZones[zfi] && blueprintZones[zfi].id === zone.id) {
+                    blueprintZones.splice(zfi, 1);
+                    break;
+                  }
+                }
+                closeBlueprintZoneCard();
+                saveProgress();
+              }
+            });
+          }
+          var toGrassBtn = document.getElementById('bzcToGrassBtn');
+          if (toGrassBtn) {
+            toGrassBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              ensureAudio();
+              flattenBlueprintZoneToGrass(zone, false);
+              closeBlueprintZoneCard();
+            });
+          }
           var delBtn = document.getElementById('bzcDeleteBtn');
           if (delBtn) {
             delBtn.addEventListener('click', function (e) {
               e.stopPropagation();
               ensureAudio();
+              clearZoneAssignees(zone.id);
               for (var zi = 0; zi < blueprintZones.length; zi++) {
                 if (blueprintZones[zi] && blueprintZones[zi].id === zone.id) {
                   blueprintZones.splice(zi, 1);
@@ -6732,6 +6982,16 @@
             saveProgress();
           });
         }
+        var bpQuickFarmBtnEl = document.getElementById('bpQuickFarmBtn');
+        if (bpQuickFarmBtnEl) {
+          bpQuickFarmBtnEl.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ensureAudio();
+            if (!pendingBlueprintDraft) return;
+            var created = addFarmPlotFromRect(pendingBlueprintDraft);
+            if (created) closeBlueprintPromptModal();
+          });
+        }
         if (bpCancelBtnEl) bpCancelBtnEl.addEventListener('click', function (e) { e.stopPropagation(); closeBlueprintPromptModal(); });
         if (bpCloseBtnEl) bpCloseBtnEl.addEventListener('click', function (e) { e.stopPropagation(); closeBlueprintPromptModal(); });
         if (bzcCloseBtnEl) bzcCloseBtnEl.addEventListener('click', function (e) { e.stopPropagation(); closeBlueprintZoneCard(); });
@@ -6785,9 +7045,17 @@
           if (zone.elapsedSec >= (zone.durationSec || 22)) {
             zone.status = 'completed';
             zone.completedDay = dayNum;
+            zone._labelRect = null;
             var zcx = zone.x + zone.w * 0.5;
             var zcy = zone.y + zone.h * 0.5;
-            if (zone.buildKind === 'pond') {
+            var removeCompletedZone = false;
+            if (zone.buildKind === 'farm') {
+              addFarmPlotFromRect(zone);
+              removeCompletedZone = true;
+            } else if (zone.buildKind === 'grass') {
+              flattenAreaToGrass(zone);
+              removeCompletedZone = true;
+            } else if (zone.buildKind === 'pond') {
               pushOutOfPond(player);
               for (var si = 0; si < settlers.length; si++) pushOutOfPond(settlers[si]);
               for (var wi = 0; wi < workers.length; wi++) pushOutOfPond(workers[wi]);
@@ -6796,8 +7064,17 @@
               for (var si2 = 0; si2 < settlers.length; si2++) pushOutOfAllBuildings(settlers[si2], 4);
               for (var wi2 = 0; wi2 < workers.length; wi2++) pushOutOfAllBuildings(workers[wi2], 4);
             }
+            if (removeCompletedZone) {
+              clearZoneAssignees(zone.id);
+              for (var zri = 0; zri < blueprintZones.length; zri++) {
+                if (blueprintZones[zri] && blueprintZones[zri].id === zone.id) {
+                  blueprintZones.splice(zri, 1);
+                  break;
+                }
+              }
+            }
             sfx.upgrade();
-            spawnBurst(zcx, zcy, '#ffe492', 18, 78);
+            spawnBurst(zcx, zcy, zone.buildKind === 'grass' ? '#6e9a4b' : '#ffe492', 18, 78);
             spawnFloatText(zcx, zone.y - 12, '✅ ' + zone.buildNameBn + ' সম্পন্ন!', '#b8f5bf');
             showAlert('✅ নকশা নির্মাণ সম্পন্ন: "' + zone.buildNameBn + '"!', 'good', 3.4);
             addDiaryLog('build', 'নকশা সম্পন্ন: "' + zone.buildNameBn + '" (' + (zone.assigneeLabel || ent.name) + ')');
@@ -6823,12 +7100,22 @@
           return true;
         }
 
-        function findPlotAtPoint(wx, wy) {
+        function findPlotAtPoint(wx, wy, farmOnly) {
           if (scene !== 'OUTDOOR') return null;
+          // Prioritize active farmland plots first
           for (var i = 0; i < plots.length; i++) {
             var p = plots[i];
+            if (!isFarmPlot(p)) continue;
             if (wx >= p.x - 4 && wx <= p.x + p.w + 4 && wy >= p.y - 4 && wy <= p.y + p.h + 4) {
               return p;
+            }
+          }
+          if (farmOnly) return null;
+          for (var j = 0; j < plots.length; j++) {
+            var gp = plots[j];
+            if (isFarmPlot(gp)) continue;
+            if (wx >= gp.x && wx <= gp.x + gp.w && wy >= gp.y && wy <= gp.y + gp.h) {
+              return gp;
             }
           }
           return null;
@@ -6900,6 +7187,46 @@
               '</button>';
           }
 
+          if (!isFarmPlot(plot)) {
+            farmCropPickerEl.innerHTML =
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
+                '<strong style="font-size:13px;color:#c5f0b6;">🌿 সবুজ ভূমি (প্লট #' + (plot.id + 1) + ')</strong>' +
+                '<button type="button" id="fcpCloseBtn" style="background:none;border:0;color:#c9bfa8;font-size:16px;line-height:1;cursor:pointer;padding:2px 4px;">×</button>' +
+              '</div>' +
+              '<div style="font-size:11.5px;line-height:1.4;color:#d8ccb2;margin-bottom:8px;">এই জায়গাটি এখন সাধারণ সবুজ ভূমি। চাইলে আবার চাষের জমিতে রূপান্তর করতে পারেন।</div>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<button type="button" id="fcpToFarmBtn" class="btn-tiny btn-gold" style="flex:1;">🌾 চাষের জমি বানান</button>' +
+                (plot.isCustom ? '<button type="button" id="fcpDeletePlotBtn" class="btn-tiny" style="color:#ffb3a8;border-color:#a85146;">মুছে ফেলুন</button>' : '') +
+              '</div>';
+            farmCropPickerEl.classList.remove('hidden');
+            var fcCloseG = document.getElementById('fcpCloseBtn');
+            if (fcCloseG) fcCloseG.addEventListener('click', closeFarmCropPicker);
+            var fcToFarm = document.getElementById('fcpToFarmBtn');
+            if (fcToFarm) {
+              fcToFarm.addEventListener('click', function () {
+                ensureAudio();
+                convertPlotToFarm(plot);
+                openFarmCropPicker(plot);
+              });
+            }
+            var fcDel = document.getElementById('fcpDeletePlotBtn');
+            if (fcDel) {
+              fcDel.addEventListener('click', function () {
+                ensureAudio();
+                for (var di = 0; di < plots.length; di++) {
+                  if (plots[di] && plots[di].id === plot.id) {
+                    plots.splice(di, 1);
+                    break;
+                  }
+                }
+                closeFarmCropPicker();
+                saveProgress();
+                showAlert('কাস্টম জমি মুছে ফেলা হয়েছে।', '', 2.0);
+              });
+            }
+            return;
+          }
+
           farmCropPickerEl.innerHTML =
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">' +
               '<strong style="font-size:13px;color:#f4dfaa;">🌾 খামার প্লট #' + (plot.id + 1) + '</strong>' +
@@ -6912,9 +7239,19 @@
               '<button type="button" id="fcpRotateToggleBtn" class="btn-tiny" style="flex:1;text-align:center;' + (rotOn ? 'border-color:#8ed081;color:#d6f5cc;' : '') + '">' +
                 (rotOn ? '🔄 পালাক্রমে চাষ: চালু' : '⏸️ পালাক্রমে চাষ: বন্ধ') +
               '</button>' +
+              '<button type="button" id="fcpToGrassBtn" class="btn-tiny" style="text-align:center;color:#c5f0b6;border-color:rgba(130,210,120,0.45);">🌿 সবুজ ভূমি</button>' +
             '</div>';
 
           farmCropPickerEl.classList.remove('hidden');
+
+          var fcpToGrass = document.getElementById('fcpToGrassBtn');
+          if (fcpToGrass) {
+            fcpToGrass.addEventListener('click', function () {
+              ensureAudio();
+              convertPlotToGrass(plot);
+              closeFarmCropPicker();
+            });
+          }
 
           var fcpClose = document.getElementById('fcpCloseBtn');
           if (fcpClose) fcpClose.addEventListener('click', closeFarmCropPicker);
@@ -8310,6 +8647,7 @@
           var emptyPlots = 0;
           var readyPlots = 0;
           for (var i = 0; i < plots.length; i++) {
+            if (!isFarmPlot(plots[i])) continue;
             if (plots[i].needsTill) ruinedPlots++;
             else if (plots[i].cropId === -1) emptyPlots++;
             else if (plots[i].growth >= 1) readyPlots++;
@@ -8448,6 +8786,7 @@
           var emptyPlots = 0;
           var readyPlots = 0;
           for (var pi = 0; pi < plots.length; pi++) {
+            if (!isFarmPlot(plots[pi])) continue;
             if (plots[pi].needsTill) ruinedPlots++;
             else if (plots[pi].cropId === -1) emptyPlots++;
             else if (plots[pi].growth >= 1) readyPlots++;
@@ -9694,19 +10033,22 @@
         }
         function getWaterloggedPlotCount() {
           var c = 0;
-          for (var i = 0; i < plots.length; i++) if ((plots[i].waterlog || 0) >= 45) c++;
+          for (var i = 0; i < plots.length; i++) if (isFarmPlot(plots[i]) && (plots[i].waterlog || 0) >= 45) c++;
           return c;
         }
         function getDryPlotCount() {
           var c = 0;
-          for (var i = 0; i < plots.length; i++) if (plots[i].cropId !== -1 && (plots[i].moisture === undefined ? 80 : plots[i].moisture) < 35) c++;
+          for (var i = 0; i < plots.length; i++) if (isFarmPlot(plots[i]) && plots[i].cropId !== -1 && (plots[i].moisture === undefined ? 80 : plots[i].moisture) < 35) c++;
           return c;
         }
         function getAverageWaterlog() {
-          if (!plots.length) return 0;
-          var sum = 0;
-          for (var i = 0; i < plots.length; i++) sum += (plots[i].waterlog || 0);
-          return sum / plots.length;
+          var sum = 0, cnt = 0;
+          for (var i = 0; i < plots.length; i++) {
+            if (!isFarmPlot(plots[i])) continue;
+            sum += (plots[i].waterlog || 0);
+            cnt++;
+          }
+          return cnt > 0 ? (sum / cnt) : 0;
         }
         function getWeatherSummaryBn() {
           var s = getCurrentSeason();
@@ -9806,10 +10148,10 @@
 
         function createInitialPlots() {
           plots = [
-            { id: 0, x: 132 + OX, y: 312 + OY, w: 168, h: 118, gateSide: 'bottom', cropId: 0, growth: 0.72, watered: 1, moisture: 88, waterlog: 0, hp: 100, maxHp: 100, hitFlash: 0, needsTill: false, autoRotateCrops: true, cropRotationIndex: 0, _hasPlantedOnce: true },
-            { id: 1, x: 342 + OX, y: 312 + OY, w: 168, h: 118, gateSide: 'bottom', cropId: 1, growth: 0.48, watered: 1, moisture: 85, waterlog: 0, hp: 100, maxHp: 100, hitFlash: 0, needsTill: false, autoRotateCrops: true, cropRotationIndex: 1, _hasPlantedOnce: true },
-            { id: 2, x: 132 + OX, y: 478 + OY, w: 168, h: 118, gateSide: 'top', cropId: -1, growth: 0, watered: 0, moisture: 72, waterlog: 0, hp: 100, maxHp: 100, hitFlash: 0, needsTill: false, autoRotateCrops: true, cropRotationIndex: 2, _hasPlantedOnce: false },
-            { id: 3, x: 342 + OX, y: 478 + OY, w: 168, h: 118, gateSide: 'top', cropId: -1, growth: 0, watered: 0, moisture: 72, waterlog: 0, hp: 100, maxHp: 100, hitFlash: 0, needsTill: false, autoRotateCrops: true, cropRotationIndex: 3, _hasPlantedOnce: false }
+            { id: 0, x: 132 + OX, y: 312 + OY, w: 168, h: 118, gateSide: 'bottom', terrain: 'farm', isCustom: false, cropId: 0, growth: 0.72, watered: 1, moisture: 88, waterlog: 0, hp: 100, maxHp: 100, hitFlash: 0, needsTill: false, autoRotateCrops: true, cropRotationIndex: 0, _hasPlantedOnce: true },
+            { id: 1, x: 342 + OX, y: 312 + OY, w: 168, h: 118, gateSide: 'bottom', terrain: 'farm', isCustom: false, cropId: 1, growth: 0.48, watered: 1, moisture: 85, waterlog: 0, hp: 100, maxHp: 100, hitFlash: 0, needsTill: false, autoRotateCrops: true, cropRotationIndex: 1, _hasPlantedOnce: true },
+            { id: 2, x: 132 + OX, y: 478 + OY, w: 168, h: 118, gateSide: 'top', terrain: 'farm', isCustom: false, cropId: -1, growth: 0, watered: 0, moisture: 72, waterlog: 0, hp: 100, maxHp: 100, hitFlash: 0, needsTill: false, autoRotateCrops: true, cropRotationIndex: 2, _hasPlantedOnce: false },
+            { id: 3, x: 342 + OX, y: 478 + OY, w: 168, h: 118, gateSide: 'top', terrain: 'farm', isCustom: false, cropId: -1, growth: 0, watered: 0, moisture: 72, waterlog: 0, hp: 100, maxHp: 100, hitFlash: 0, needsTill: false, autoRotateCrops: true, cropRotationIndex: 3, _hasPlantedOnce: false }
           ];
         }
 
@@ -10929,6 +11271,10 @@
             plots: plots.map(function (p) {
               return {
                 id: p.id, cropId: p.cropId, growth: p.growth, watered: p.watered,
+                terrain: p.terrain === 'grass' ? 'grass' : 'farm',
+                isCustom: !!p.isCustom,
+                x: Math.round(p.x), y: Math.round(p.y), w: Math.round(p.w), h: Math.round(p.h),
+                gateSide: p.gateSide || 'bottom',
                 moisture: isFiniteNum(p.moisture) ? Math.round(p.moisture) : 80,
                 waterlog: isFiniteNum(p.waterlog) ? Math.round(p.waterlog) : 0,
                 hp: p.hp, needsTill: !!p.needsTill,
@@ -11248,18 +11594,50 @@
               for (var pi = 0; pi < Math.min(plots.length, d.plots.length); pi++) {
                 var pd = d.plots[pi];
                 if (!pd || typeof pd !== 'object') continue;
-                plots[pi].cropId = (isFiniteNum(pd.cropId) && pd.cropId >= 0 && pd.cropId < CROPS.length) ? Math.floor(pd.cropId) : -1;
-                plots[pi].growth = clamp(isFiniteNum(pd.growth) ? pd.growth : 0, 0, 1);
-                plots[pi].watered = pd.watered ? 1 : 0;
+                var isGrass = pd.terrain === 'grass';
+                plots[pi].terrain = isGrass ? 'grass' : 'farm';
+                plots[pi].cropId = isGrass ? -1 : ((isFiniteNum(pd.cropId) && pd.cropId >= 0 && pd.cropId < CROPS.length) ? Math.floor(pd.cropId) : -1);
+                plots[pi].growth = isGrass ? 0 : clamp(isFiniteNum(pd.growth) ? pd.growth : 0, 0, 1);
+                plots[pi].watered = isGrass ? 0 : (pd.watered ? 1 : 0);
                 plots[pi].moisture = isFiniteNum(pd.moisture) ? clamp(pd.moisture, 0, 100) : 80;
-                plots[pi].waterlog = isFiniteNum(pd.waterlog) ? clamp(pd.waterlog, 0, 100) : 0;
+                plots[pi].waterlog = isGrass ? 0 : (isFiniteNum(pd.waterlog) ? clamp(pd.waterlog, 0, 100) : 0);
                 plots[pi].hp = isFiniteNum(pd.hp) ? clamp(pd.hp, 1, 100) : 100;
                 plots[pi].maxHp = 100;
                 plots[pi].hitFlash = 0;
-                plots[pi].needsTill = !!pd.needsTill;
-                plots[pi].autoRotateCrops = pd.autoRotateCrops !== false;
-                plots[pi].cropRotationIndex = isFiniteNum(pd.cropRotationIndex) ? (((Math.floor(pd.cropRotationIndex) % CROPS.length) + CROPS.length) % CROPS.length) : (pi % CROPS.length);
-                plots[pi]._hasPlantedOnce = typeof pd._hasPlantedOnce === 'boolean' ? pd._hasPlantedOnce : (plots[pi].cropId !== -1);
+                plots[pi].needsTill = isGrass ? false : !!pd.needsTill;
+                plots[pi].autoRotateCrops = isGrass ? false : (pd.autoRotateCrops !== false);
+                plots[pi].cropRotationIndex = isGrass ? 0 : (isFiniteNum(pd.cropRotationIndex) ? (((Math.floor(pd.cropRotationIndex) % CROPS.length) + CROPS.length) % CROPS.length) : (pi % CROPS.length));
+                plots[pi]._hasPlantedOnce = isGrass ? false : (typeof pd._hasPlantedOnce === 'boolean' ? pd._hasPlantedOnce : (plots[pi].cropId !== -1));
+              }
+              // Restore any player-converted custom farmland plots beyond default slots
+              for (var cpiEx = plots.length; cpiEx < Math.min(24, d.plots.length); cpiEx++) {
+                var cpd = d.plots[cpiEx];
+                if (!cpd || typeof cpd !== 'object' || !cpd.isCustom || !isFiniteNum(cpd.x) || !isFiniteNum(cpd.y)) continue;
+                var cpw = clamp(isFiniteNum(cpd.w) ? cpd.w : 132, 84, 220);
+                var cph = clamp(isFiniteNum(cpd.h) ? cpd.h : 96, 64, 160);
+                var cGrass = cpd.terrain === 'grass';
+                plots.push({
+                  id: isFiniteNum(cpd.id) ? Math.floor(cpd.id) : cpiEx,
+                  x: clamp(cpd.x, 48, WORLD_W - cpw - 48),
+                  y: clamp(cpd.y, 52, WORLD_H - cph - 48),
+                  w: cpw,
+                  h: cph,
+                  gateSide: cpd.gateSide || 'bottom',
+                  terrain: cGrass ? 'grass' : 'farm',
+                  isCustom: true,
+                  cropId: cGrass ? -1 : ((isFiniteNum(cpd.cropId) && cpd.cropId >= 0 && cpd.cropId < CROPS.length) ? Math.floor(cpd.cropId) : -1),
+                  growth: cGrass ? 0 : clamp(isFiniteNum(cpd.growth) ? cpd.growth : 0, 0, 1),
+                  watered: cGrass ? 0 : (cpd.watered ? 1 : 0),
+                  moisture: isFiniteNum(cpd.moisture) ? clamp(cpd.moisture, 0, 100) : 82,
+                  waterlog: cGrass ? 0 : (isFiniteNum(cpd.waterlog) ? clamp(cpd.waterlog, 0, 100) : 0),
+                  hp: isFiniteNum(cpd.hp) ? clamp(cpd.hp, 1, 100) : 100,
+                  maxHp: 100,
+                  hitFlash: 0,
+                  needsTill: cGrass ? false : !!cpd.needsTill,
+                  autoRotateCrops: cGrass ? false : (cpd.autoRotateCrops !== false),
+                  cropRotationIndex: cGrass ? 0 : (isFiniteNum(cpd.cropRotationIndex) ? (((Math.floor(cpd.cropRotationIndex) % CROPS.length) + CROPS.length) % CROPS.length) : (cpiEx % CROPS.length)),
+                  _hasPlantedOnce: cGrass ? false : !!cpd._hasPlantedOnce
+                });
               }
             }
             tenantSeq = Math.max(1, Math.floor(isFiniteNum(d.tenantSeq) ? d.tenantSeq : 1));
@@ -11411,7 +11789,7 @@
             }
             if (Array.isArray(d.plots)) {
               for (var ptn = 0; ptn < Math.min(plots.length, d.plots.length); ptn++) {
-                if (d.plots[ptn] && d.plots[ptn].needsTill) plots[ptn].needsTill = true;
+                if (d.plots[ptn] && d.plots[ptn].needsTill && isFarmPlot(plots[ptn])) plots[ptn].needsTill = true;
               }
             }
             if (Array.isArray(d.chiefPlots)) {
@@ -12128,7 +12506,7 @@
               openTurretPanel(hitTurretSlot.id);
               return;
             }
-            var hitPlot = findPlotAtPoint(wp.x, wp.y);
+            var hitPlot = findPlotAtPoint(wp.x, wp.y, true);
             if (hitPlot && zombies.length === 0 && typeof openFarmCropPicker === 'function') {
               openFarmCropPicker(hitPlot);
               return;
@@ -12137,6 +12515,14 @@
             if (hitZone && zombies.length === 0) {
               openBlueprintZoneCard(hitZone.id);
               return;
+            }
+            var hitGrassPlot = findPlotAtPoint(wp.x, wp.y, false);
+            if (hitGrassPlot && !isNight && zombies.length === 0 && typeof openFarmCropPicker === 'function') {
+              var hitAnChk = findInteractableAtPoint(wp.x, wp.y);
+              if (!(hitAnChk && hitAnChk.kind === 'hunt_animal')) {
+                openFarmCropPicker(hitGrassPlot);
+                return;
+              }
             }
           }
           // Inside House, Warehouse, Hospital, or Office: clicking directly on furniture/exit interacts cleanly anytime
@@ -12232,7 +12618,7 @@
               openTurretPanel(hitSlot.id);
               return;
             }
-            var hitPlotT = findPlotAtPoint(wp.x, wp.y);
+            var hitPlotT = findPlotAtPoint(wp.x, wp.y, true);
             if (hitPlotT && zombies.length === 0 && typeof openFarmCropPicker === 'function') {
               e.preventDefault();
               openFarmCropPicker(hitPlotT);
@@ -12243,6 +12629,15 @@
               e.preventDefault();
               openBlueprintZoneCard(hitZoneT.id);
               return;
+            }
+            var hitGrassPlotT = findPlotAtPoint(wp.x, wp.y, false);
+            if (hitGrassPlotT && !isNight && zombies.length === 0 && typeof openFarmCropPicker === 'function') {
+              var hitAnChkT = findInteractableAtPoint(wp.x, wp.y);
+              if (!(hitAnChkT && hitAnChkT.kind === 'hunt_animal')) {
+                e.preventDefault();
+                openFarmCropPicker(hitGrassPlotT);
+                return;
+              }
             }
           }
           var hitTarget = findInteractableAtPoint(wp.x, wp.y);
@@ -13883,6 +14278,9 @@
                 y: plotBaseY,
                 w: 118,
                 h: 92,
+                gateSide: 'bottom',
+                terrain: 'farm',
+                isCustom: false,
                 cropId: -1,
                 growth: 0,
                 watered: 1,
@@ -13891,7 +14289,10 @@
                 needsTill: false,
                 hp: 100,
                 maxHp: 100,
-                hitFlash: 0
+                hitFlash: 0,
+                autoRotateCrops: true,
+                cropRotationIndex: plots.length % CROPS.length,
+                _hasPlantedOnce: false
               });
             }
 
@@ -15878,7 +16279,7 @@
             if (coins < 26) return;
             coins -= 26;
             for (var i = 0; i < plots.length; i++) {
-              if (plots[i].cropId !== -1 && plots[i].growth < 1) {
+              if (isFarmPlot(plots[i]) && plots[i].cropId !== -1 && plots[i].growth < 1) {
                 plots[i].growth = Math.min(1, plots[i].growth + 0.55);
               }
             }
@@ -16506,6 +16907,7 @@
           // Check 4 plots
           for (var i = 0; i < plots.length; i++) {
             var p = plots[i];
+            if (!isFarmPlot(p)) continue;
             var pc = getPlotCenter(p);
             var d = Math.max(0, Math.hypot(
               Math.max(p.x - player.x, 0, player.x - (p.x + p.w)),
@@ -17112,6 +17514,7 @@
           }
           for (var i = 0; i < plots.length; i++) {
             var p = plots[i];
+            if (!isFarmPlot(p)) continue;
             if (wx >= p.x - 10 && wx <= p.x + p.w + 10 && wy >= p.y - 10 && wy <= p.y + p.h + 10) {
               if (p.needsTill) {
                 return { kind: 'plot_till', plot: p, x: p.x + p.w / 2, y: p.y + p.h / 2 };
@@ -17226,7 +17629,7 @@
         function quickPlantIfNearPlot(cropIdx) {
           for (var i = 0; i < plots.length; i++) {
             var p = plots[i];
-            if (p.cropId !== -1 || p.needsTill) continue;
+            if (!isFarmPlot(p) || p.cropId !== -1 || p.needsTill) continue;
             var d = Math.hypot(
               Math.max(p.x - player.x, 0, player.x - (p.x + p.w)),
               Math.max(p.y - player.y, 0, player.y - (p.y + p.h))
@@ -18455,18 +18858,21 @@
           if (task === 'plow' || task === 'farm') {
             var targetPlot = null;
             for (var p0 = 0; p0 < plots.length; p0++) {
-              if (plots[p0].needsTill) { targetPlot = plots[p0]; break; }
+              if (isFarmPlot(plots[p0]) && plots[p0].needsTill) { targetPlot = plots[p0]; break; }
             }
             if (!targetPlot && task === 'farm') {
               for (var p1 = 0; p1 < plots.length; p1++) {
-                if (plots[p1].cropId !== -1 && plots[p1].growth >= 1) { targetPlot = plots[p1]; break; }
+                if (isFarmPlot(plots[p1]) && plots[p1].cropId !== -1 && plots[p1].growth >= 1) { targetPlot = plots[p1]; break; }
               }
               if (!targetPlot) {
                 for (var p2 = 0; p2 < plots.length; p2++) {
-                  if (plots[p2].cropId === -1 && !plots[p2].needsTill) { targetPlot = plots[p2]; break; }
+                  if (isFarmPlot(plots[p2]) && plots[p2].cropId === -1 && !plots[p2].needsTill) { targetPlot = plots[p2]; break; }
                 }
               }
-              if (!targetPlot && plots.length) targetPlot = plots[(ent.patrolIdx || 0) % plots.length];
+              if (!targetPlot) {
+                var farmOnlyPlots = plots.filter(isFarmPlot);
+                if (farmOnlyPlots.length) targetPlot = farmOnlyPlots[(ent.patrolIdx || 0) % farmOnlyPlots.length];
+              }
             }
             if (targetPlot) {
               var pc2 = getPlotCenter(targetPlot);
@@ -18712,7 +19118,7 @@
             } else {
               var wlPlot = null;
               for (var wli = 0; wli < plots.length; wli++) {
-                if ((plots[wli].waterlog || 0) > 10) {
+                if (isFarmPlot(plots[wli]) && (plots[wli].waterlog || 0) > 10) {
                   if (!wlPlot || plots[wli].waterlog > wlPlot.waterlog) wlPlot = plots[wli];
                 }
               }
@@ -19125,6 +19531,7 @@
           else if (curSeason.id === 'summer' && !isNight) growthRateMult *= 0.94;
           for (var pi = 0; pi < plots.length; pi++) {
             var pl = plots[pi];
+            if (!isFarmPlot(pl)) continue;
             if (pl.moisture === undefined) pl.moisture = 80;
             if (pl.waterlog === undefined) pl.waterlog = 0;
             if (pl.hitFlash > 0) pl.hitFlash = Math.max(0, pl.hitFlash - dt);
@@ -19590,19 +19997,23 @@
                 } else {
                   var bestPlot = null;
                   for (var fp = 0; fp < plots.length; fp++) {
-                    if (plots[fp].cropId !== -1 && plots[fp].growth >= 1) { bestPlot = plots[fp]; break; }
+                    if (isFarmPlot(plots[fp]) && plots[fp].cropId !== -1 && plots[fp].growth >= 1) { bestPlot = plots[fp]; break; }
                   }
                   if (!bestPlot) {
                     for (var fpT = 0; fpT < plots.length; fpT++) {
-                      if (plots[fpT].needsTill) { bestPlot = plots[fpT]; break; }
+                      if (isFarmPlot(plots[fpT]) && plots[fpT].needsTill) { bestPlot = plots[fpT]; break; }
                     }
                   }
                   if (!bestPlot) {
                     for (var fp2 = 0; fp2 < plots.length; fp2++) {
-                      if (plots[fp2].cropId === -1 && !plots[fp2].needsTill) { bestPlot = plots[fp2]; break; }
+                      if (isFarmPlot(plots[fp2]) && plots[fp2].cropId === -1 && !plots[fp2].needsTill) { bestPlot = plots[fp2]; break; }
                     }
                   }
-                  if (!bestPlot) bestPlot = plots[(wi + Math.floor(time * 0.2)) % plots.length];
+                  if (!bestPlot) {
+                    var wkFarmPlots = plots.filter(isFarmPlot);
+                    if (wkFarmPlots.length) bestPlot = wkFarmPlots[(wi + Math.floor(time * 0.2)) % wkFarmPlots.length];
+                  }
+                  if (!bestPlot) { wk.workAnim = 'idle'; continue; }
                   var pc = getPlotCenter(bestPlot);
                   var dp = steerEntityTo(wk, pc.x, pc.y, fSpd, dt);
                   if (dp > 28) {
@@ -21242,6 +21653,19 @@
         }
 
         function drawPlot(p, isHighlighted) {
+          if (!isFarmPlot(p)) {
+            if (isHighlighted) {
+              ctx.save();
+              ctx.setLineDash([5, 4]);
+              ctx.strokeStyle = 'rgba(197, 240, 182, 0.55)';
+              ctx.lineWidth = 1.6;
+              roundRectPath(ctx, p.x + 2, p.y + 2, p.w - 4, p.h - 4, 6);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.restore();
+            }
+            return;
+          }
           ctx.save();
           // Ground shadow under fence border
           ctx.fillStyle = 'rgba(0,0,0,0.22)';
@@ -25388,29 +25812,8 @@
                   ctx.stroke();
                   ctx.restore();
                 }
-                // Compact plaque label for completed build (tappable to edit instruction)
-                var cLbl = (bz.label || bz.instructionBn || bz.buildNameBn || 'সম্পন্ন').trim();
-                ctx.save();
-                ctx.font = '600 10.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
-                ctx.textAlign = 'center';
-                var clW = Math.min(240, ctx.measureText(cLbl).width + 16);
-                var cScale = Math.max(0.4, view.scale || 1);
-                var cMinWX = clamp((10 - view.offX) / cScale, 12, WORLD_W - 12);
-                var cMaxWX = clamp((view.w - 10 - view.offX) / cScale, cMinWX, WORLD_W - 12);
-                var cMinWY = clamp(((measuredHudH || 50) + 14 - view.offY) / cScale, 20, WORLD_H - 20);
-                var cMaxWY = clamp((view.h - 20 - view.offY) / cScale, cMinWY, WORLD_H - 20);
-                var clx = clamp(bz.x + bz.w * 0.5, cMinWX + clW * 0.5, Math.max(cMinWX + clW * 0.5, cMaxWX - clW * 0.5));
-                var cly = clamp(bz.y - 12, cMinWY, cMaxWY);
-                bz._labelRect = { x: clx - clW * 0.5, y: cly - 10, w: clW, h: 18 };
-                ctx.fillStyle = 'rgba(14, 22, 16, 0.88)';
-                roundRectPath(ctx, bz._labelRect.x, bz._labelRect.y, clW, 18, 5);
-                ctx.fill();
-                ctx.strokeStyle = 'rgba(140, 220, 146, 0.65)';
-                ctx.lineWidth = 1;
-                ctx.stroke();
-                ctx.fillStyle = '#c5f0b6';
-                ctx.fillText(cLbl, clx, cly + 3, clW - 10);
-                ctx.restore();
+                // Completed build: keep the permanent structure rendered, clear blueprint frame & floating instruction label
+                bz._labelRect = null;
                 continue;
               }
 
