@@ -5987,7 +5987,7 @@
         function isAutoGunText(text) {
           var s = String(text || '');
           if (!s) return false;
-          return /অটো\s*গান|অটোগান|auto\s*gun|autogun|auto_gun|turret|মেশিন\s*গান|মেশিনগান|machine\s*gun|কামান|cannon|টারেট/i.test(s);
+          return /অটো\s*গান|অটোগান|auto[-_\s]*gun|autogun|মেশিন\s*গান(?:\s*টারেট)?|মেশিনগান(?:\s*টারেট)?|টারেট|turret|machine\s*gun|কামান|cannon/i.test(s);
         }
 
         function classifyForeignCustomSpec(rawText, explicitLabel, targetLocName) {
@@ -6001,10 +6001,13 @@
           hash = Math.abs(hash);
           var hasPlacementIntent = !!(targetLocName || /সেট|বসাও|বসান|স্থাপন|তৈরি|বানাও|জায়গায়|জায়গায়|স্থানে|এলাকায়|এলাকায়|জোনে|place|build|install/i.test(combined));
 
+          // Hard override: Auto Gun keywords always take precedence before generic custom/zone inference
           if (isAutoGunText(combined) || /রকেট\s*লঞ্চার|লেজার\s*গান|রক্ষা\s*কামান/i.test(combined)) {
+            var agLbl = literal && isAutoGunText(literal) ? literal : 'অটো গান';
             return {
-              kind: 'auto_gun', category: 'defense', archetype: 'auto_gun',
-              typeLabelBn: 'অটো গান টারেট', requestedLabel: literal,
+              kind: 'auto_gun', entityKind: 'auto_gun', category: 'defense', archetype: 'auto_gun',
+              mountedWeapon: 'auto_gun', autoFire: true, isAutoGunLocked: true,
+              typeLabelBn: 'অটো গান টারেট', requestedLabel: agLbl,
               accentColor: '#4c5e6e', secondaryColor: '#f5d27a', emblem: '🔫',
               lightRadius: 110, waterRadius: 0, healRadius: 0, defenseBonus: 2, incomePerDay: 0, moodBonus: 0,
               solidCollision: true, w: 68, h: 68, isWarehouseSupply: false, catalogKey: 'auto_gun',
@@ -6246,6 +6249,8 @@
         function ensureAutoGunZoneFields(bz) {
           if (!bz || typeof bz !== 'object') return null;
           bz.buildKind = 'auto_gun';
+          bz.entityKind = 'auto_gun';
+          bz.isAutoGunLocked = true;
           var lv = clamp(Math.floor(isFiniteNum(bz.turretLevel) ? bz.turretLevel : 1), 1, 3);
           var st = getAutoGunLevelStats(lv);
           bz.turretLevel = st.level;
@@ -6377,12 +6382,13 @@
         function resolveForeignDeliveryLocation(ord, spec, copyIndex) {
           var ww = typeof WORLD_W === 'number' ? WORLD_W : 1600;
           var wh = typeof WORLD_H === 'number' ? WORLD_H : 1200;
-          var zw = spec && spec.w ? spec.w : 84;
-          var zh = spec && spec.h ? spec.h : 76;
+          var isLockedAg = !!(ord && (ord.isAutoGunLocked || ord.entityKind === 'auto_gun')) || !!(spec && (spec.kind === 'auto_gun' || spec.isAutoGunLocked));
+          var zw = isLockedAg ? 68 : ((spec && spec.w) ? spec.w : 84);
+          var zh = isLockedAg ? 68 : ((spec && spec.h) ? spec.h : 76);
           var idx = copyIndex || 0;
 
-          // 1. Existing target blueprint zone by ID (for first copy)
-          if (idx === 0 && ord && ord.targetZoneId) {
+          // 1. Existing target blueprint zone by ID (for non-AutoGun upgrades on first copy)
+          if (!isLockedAg && idx === 0 && ord && ord.targetZoneId) {
             var existingById = findBlueprintZoneById(ord.targetZoneId);
             if (existingById) {
               return { mode: 'existing_zone', zone: existingById, x: existingById.x + existingById.w * 0.5, y: existingById.y + existingById.h * 0.5, locationLabel: existingById.label || ord.targetLocationName || 'নির্ধারিত নকশা' };
@@ -6411,17 +6417,40 @@
           var q = String((ord && (ord.targetLocationName || ord.targetZoneName)) || '').trim();
           var ql = q.toLowerCase();
           if (q) {
-            // 3a. Match existing blueprintZones (incomplete zones get built directly; completed zones place next to them)
+            // 3a. Match existing blueprintZones
+            // CRITICAL for Auto Gun: resolve (x, y) only + keep targetLocationName as metadata — NEVER clobber entityKind or copy zone type!
             if (Array.isArray(blueprintZones)) {
               for (var i = 0; i < blueprintZones.length; i++) {
                 var bz = blueprintZones[i];
                 if (!bz) continue;
                 var lbl = String(bz.label || bz.instructionBn || bz.buildNameBn || '').toLowerCase();
                 if (lbl && (lbl === ql || lbl.indexOf(ql) !== -1 || ql.indexOf(lbl) !== -1)) {
-                  if (idx === 0 && bz.status !== 'completed') {
-                    return { mode: 'existing_zone', zone: bz, x: bz.x + bz.w * 0.5, y: bz.y + bz.h * 0.5, locationLabel: bz.label || q };
+                  var bzCx = bz.x + bz.w * 0.5;
+                  var bzCy = bz.y + bz.h * 0.5;
+                  if (isLockedAg) {
+                    var isEmptyBrownBox = (bz.buildKind === 'custom' && !bz.customSpec) || (bz.buildKind === 'auto_gun' && (!bz.mountedWeapon || bz.status !== 'completed' || bz.ruined));
+                    if (idx === 0 && isEmptyBrownBox) {
+                      return {
+                        mode: 'coords', zone: null,
+                        rect: { x: Math.round(bzCx - zw * 0.5), y: Math.round(bzCy - zh * 0.5), w: zw, h: zh },
+                        x: bzCx, y: bzCy,
+                        locationLabel: bz.label || q
+                      };
+                    }
+                    var agNearBz = idx === 0 && bz.status !== 'completed'
+                      ? { x: clamp(Math.round(bzCx - zw * 0.5), 56, ww - zw - 56), y: clamp(Math.round(bzCy - zh * 0.5), 60, wh - zh - 56), w: zw, h: zh }
+                      : findClearOutdoorSpotNear(bzCx, bzCy, zw, zh, idx);
+                    return {
+                      mode: 'coords', zone: null,
+                      rect: agNearBz,
+                      x: agNearBz.x + zw * 0.5, y: agNearBz.y + zh * 0.5,
+                      locationLabel: bz.label || q
+                    };
                   }
-                  var nearBz = findClearOutdoorSpotNear(bz.x + bz.w * 0.5, bz.y + bz.h * 0.5, zw, zh, idx);
+                  if (idx === 0 && bz.status !== 'completed') {
+                    return { mode: 'existing_zone', zone: bz, x: bzCx, y: bzCy, locationLabel: bz.label || q };
+                  }
+                  var nearBz = findClearOutdoorSpotNear(bzCx, bzCy, zw, zh, idx);
                   return { mode: 'spot', zone: null, rect: nearBz, x: nearBz.x + zw * 0.5, y: nearBz.y + zh * 0.5, locationLabel: (bz.label || q) + ' সংলগ্ন' };
                 }
               }
@@ -13655,6 +13684,8 @@
                 instructionBn: z.instructionBn || z.label || '',
                 label: z.label || z.instructionBn || '',
                 buildKind: z.buildKind || 'custom',
+                entityKind: z.entityKind || (z.buildKind === 'auto_gun' ? 'auto_gun' : ''),
+                isAutoGunLocked: !!(z.isAutoGunLocked || z.entityKind === 'auto_gun' || z.buildKind === 'auto_gun'),
                 buildNameBn: z.buildNameBn || z.label || z.instructionBn || 'নকশা',
                 status: z.status || 'marked',
                 durationSec: z.durationSec || 22,
@@ -13865,6 +13896,9 @@
                 maxHp: tObj.maxHp,
                 ruined: !!tObj.ruined,
                 invested: tObj.invested,
+                entityKind: tObj.entityKind || (normW === 'auto_gun' ? 'auto_gun' : ''),
+                isAutoGunLocked: !!tObj.isAutoGunLocked,
+                targetLocationName: typeof tObj.targetLocationName === 'string' ? tObj.targetLocationName : '',
                 mountedWeapon: normW,
                 autoFire: tObj.autoFire !== false,
                 ammo: isFiniteNum(tObj.ammo) ? Math.max(0, Math.floor(tObj.ammo)) : 0,
@@ -14271,6 +14305,9 @@
                   hp: restHp,
                   ruined: !!td.ruined || restHp <= 0,
                   invested: isFiniteNum(td.invested) ? Math.max(tDef.cost, td.invested) : tDef.cost,
+                  entityKind: typeof td.entityKind === 'string' ? td.entityKind : (restMounted === 'auto_gun' ? 'auto_gun' : ''),
+                  isAutoGunLocked: !!td.isAutoGunLocked,
+                  targetLocationName: typeof td.targetLocationName === 'string' ? td.targetLocationName : '',
                   mountedWeapon: restMounted,
                   autoFire: td.autoFire !== false,
                   ammo: isFiniteNum(td.ammo) ? clamp(Math.floor(td.ammo), 0, restMag) : restMag,
@@ -14318,7 +14355,7 @@
                 var bh = clamp(isFiniteNum(bzd.h) ? bzd.h : 80, 44, 360);
                 var bzRestKind = typeof bzd.buildKind === 'string' ? bzd.buildKind : 'custom';
                 var bzRestLabel = (typeof bzd.label === 'string' && bzd.label.trim()) ? bzd.label.trim() : ((typeof bzd.instructionBn === 'string' && bzd.instructionBn.trim()) ? bzd.instructionBn.trim() : ((typeof bzd.instruction === 'string' && bzd.instruction.trim()) ? bzd.instruction.trim() : 'নির্মাণ নকশা'));
-                if ((bzRestKind === 'custom' || bzRestKind === 'house') && (isAutoGunText(bzRestLabel) || isAutoGunText(bzd.buildNameBn) || bzd.mountedWeapon === 'auto_gun')) {
+                if (bzd.isAutoGunLocked || bzd.entityKind === 'auto_gun' || bzd.mountedWeapon === 'auto_gun' || ((bzRestKind === 'custom' || bzRestKind === 'house') && (isAutoGunText(bzRestLabel) || isAutoGunText(bzd.buildNameBn)))) {
                   bzRestKind = 'auto_gun';
                 }
                 var bzObj = {
@@ -14335,6 +14372,8 @@
                   instructionBn: (typeof bzd.instructionBn === 'string' && bzd.instructionBn.trim()) ? bzd.instructionBn.trim() : bzRestLabel,
                   label: bzRestLabel,
                   buildKind: bzRestKind,
+                  entityKind: bzd.entityKind || (bzRestKind === 'auto_gun' ? 'auto_gun' : ''),
+                  isAutoGunLocked: !!(bzd.isAutoGunLocked || bzRestKind === 'auto_gun'),
                   buildNameBn: typeof bzd.buildNameBn === 'string' ? bzd.buildNameBn : (bzRestKind === 'auto_gun' ? 'অটো গান টারেট' : 'কাস্টম স্থাপনা'),
                   status: (bzd.status === 'completed' || bzd.status === 'in_progress' || bzd.status === 'waiting_materials' || bzd.status === 'marked') ? bzd.status : 'marked',
                   durationSec: clamp(isFiniteNum(bzd.durationSec) ? bzd.durationSec : calcBlueprintTaskDuration(bzRestKind, bzd.requiredMaterials, seasonIndex), 15, 2400),
@@ -14370,8 +14409,8 @@
                 if (bzObj.buildKind === 'custom' && !bzObj.customSpec) {
                   bzObj.customSpec = classifyForeignCustomSpec(bzObj.rawRequest || bzObj.instructionBn || bzObj.label, bzObj.label || bzObj.buildNameBn, bzObj.targetLocationName);
                 }
-                if (bzObj.buildKind === 'auto_gun') {
-                  if (bzObj.status !== 'completed' && (bzd.mountedWeapon === 'auto_gun' || bzd.assigneeLabel === 'বিদেশি ডেলিভারি')) {
+                if (bzObj.buildKind === 'auto_gun' || bzObj.entityKind === 'auto_gun' || bzObj.isAutoGunLocked) {
+                  if (bzObj.status !== 'completed' && (bzd.mountedWeapon === 'auto_gun' || bzd.assigneeLabel === 'বিদেশি ডেলিভারি' || bzd.assigneeLabel === 'বিদেশি আমদানি' || bzd.isAutoGunLocked)) {
                     bzObj.status = 'completed';
                     bzObj.consumedMaterials = true;
                   }
@@ -18262,7 +18301,7 @@
           return null;
         }
 
-        function recordForeignDeliveryReceipt(ord, spec, locDesc, placedCoords) {
+        function recordForeignDeliveryReceipt(ord, spec, locDesc, placedCoords, opts) {
           var reqName = (ord && (ord.requestedLabel || ord.itemLabel || ord.customItemName)) || (spec && spec.requestedLabel) || 'কাস্টম অর্ডার';
           var typeBn = (spec && spec.typeLabelBn) || (ord && ord.deliveredTypeBn) || 'স্থাপনা / পণ্য';
           var priceVal = Math.max(0, Math.floor((ord && ord.agreedPrice) || 0));
@@ -18281,11 +18320,178 @@
             var newExp = logExpense(priceVal, 'বিদেশি আমদানি', receiptDetail, 'import');
             if (newExp && ord) ord.expenseId = newExp.id;
           }
-          var chatReceipt = '🧾 ডেলিভারি রসিদ: "' + reqName + '" → ধরন: ' + typeBn + ' | স্থান: ' + locDesc + ' | খরচ: ' + priceVal + ' কয়েন।';
+          var chatReceipt = (opts && opts.customChatLine)
+            ? String(opts.customChatLine)
+            : ('🧾 ডেলিভারি রসিদ: "' + reqName + '" → ধরন: ' + typeBn + ' | স্থান: ' + locDesc + ' | খরচ: ' + priceVal + ' কয়েন।');
           foreignChatHistory.push({ who: 'agent', text: chatReceipt });
           if (foreignChatHistory.length > 20) foreignChatHistory = foreignChatHistory.slice(-20);
           addDiaryLog('trade', 'রসিদ — ' + receiptDetail + ' | খরচ: ' + priceVal + ' কয়েন।');
           return chatReceipt;
+        }
+
+        function spawnAutoGunAt(x, y, meta) {
+          var ww = typeof WORLD_W === 'number' ? WORLD_W : 1600;
+          var wh = typeof WORLD_H === 'number' ? WORLD_H : 1200;
+          var tx = clamp(Math.round(isFiniteNum(x) ? x : (player ? player.x : 640)), 56, ww - 56);
+          var ty = clamp(Math.round(isFiniteNum(y) ? y : (player ? player.y + 64 : 440)), 60, wh - 56);
+          var m = (meta && typeof meta === 'object') ? meta : {};
+          var locMeta = String(m.targetLocationName || '').trim().slice(0, 42);
+          var agLabel = String(m.label || m.requestedLabel || 'অটো গান').trim().slice(0, 60);
+          if (!isAutoGunText(agLabel)) agLabel = 'অটো গান';
+          var rawReq = String(m.rawRequest || agLabel).trim().slice(0, 180);
+          var agSpec = (m.customSpec && m.customSpec.kind === 'auto_gun')
+            ? m.customSpec
+            : classifyForeignCustomSpec(rawReq, agLabel, locMeta);
+          agSpec.kind = 'auto_gun';
+          agSpec.entityKind = 'auto_gun';
+          agSpec.mountedWeapon = 'auto_gun';
+          agSpec.autoFire = true;
+          agSpec.isAutoGunLocked = true;
+
+          // 1. Upgrade/replace an empty or unmounted brown turret base slot if one exists at this spot
+          if (Array.isArray(turretSlots)) {
+            var bestSlot = null;
+            var bestSlotD = 62;
+            for (var si = 0; si < turretSlots.length; si++) {
+              var sl = turretSlots[si];
+              if (!sl) continue;
+              var isEmptyBase = !sl.turret || !sl.turret.mountedWeapon || sl.turret.ruined;
+              if (!isEmptyBase) continue;
+              var ds = dist(sl.x, sl.y, tx, ty);
+              if (ds <= bestSlotD) {
+                bestSlotD = ds;
+                bestSlot = sl;
+              }
+            }
+            if (bestSlot) {
+              var defAuto = TURRET_DEFS.auto;
+              var lv0 = defAuto.levels[0];
+              var prevOwnedFire = !!(bestSlot.turret && bestSlot.turret.ownedWeapons && bestSlot.turret.ownedWeapons.fire_gun);
+              bestSlot.turret = {
+                kind: 'auto',
+                entityKind: 'auto_gun',
+                isAutoGunLocked: true,
+                level: 0,
+                hp: lv0.maxHp,
+                maxHp: lv0.maxHp,
+                ruined: false,
+                invested: (bestSlot.turret && bestSlot.turret.invested) ? bestSlot.turret.invested : defAuto.cost,
+                mountedWeapon: 'auto_gun',
+                autoFire: true,
+                ammo: lv0.mag || 24,
+                maxAmmo: lv0.mag || 24,
+                reloadTimer: 0,
+                ownedWeapons: { auto_gun: true, fire_gun: prevOwnedFire },
+                angle: isFiniteNum(bestSlot.defaultAngle) ? bestSlot.defaultAngle : 0,
+                fireCd: 0.08,
+                muzzleTimer: 0,
+                firingTimer: 0,
+                attackSoundCd: 0,
+                hitFlash: 0,
+                targetLocationName: locMeta
+              };
+              spawnBurst(bestSlot.x, bestSlot.y, '#9af0b8', 18, 80);
+              spawnFloatText(bestSlot.x, bestSlot.y - 22, '🔫 অটো গান স্থাপিত!', '#f5d27a');
+              return {
+                mode: 'turret_slot',
+                slot: bestSlot,
+                zone: null,
+                x: Math.round(bestSlot.x),
+                y: Math.round(bestSlot.y),
+                entityKind: 'auto_gun',
+                mountedWeapon: 'auto_gun',
+                autoFire: true,
+                isAutoGunLocked: true,
+                targetLocationName: locMeta
+              };
+            }
+          }
+
+          // 2. Upgrade/replace an empty brown fallback box or unmounted auto_gun zone at this exact spot (never clobber unrelated houses/ponds!)
+          var targetZone = null;
+          if (Array.isArray(blueprintZones)) {
+            var bestBzD = 62;
+            for (var bi = 0; bi < blueprintZones.length; bi++) {
+              var bz = blueprintZones[bi];
+              if (!bz) continue;
+              var bcx = bz.x + bz.w * 0.5;
+              var bcy = bz.y + bz.h * 0.5;
+              var dbz = dist(bcx, bcy, tx, ty);
+              if (dbz > bestBzD) continue;
+              var isBlankAutoOrBrown = (bz.buildKind === 'auto_gun' && (!bz.mountedWeapon || bz.status !== 'completed' || bz.ruined)) ||
+                (bz.buildKind === 'custom' && !bz.customSpec && (!bz.label || bz.label === 'নির্মাণ নকশা' || bz.label === 'কাস্টম নির্মাণ' || isAutoGunText(bz.label)));
+              if (isBlankAutoOrBrown) {
+                bestBzD = dbz;
+                targetZone = bz;
+              }
+            }
+          }
+
+          if (targetZone) {
+            var ux = clamp(Math.round(targetZone.x + targetZone.w * 0.5 - 34), 52, ww - 120);
+            var uy = clamp(Math.round(targetZone.y + targetZone.h * 0.5 - 34), 56, wh - 120);
+            targetZone.x = ux;
+            targetZone.y = uy;
+            targetZone.w = 68;
+            targetZone.h = 68;
+          } else {
+            targetZone = {
+              id: 'bp_' + (blueprintSeq++),
+              x: clamp(Math.round(tx - 34), 52, ww - 120),
+              y: clamp(Math.round(ty - 34), 56, wh - 120),
+              w: 68,
+              h: 68,
+              createdAtDay: dayNum
+            };
+            blueprintZones.push(targetZone);
+          }
+
+          targetZone.label = agLabel;
+          targetZone.instructionBn = rawReq || agLabel;
+          targetZone.buildKind = 'auto_gun';
+          targetZone.entityKind = 'auto_gun';
+          targetZone.isAutoGunLocked = true;
+          targetZone.buildNameBn = agLabel;
+          targetZone.rawRequest = rawReq;
+          targetZone.requestedLabel = agLabel;
+          targetZone.targetLocationName = locMeta;
+          targetZone.customSpec = agSpec;
+          targetZone.status = 'completed';
+          targetZone.progress = 1;
+          targetZone.elapsedSec = 145;
+          targetZone.durationSec = 145;
+          targetZone.requiredMaterials = {};
+          targetZone.consumedMaterials = true;
+          targetZone.missingMaterials = [];
+          targetZone.assigneeType = '';
+          targetZone.assigneeId = '';
+          targetZone.assigneeLabel = 'বিদেশি আমদানি';
+          targetZone.completedDay = dayNum;
+          targetZone.ruined = false;
+          targetZone._labelRect = null;
+          targetZone.autoFire = true;
+          targetZone.mountedWeapon = 'auto_gun';
+          ensureAutoGunZoneFields(targetZone);
+          targetZone.hp = targetZone.maxHp;
+          targetZone.ammo = targetZone.maxAmmo;
+          targetZone.damageState = 'intact';
+
+          var outCx = Math.round(targetZone.x + targetZone.w * 0.5);
+          var outCy = Math.round(targetZone.y + targetZone.h * 0.5);
+          spawnBurst(outCx, outCy, '#f5d27a', 18, 80);
+          spawnFloatText(outCx, targetZone.y - 14, '🔫 ' + agLabel + ' স্থাপিত!', '#f5d27a');
+          return {
+            mode: 'blueprint_auto_gun',
+            slot: null,
+            zone: targetZone,
+            x: outCx,
+            y: outCy,
+            entityKind: 'auto_gun',
+            mountedWeapon: 'auto_gun',
+            autoFire: true,
+            isAutoGunLocked: true,
+            targetLocationName: locMeta
+          };
         }
 
         function fulfillForeignOrder(ord) {
@@ -18297,11 +18503,67 @@
           var rawReq = String(ord.rawRequest || ord.requestedLabel || ord.customItemName || ord.itemLabel || '').trim();
           var explicitLbl = String(ord.requestedLabel || ord.customItemName || ord.itemLabel || '').trim();
           var locQuery = String(ord.targetLocationName || ord.targetZoneName || '').trim();
-          var spec = (ord.customSpec && typeof ord.customSpec === 'object' && ord.customSpec.typeLabelBn)
-            ? ord.customSpec
-            : classifyForeignCustomSpec(rawReq, explicitLbl, locQuery);
+          var isAgOrder = !!(ord.isAutoGunLocked || ord.entityKind === 'auto_gun' || ord.kind === 'auto_gun' || isAutoGunText(rawReq) || isAutoGunText(explicitLbl));
+          var spec = isAgOrder
+            ? classifyForeignCustomSpec(rawReq || 'অটো গান', explicitLbl || 'অটো গান', locQuery)
+            : ((ord.customSpec && typeof ord.customSpec === 'object' && ord.customSpec.typeLabelBn)
+              ? ord.customSpec
+              : classifyForeignCustomSpec(rawReq, explicitLbl, locQuery));
+          if (isAgOrder) {
+            spec.kind = 'auto_gun';
+            spec.entityKind = 'auto_gun';
+            spec.mountedWeapon = 'auto_gun';
+            spec.autoFire = true;
+            spec.isAutoGunLocked = true;
+            ord.entityKind = 'auto_gun';
+            ord.mountedWeapon = 'auto_gun';
+            ord.autoFire = true;
+            ord.isAutoGunLocked = true;
+          }
           var literalLabel = String(explicitLbl || spec.requestedLabel || rawReq || 'কাস্টম স্থাপনা').trim().slice(0, 60);
           var qty = clamp(Math.floor(ord.qty || 1), 1, 50);
+
+          // Single dedicated spawn path for all Auto Gun orders
+          if (isAgOrder) {
+            var agCount = Math.min(4, qty);
+            var firstAgRes = null;
+            var firstAgLocLabel = '';
+            for (var agi = 0; agi < agCount; agi++) {
+              var agLoc = resolveForeignDeliveryLocation(ord, spec, agi);
+              var agLocMeta = (agLoc.locationLabel || locQuery || '').trim();
+              var agRes = spawnAutoGunAt(agLoc.x, agLoc.y, {
+                rawRequest: rawReq || literalLabel,
+                requestedLabel: literalLabel,
+                label: agCount > 1 ? (literalLabel + ' #' + (agi + 1)) : literalLabel,
+                targetLocationName: agLocMeta,
+                customSpec: spec,
+                orderId: ord.id
+              });
+              if (!firstAgRes) {
+                firstAgRes = agRes;
+                firstAgLocLabel = agLocMeta;
+              }
+            }
+            villageDefenseBonus += spec.defenseBonus || 2;
+            if (firstAgRes && firstAgRes.zone) ord.targetZoneId = firstAgRes.zone.id;
+            ord.targetZoneName = firstAgLocLabel || locQuery;
+            ord.placedCoords = firstAgRes ? { x: firstAgRes.x, y: firstAgRes.y } : null;
+            ord.deliveredTypeBn = spec.typeLabelBn;
+            var coordText = firstAgRes ? ('(' + firstAgRes.x + ', ' + firstAgRes.y + ')') : '';
+            var locDisplay = firstAgLocLabel && firstAgLocLabel.indexOf('(') === -1
+              ? (firstAgLocLabel + ' ' + coordText)
+              : (coordText || firstAgLocLabel || 'মানচিত্র');
+            var agReceiptLine = 'অটো গান সেট হয়েছে: ' + locDisplay + ', autoFire: ' + (firstAgRes && firstAgRes.autoFire !== false ? 'ON' : 'OFF');
+            recordForeignDeliveryReceipt(ord, spec, locDisplay, ord.placedCoords, { customChatLine: agReceiptLine });
+            showAlert('🔫 ' + agReceiptLine, 'good', 3.8);
+            sfx.upgrade();
+            lastTradeKey = '';
+            lastChiefKey = '';
+            saveProgress();
+            syncHud();
+            if (chiefPanelOpen && (chiefTab === 'import' || chiefTab === 'expenses' || (chiefTab === 'mobile' && mobileSubTab === 'import'))) renderChiefPanel(true);
+            return firstAgRes ? (firstAgRes.zone || firstAgRes.slot) : null;
+          }
 
           // Warehouse consumable supplies (when no map placement/custom structure was requested)
           var hasMapPlacement = !!(ord.targetCoords || locQuery || ord.targetZoneId);
@@ -18409,23 +18671,14 @@
             targetZ.ruined = false;
             targetZ.assigneeLabel = 'বিদেশি আমদানি';
             targetZ._labelRect = null;
-            if (targetZ.buildKind === 'auto_gun') {
-              if (targetZ.w > 86) targetZ.w = 68;
-              if (targetZ.h > 86) targetZ.h = 68;
-              ensureAutoGunZoneFields(targetZ);
+            if (targetZ.buildKind === 'watchtower') {
+              targetZ.specialization = 'auto_gun';
+              targetZ.autoFire = true;
+            }
+            if (isDestructibleBlueprintKind(targetZ.buildKind)) {
+              targetZ.maxHp = getBlueprintMaxHp(targetZ.buildKind);
               targetZ.hp = targetZ.maxHp;
-              targetZ.ammo = targetZ.maxAmmo;
               targetZ.damageState = 'intact';
-            } else {
-              if (targetZ.buildKind === 'watchtower') {
-                targetZ.specialization = 'auto_gun';
-                targetZ.autoFire = true;
-              }
-              if (isDestructibleBlueprintKind(targetZ.buildKind)) {
-                targetZ.maxHp = getBlueprintMaxHp(targetZ.buildKind);
-                targetZ.hp = targetZ.maxHp;
-                targetZ.damageState = 'intact';
-              }
             }
             var cx = Math.round(targetZ.x + targetZ.w * 0.5);
             var cy = Math.round(targetZ.y + targetZ.h * 0.5);
@@ -18448,7 +18701,7 @@
           ord.deliveredTypeBn = spec.typeLabelBn;
           recordForeignDeliveryReceipt(ord, spec, firstLocDesc || 'মানচিত্র', firstCoords);
           showAlert((spec.emblem || '🚢') + ' ' + qty + '× ' + literalLabel + ' (' + spec.typeLabelBn + ') স্থাপিত হয়েছে!', 'good', 3.8);
-          if (spec.kind === 'auto_gun' || spec.category === 'defense') sfx.upgrade();
+          if (spec.category === 'defense') sfx.upgrade();
           else sfx.coin();
           lastTradeKey = '';
           lastChiefKey = '';
@@ -18493,8 +18746,11 @@
         function buildLiteralForeignOffer(rawReq, explicitName, explicitQty, explicitLoc, explicitCoords, aiPriceCoins) {
           var targetLoc = String(explicitLoc || extractTargetLocationName(rawReq) || foreignTargetZoneDraft || '').trim().slice(0, 42);
           var coords = explicitCoords || extractCoordsFromText(rawReq) || foreignTargetCoordsDraft || null;
-          var spec = classifyForeignCustomSpec(rawReq, explicitName, targetLoc);
-          var literalLabel = String(explicitName || spec.requestedLabel || cleanLiteralForeignRequestLabel(rawReq, '') || 'কাস্টম অর্ডার').trim().slice(0, 60);
+          var isAgLocked = isAutoGunText(rawReq) || isAutoGunText(explicitName);
+          var spec = classifyForeignCustomSpec(rawReq, isAgLocked ? (explicitName || 'অটো গান') : explicitName, targetLoc);
+          var literalLabel = isAgLocked
+            ? (isAutoGunText(explicitName) ? String(explicitName).trim() : (isAutoGunText(spec.requestedLabel) ? spec.requestedLabel : 'অটো গান')).slice(0, 60)
+            : String(explicitName || spec.requestedLabel || cleanLiteralForeignRequestLabel(rawReq, '') || 'কাস্টম অর্ডার').trim().slice(0, 60);
           var nums = String(rawReq || '').match(/\d+/g);
           var qty = (isFiniteNum(explicitQty) && explicitQty > 0)
             ? clamp(Math.floor(explicitQty), 1, 50)
@@ -18505,7 +18761,7 @@
           var itemKey = 'custom_' + normalizeCustomItemKey(literalLabel);
           var offerKind = spec.kind || 'custom';
 
-          if (spec.isWarehouseSupply && spec.catalogKey) {
+          if (!isAgLocked && spec.isWarehouseSupply && spec.catalogKey) {
             var cat = findForeignCatalogItem(spec.catalogKey);
             if (cat) {
               if (!isFiniteNum(explicitQty) && (!nums || nums.length === 0)) qty = cat.defaultQty || 1;
@@ -18520,7 +18776,10 @@
             qty = calc.qty;
             basePrice = calc.basePrice;
             initPrice = calc.currentPrice;
-            if (spec.kind === 'auto_gun') itemKey = 'auto_gun';
+            if (isAgLocked || spec.kind === 'auto_gun') {
+              itemKey = 'auto_gun';
+              offerKind = 'auto_gun';
+            }
           }
           if (isFiniteNum(aiPriceCoins) && aiPriceCoins > 0) {
             initPrice = clamp(Math.round(aiPriceCoins), Math.max(8, Math.round(basePrice * 0.68)), Math.round(basePrice * 1.4));
@@ -18532,6 +18791,10 @@
             rawRequest: String(rawReq || literalLabel).trim().slice(0, 180),
             customItemName: spec.isWarehouseSupply ? '' : literalLabel,
             kind: offerKind,
+            entityKind: isAgLocked ? 'auto_gun' : (spec.entityKind || spec.kind || 'custom'),
+            mountedWeapon: isAgLocked ? 'auto_gun' : null,
+            autoFire: isAgLocked ? true : undefined,
+            isAutoGunLocked: isAgLocked,
             qty: qty,
             basePrice: basePrice,
             currentPrice: initPrice,
@@ -18554,13 +18817,27 @@
           coins -= of.currentPrice;
           var locName = String(of.targetLocationName || of.targetZoneName || foreignTargetZoneDraft || '').trim().slice(0, 42);
           var coords = of.targetCoords || foreignTargetCoordsDraft || null;
-          var spec = of.customSpec || classifyForeignCustomSpec(of.rawRequest || of.itemLabel, of.requestedLabel || of.itemLabel, locName);
-          var reqLabel = of.requestedLabel || of.itemLabel || spec.requestedLabel;
+          var isAgLocked = !!(of.isAutoGunLocked || of.entityKind === 'auto_gun' || of.kind === 'auto_gun' || isAutoGunText(of.rawRequest) || isAutoGunText(of.requestedLabel) || isAutoGunText(of.itemLabel));
+          var spec = isAgLocked
+            ? classifyForeignCustomSpec(of.rawRequest || 'অটো গান', of.requestedLabel || of.itemLabel || 'অটো গান', locName)
+            : (of.customSpec || classifyForeignCustomSpec(of.rawRequest || of.itemLabel, of.requestedLabel || of.itemLabel, locName));
+          if (isAgLocked) {
+            spec.kind = 'auto_gun';
+            spec.entityKind = 'auto_gun';
+            spec.mountedWeapon = 'auto_gun';
+            spec.autoFire = true;
+            spec.isAutoGunLocked = true;
+          }
+          var reqLabel = isAgLocked
+            ? (isAutoGunText(of.requestedLabel) ? of.requestedLabel : (isAutoGunText(of.itemLabel) ? of.itemLabel : 'অটো গান'))
+            : (of.requestedLabel || of.itemLabel || spec.requestedLabel);
 
-          // Resolve against existing blueprint zone if named (without pre-spawning an unfinished blueprint box)
+          // Resolve against existing blueprint zone ONLY for non-AutoGun orders (Auto Gun keeps targetLocationName as metadata only!)
           var existingZone = null;
-          if (of.targetZoneId) existingZone = findBlueprintZoneById(of.targetZoneId);
-          else if (locName) existingZone = resolveNamedBlueprintZone(locName, false, '');
+          if (!isAgLocked) {
+            if (of.targetZoneId) existingZone = findBlueprintZoneById(of.targetZoneId);
+            else if (locName) existingZone = resolveNamedBlueprintZone(locName, false, '');
+          }
 
           var expEntry = logExpense(
             of.currentPrice,
@@ -18570,14 +18847,19 @@
           );
           var ord = {
             id: 'fo_' + (foreignOrderSeq++),
-            itemKey: of.itemKey,
+            itemKey: isAgLocked ? 'auto_gun' : of.itemKey,
             itemLabel: reqLabel,
             requestedLabel: reqLabel,
             rawRequest: of.rawRequest || reqLabel,
             customItemName: of.customItemName || (spec.isWarehouseSupply ? '' : reqLabel),
+            kind: isAgLocked ? 'auto_gun' : of.kind,
+            entityKind: isAgLocked ? 'auto_gun' : (spec.entityKind || spec.kind || 'custom'),
+            mountedWeapon: isAgLocked ? 'auto_gun' : null,
+            autoFire: isAgLocked ? true : undefined,
+            isAutoGunLocked: isAgLocked,
             qty: of.qty,
             agreedPrice: of.currentPrice,
-            targetZoneId: existingZone ? existingZone.id : '',
+            targetZoneId: (!isAgLocked && existingZone) ? existingZone.id : '',
             targetZoneName: locName || (existingZone ? (existingZone.label || existingZone.instructionBn || '') : ''),
             targetLocationName: locName,
             targetCoords: coords ? { x: Math.round(coords.x), y: Math.round(coords.y) } : null,
@@ -18735,8 +19017,9 @@
                   foreignTradeOffer.currentPrice = clamp(Math.round(aiPrice), floorP, foreignTradeOffer.currentPrice);
                   foreignTradeOffer.round = (foreignTradeOffer.round || 1) + 1;
                 } else {
-                  // Always guarantee literal offer preservation (never let AI return offer:null or swap requested name)
-                  var useLabel = explicitName || literalClean || aiLabel;
+                  // Always guarantee literal offer preservation (and hard-lock Auto Gun even if AI returns another label)
+                  var agReqOverride = isAutoGunText(clean) || isAutoGunText(explicitName);
+                  var useLabel = agReqOverride ? (explicitName || (isAutoGunText(literalClean) ? literalClean : 'অটো গান')) : (explicitName || literalClean || aiLabel);
                   buildLiteralForeignOffer(clean, useLabel, explicitQty || aiQty, explicitLoc, explicitCoords, aiPrice);
                 }
                 var rep = (parsed && typeof parsed.reply_bn === 'string' && parsed.reply_bn.trim()) ? parsed.reply_bn.trim() : parseOfflineForeignNegotiation(clean, explicitName, explicitQty, explicitLoc, explicitCoords);
@@ -28253,7 +28536,7 @@
             for (var bzi = 0; bzi < blueprintZones.length; bzi++) {
               var bz = blueprintZones[bzi];
               if (!bz || bz.status !== 'completed') continue;
-              var isAgUnit = bz.buildKind === 'auto_gun';
+              var isAgUnit = bz.buildKind === 'auto_gun' || bz.entityKind === 'auto_gun' || bz.isAutoGunLocked;
               var isWtGun = bz.buildKind === 'watchtower' && bz.specialization === 'auto_gun';
 
               // Live passive / utility / defense effects for custom & delivered infrastructure
@@ -30491,7 +30774,7 @@
                   ctx.arc(bz.x + bz.w * 0.5, bz.y + bz.h * 0.46, 4, 0, Math.PI * 2);
                   ctx.fill();
                   ctx.restore();
-                } else if (bz.buildKind === 'auto_gun' || (bz.buildKind === 'custom' && isAutoGunText(bz.label || bz.instructionBn || bz.buildNameBn))) {
+                } else if (bz.buildKind === 'auto_gun' || bz.entityKind === 'auto_gun' || bz.isAutoGunLocked || bz.mountedWeapon === 'auto_gun' || (bz.buildKind === 'custom' && isAutoGunText(bz.label || bz.instructionBn || bz.buildNameBn))) {
                   ensureAutoGunZoneFields(bz);
                   var agx = bz.x + bz.w * 0.5;
                   var agy = bz.y + bz.h * 0.5;
