@@ -5175,6 +5175,86 @@
         worldMapCanvas.width = MACRO_W;
         worldMapCanvas.height = MACRO_H;
         var worldMapWinterCanvas = null;
+        var villageSnowCanvas = null;
+        var VILLAGE_SNOW_SCALE = 0.5;
+        var renderErrLogCooldown = 0;
+
+        function invalidateTerrainCache(rebuildNow) {
+          worldMapWinterCanvas = null;
+          villageSnowCanvas = null;
+          if (rebuildNow) {
+            try { bakeMacroWorldMap(worldMapCanvas, false); } catch (bmErr) {}
+          }
+        }
+
+        function ensureVillageSnowLayer() {
+          if (villageSnowCanvas) return villageSnowCanvas;
+          var sw = Math.max(1, Math.round(VILLAGE_W * VILLAGE_SNOW_SCALE));
+          var sh = Math.max(1, Math.round(VILLAGE_H * VILLAGE_SNOW_SCALE));
+          villageSnowCanvas = document.createElement('canvas');
+          villageSnowCanvas.width = sw;
+          villageSnowCanvas.height = sh;
+          var sctx = villageSnowCanvas.getContext('2d');
+          sctx.save();
+          sctx.scale(VILLAGE_SNOW_SCALE, VILLAGE_SNOW_SCALE);
+          sctx.fillStyle = 'rgba(226, 242, 255, 0.28)';
+          sctx.fillRect(0, 0, VILLAGE_W, VILLAGE_H);
+          sctx.fillStyle = 'rgba(244, 250, 255, 0.56)';
+          for (var sdi = 0; sdi < 46; sdi++) {
+            var sdx = ((sdi * 379 + 140) % Math.max(120, VILLAGE_W - 140)) + 70;
+            var sdy = ((sdi * 257 + 110) % Math.max(120, VILLAGE_H - 120)) + 60;
+            var sdrx = 42 + (sdi % 5) * 18;
+            var sdry = 22 + (sdi % 4) * 10;
+            sctx.beginPath();
+            sctx.ellipse(sdx, sdy, sdrx, sdry, (sdi % 7) * 0.2, 0, Math.PI * 2);
+            sctx.fill();
+          }
+          sctx.restore();
+          return villageSnowCanvas;
+        }
+
+        function getViewBounds(pad) {
+          var sc = Math.max(0.02, (view && isFiniteNum(view.scale) && view.scale > 0) ? view.scale : 1);
+          var p = isFiniteNum(pad) ? pad : 0;
+          var left = (-view.offX / sc) - p;
+          var top = (-view.offY / sc) - p;
+          return {
+            left: left,
+            top: top,
+            right: left + (view.w / sc) + p * 2,
+            bottom: top + (view.h / sc) + p * 2,
+            scale: sc
+          };
+        }
+
+        function isPointInView(x, y, pad, b) {
+          if (!isFiniteNum(x) || !isFiniteNum(y)) return false;
+          var vb = b || getViewBounds(0);
+          var p = isFiniteNum(pad) ? pad : 0;
+          return x + p >= vb.left && x - p <= vb.right && y + p >= vb.top && y - p <= vb.bottom;
+        }
+
+        function isRectInView(x, y, w, h, pad, b) {
+          if (!isFiniteNum(x) || !isFiniteNum(y) || !isFiniteNum(w) || !isFiniteNum(h)) return false;
+          var vb = b || getViewBounds(0);
+          var p = isFiniteNum(pad) ? pad : 0;
+          return x + w + p >= vb.left && x - p <= vb.right && y + h + p >= vb.top && y - p <= vb.bottom;
+        }
+
+        function safeDrawEntity(tag, fn) {
+          if (typeof fn !== 'function') return;
+          ctx.save();
+          try {
+            fn();
+          } catch (entErr) {
+            if (time >= renderErrLogCooldown) {
+              renderErrLogCooldown = time + 2.0;
+              console.warn('[Entity Draw Guard:' + tag + ']', entErr);
+            }
+          } finally {
+            ctx.restore();
+          }
+        }
 
         var lightCanvas = document.createElement('canvas');
         lightCanvas.width = 640;
@@ -5636,11 +5716,10 @@
         }
 
         function drawLiveJungleCanopy(nightF) {
-          if (view.scale < 0.20) return;
-          var visLeft = -view.offX / view.scale - 160;
-          var visTop = -view.offY / view.scale - 160;
-          var visRight = visLeft + view.w / view.scale + 320;
-          var visBottom = visTop + view.h / view.scale + 320;
+          if (view.scale < 0.18) return;
+          var cLodA = clamp((view.scale - 0.18) / 0.12, 0, 1);
+          var vb = getViewBounds(160);
+          var visLeft = vb.left, visTop = vb.top, visRight = vb.right, visBottom = vb.bottom;
           var cell = 175;
           var gx0 = Math.max(0, Math.floor(visLeft / cell));
           var gx1 = Math.min(Math.floor(WORLD_W / cell), Math.floor(visRight / cell));
@@ -5650,6 +5729,7 @@
           var step = (gx1 - gx0) * (gy1 - gy0) > 220 ? 2 : 1;
           var isSnow = winterSnowCover > 0.05;
           ctx.save();
+          ctx.globalAlpha = cLodA;
           for (var cy = gy0; cy <= gy1; cy += step) {
             for (var cx = gx0; cx <= gx1; cx += step) {
               var h = ((cx * 73856093) ^ (cy * 19349663)) >>> 0;
@@ -5701,13 +5781,13 @@
         }
 
         function drawLiveMountainRing(nightF) {
-          if (view.scale < 0.22) return;
-          var visLeft = -view.offX / view.scale - 320;
-          var visTop = -view.offY / view.scale - 320;
-          var visRight = visLeft + view.w / view.scale + 640;
-          var visBottom = visTop + view.h / view.scale + 640;
+          if (view.scale < 0.18) return;
+          var mLodA = clamp((view.scale - 0.18) / 0.12, 0, 1);
+          var vbM = getViewBounds(320);
+          var visLeft = vbM.left, visTop = vbM.top, visRight = vbM.right, visBottom = vbM.bottom;
           var isSnow = winterSnowCover > 0.25;
           ctx.save();
+          ctx.globalAlpha = mLodA;
           for (var i = 0; i < WORLD_MOUNTAIN_RING.length; i++) {
             var pk = WORLD_MOUNTAIN_RING[i];
             if (pk.x < visLeft || pk.x > visRight || pk.y < visTop || pk.y > visBottom) continue;
@@ -5778,11 +5858,13 @@
               ctx.stroke();
             }
           }
-          // Tiny crisp miniature settlement cluster & beacon inside Region 8 on far zoom-out
-          if (view.scale < 0.28) {
+          // Tiny crisp miniature settlement cluster & beacon inside Region 8 (smoothly crossfades into real village!)
+          if (view.scale < 0.30) {
+            var bcnFade = clamp((0.30 - view.scale) / 0.12, 0, 1);
             var pulse = 0.68 + 0.32 * Math.sin(time * 2.8);
             var vx = VSX + VILLAGE_W * 0.52, vy = VSY + VILLAGE_H * 0.48;
             ctx.save();
+            ctx.globalAlpha = bcnFade;
             // Soft warm halo around the tiny village valley pocket
             var vhR = clamp(1250, 900, 1500);
             ctx.strokeStyle = 'rgba(248, 212, 108, ' + (0.78 * pulse).toFixed(3) + ')';
@@ -6103,7 +6185,7 @@
             gctx.fillRect(ggx, ggy, 1.5, 1.5);
           }
           gctx.restore();
-          bakeMacroWorldMap(worldMapCanvas, false);
+          invalidateTerrainCache(true);
         };
 
         bakeGround();
@@ -16252,12 +16334,20 @@
           if (canvas.width !== needW || canvas.height !== needH || view.w !== vw || view.h !== vh || view.dpr !== dpr) {
             canvas.width = needW;
             canvas.height = needH;
+            if (canvas.style) {
+              canvas.style.width = vw + 'px';
+              canvas.style.height = vh + 'px';
+            }
             view.w = vw;
             view.h = vh;
             view.dpr = dpr;
           }
           if (ctx) {
-            try { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); } catch (trErr) {}
+            try {
+              ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+            } catch (trErr) {}
           }
         }
 
@@ -16370,11 +16460,19 @@
           var vw = m.vw, vh = m.vh, dpr = m.dpr;
           canvas.width = Math.max(1, Math.floor(vw * dpr));
           canvas.height = Math.max(1, Math.floor(vh * dpr));
+          if (canvas.style) {
+            canvas.style.width = vw + 'px';
+            canvas.style.height = vh + 'px';
+          }
           view.w = vw;
           view.h = vh;
           view.dpr = dpr;
           if (ctx) {
-            try { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); } catch (tErr) {}
+            try {
+              ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+            } catch (tErr) {}
           }
           if (vw <= 820 && isTouchDevice) touchActive = true;
           setTouchVisibility();
@@ -27309,13 +27407,13 @@
 
         // ---- RENDERING HELPERS ----
         function drawLiveRiverAndBridges(nightF) {
-          if (view.scale < 0.22) return;
-          var visLeft = -view.offX / view.scale - 320;
-          var visTop = -view.offY / view.scale - 320;
-          var visRight = visLeft + view.w / view.scale + 640;
-          var visBottom = visTop + view.h / view.scale + 640;
+          if (view.scale < 0.18) return;
+          var rLodA = clamp((view.scale - 0.18) / 0.12, 0, 1);
+          var vbR = getViewBounds(320);
+          var visLeft = vbR.left, visTop = vbR.top, visRight = vbR.right, visBottom = vbR.bottom;
           var isSnow = winterSnowCover > 0.22;
           ctx.save();
+          ctx.globalAlpha = rLodA;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
 
@@ -31237,9 +31335,9 @@
             }
           }
 
-          // Player directional flashlight / lantern cone
-          var fx = player.x * sx;
-          var fy = player.y * sy;
+          // Player directional flashlight / lantern cone (viewport-aligned!)
+          var fx = (player.x - viewLeft) * sx;
+          var fy = (player.y - viewTop) * sy;
           var coneLen = 300 * sx;
           lctx.save();
           lctx.translate(fx, fy);
@@ -31351,6 +31449,7 @@
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           function addWarmGlow(wx, wy, rad, alpha) {
+            if (!isPointInView(wx, wy, rad, { left: viewLeft, top: viewTop, right: viewLeft + viewWorldW, bottom: viewTop + viewWorldH })) return;
             var g = ctx.createRadialGradient(wx, wy, 4, wx, wy, rad);
             g.addColorStop(0, 'rgba(255, 198, 108, ' + (alpha * nightF).toFixed(3) + ')');
             g.addColorStop(0.5, 'rgba(235, 148, 56, ' + (alpha * 0.38 * nightF).toFixed(3) + ')');
@@ -31752,11 +31851,11 @@
 
           // Contextual prompt
           if (state === 'PLAYING' && nearInt) {
-            var px2 = clamp(nearInt.x, 96, INT_W - 96);
-            var py2 = clamp(nearInt.y - 26, 30, INT_H - 26);
             ctx.font = '600 12px "Noto Sans Bengali", "Nirmala UI", sans-serif';
             var lText = (touchActive ? '' : '[E] ') + nearInt.label;
             var tw2 = ctx.measureText(lText).width + 18;
+            var px2 = clamp(nearInt.x, tw2 * 0.5 + 12, Math.max(tw2 * 0.5 + 12, INT_W - tw2 * 0.5 - 12));
+            var py2 = clamp(nearInt.y - 26, 30, INT_H - 26);
             ctx.fillStyle = 'rgba(18, 20, 15, 0.9)';
             roundRectPath(ctx, px2 - tw2 / 2, py2 - 12, tw2, 24, 4);
             ctx.fill();
@@ -32191,54 +32290,63 @@
           ctx.fillStyle = '#3b2412';
           ctx.beginPath(); ctx.arc(ap.cx, ap.cy - 2, 4, 0, Math.PI * 2); ctx.fill();
 
-          // Gathered Town Hall Meeting Attendees around the council rug
+          // Y-sorted meeting attendees, exiting attendees & player inside Chief's Office
+          var officeActors = [];
           var attendees = assemblyActive ? getAssemblyAttendees() : [];
           for (var ai = 0; ai < attendees.length && ai < OFFICE_INT.meetingPts.length; ai++) {
-            var att = attendees[ai];
-            var pt = OFFICE_INT.meetingPts[ai];
-            var cRef = att.ref;
-            var faceAng = Math.atan2(dk.cy - pt.y, dk.cx - pt.x);
-            drawBengaliCharacter({
-              x: pt.x,
-              y: pt.y,
-              dir: dirFromAngle4(faceAng),
-              isMoving: false,
-              seed: hashNameSeed(att.name || ai),
-              style: att.role || 'villager',
-              name: att.name || '',
-              coatColor: cRef ? cRef.coatColor : ''
-            });
-            ctx.save();
-            ctx.font = '600 9.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillStyle = '#f8eed8';
-            ctx.fillText(att.name, pt.x, pt.y - 20);
-            ctx.restore();
+            (function (att, pt, idx) {
+              if (!att || !pt) return;
+              officeActors.push({
+                y: pt.y,
+                draw: function () {
+                  var cRef = att.ref;
+                  var faceAng = Math.atan2(dk.cy - pt.y, dk.cx - pt.x);
+                  drawBengaliCharacter({
+                    x: pt.x, y: pt.y, dir: dirFromAngle4(faceAng),
+                    isMoving: false, seed: hashNameSeed(att.name || idx),
+                    style: att.role || 'villager', name: att.name || '',
+                    coatColor: cRef ? cRef.coatColor : ''
+                  });
+                  ctx.font = '600 9.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
+                  ctx.textAlign = 'center';
+                  ctx.lineWidth = 2.6;
+                  ctx.strokeStyle = 'rgba(18, 14, 10, 0.85)';
+                  ctx.strokeText(att.name || '', pt.x, pt.y - 20);
+                  ctx.fillStyle = '#f8eed8';
+                  ctx.fillText(att.name || '', pt.x, pt.y - 20);
+                }
+              });
+            })(attendees[ai], OFFICE_INT.meetingPts[ai], ai);
           }
-          // Dismissed attendees smoothly walking out the office door
           for (var exi = 0; exi < officeExitingList.length; exi++) {
-            var exC = officeExitingList[exi];
-            var exAng = Math.atan2(exC.ty - exC.y, exC.tx - exC.x);
-            drawBengaliCharacter({
-              x: exC.x,
-              y: exC.y,
-              dir: dirFromAngle4(exAng),
-              isMoving: true,
-              speed: 96,
-              seed: hashNameSeed(exC.name || exi),
-              style: exC.role || 'villager',
-              name: exC.name || '',
-              coatColor: exC.coatColor
-            });
-            ctx.save();
-            ctx.font = '600 9.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillStyle = '#f8eed8';
-            ctx.fillText(exC.name, exC.x, exC.y - 20);
-            ctx.restore();
+            (function (exC, idx) {
+              if (!exC || !isFiniteNum(exC.x) || !isFiniteNum(exC.y)) return;
+              officeActors.push({
+                y: exC.y,
+                draw: function () {
+                  var exAng = Math.atan2(exC.ty - exC.y, exC.tx - exC.x);
+                  drawBengaliCharacter({
+                    x: exC.x, y: exC.y, dir: dirFromAngle4(exAng),
+                    isMoving: true, speed: 96, seed: hashNameSeed(exC.name || idx),
+                    style: exC.role || 'villager', name: exC.name || '',
+                    coatColor: exC.coatColor
+                  });
+                  ctx.font = '600 9.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
+                  ctx.textAlign = 'center';
+                  ctx.lineWidth = 2.6;
+                  ctx.strokeStyle = 'rgba(18, 14, 10, 0.85)';
+                  ctx.strokeText(exC.name || '', exC.x, exC.y - 20);
+                  ctx.fillStyle = '#f8eed8';
+                  ctx.fillText(exC.name || '', exC.x, exC.y - 20);
+                }
+              });
+            })(officeExitingList[exi], exi);
           }
-
-          drawPlayer();
+          officeActors.push({ y: player.y, draw: function () { drawPlayer(); } });
+          officeActors.sort(function (a, b) { return a.y - b.y; });
+          for (var oai = 0; oai < officeActors.length; oai++) {
+            safeDrawEntity('office_actor', officeActors[oai].draw);
+          }
 
           if (nightF > 0.18) {
             ctx.fillStyle = 'rgba(14, 12, 18, ' + (nightF * 0.28).toFixed(3) + ')';
@@ -32257,27 +32365,36 @@
           ctx.fill();
           ctx.restore();
 
-          // Bangla labels
+          // Bangla labels with crisp dark halo
           ctx.font = '700 10.5px "Noto Sans Bengali", "Nirmala UI", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(248, 238, 214, 0.94)';
+          ctx.lineWidth = 2.8;
+          ctx.strokeStyle = 'rgba(18, 12, 8, 0.88)';
+          ctx.strokeText('ঘোষণা বোর্ড', nb.cx, nb.y + nb.h + 13);
+          ctx.fillStyle = 'rgba(248, 238, 214, 0.96)';
           ctx.fillText('ঘোষণা বোর্ড', nb.cx, nb.y + nb.h + 13);
+          ctx.strokeText('নাগরিক ডাইরি', dy.cx, dk.y + dk.h + 15);
           ctx.fillText('নাগরিক ডাইরি', dy.cx, dk.y + dk.h + 15);
+          ctx.strokeText('খরচের ডাইরি', edy.cx, dk.y + dk.h + 15);
           ctx.fillStyle = '#ffd59a';
           ctx.fillText('খরচের ডাইরি', edy.cx, dk.y + dk.h + 15);
+          ctx.strokeText('📱 মোবাইল', mpC.cx, dk.y + dk.h + 15);
           ctx.fillStyle = '#8ef5b4';
           ctx.fillText('📱 মোবাইল', mpC.cx, dk.y + dk.h + 15);
-          ctx.fillStyle = 'rgba(248, 238, 214, 0.9)';
+          ctx.fillStyle = 'rgba(248, 238, 214, 0.94)';
+          ctx.strokeText('সাধারণ সভা (' + attendees.length + ')', ap.cx, ap.y + ap.h + 15);
           ctx.fillText('সাধারণ সভা (' + attendees.length + ')', ap.cx, ap.y + ap.h + 15);
-          ctx.fillText(officeReturnScene === 'HOUSE' ? 'ঘরে ফিরুন ↓' : 'বাহির ↓', OFFICE_INT.door.x, OFFICE_INT.door.y - 34);
+          var exitLblO = officeReturnScene === 'HOUSE' ? 'ঘরে ফিরুন ↓' : 'বাহির ↓';
+          ctx.strokeText(exitLblO, OFFICE_INT.door.x, OFFICE_INT.door.y - 34);
+          ctx.fillText(exitLblO, OFFICE_INT.door.x, OFFICE_INT.door.y - 34);
           ctx.textAlign = 'left';
 
           if (state === 'PLAYING' && nearInt) {
-            var pxO = clamp(nearInt.x, 120, INT_W - 120);
-            var pyO = nearInt.y < 102 ? clamp(nearInt.y + 18, 66, INT_H - 26) : clamp(nearInt.y - 26, 56, INT_H - 26);
             ctx.font = '600 12px "Noto Sans Bengali", "Nirmala UI", sans-serif';
             var lO = (touchActive ? '' : '[E] ') + nearInt.label;
             var twO = ctx.measureText(lO).width + 18;
+            var pxO = clamp(nearInt.x, twO * 0.5 + 12, Math.max(twO * 0.5 + 12, INT_W - twO * 0.5 - 12));
+            var pyO = nearInt.y < 102 ? clamp(nearInt.y + 18, 66, INT_H - 26) : clamp(nearInt.y - 26, 56, INT_H - 26);
             ctx.fillStyle = 'rgba(18, 20, 15, 0.92)';
             roundRectPath(ctx, pxO - twO / 2, pyO - 12, twO, 24, 4); ctx.fill();
             ctx.strokeStyle = 'rgba(232, 188, 92, 0.85)'; ctx.lineWidth = 1.2; ctx.stroke();
@@ -32303,9 +32420,11 @@
 
         function drawBlueprintGroundLayer(nightF) {
           if (!Array.isArray(blueprintZones) || blueprintZones.length === 0) return;
+          var vbBpG = getViewBounds(90);
           for (var i = 0; i < blueprintZones.length; i++) {
             var bz = blueprintZones[i];
             if (!bz || bz.status !== 'completed') continue;
+            if (!isRectInView(bz.x, bz.y, bz.w, bz.h, 30, vbBpG)) continue;
             if (bz.buildKind === 'pond') {
               var bcx = bz.x + bz.w * 0.5;
               var bcy = bz.y + bz.h * 0.5;
@@ -32378,10 +32497,12 @@
         }
 
         function drawBlueprintStructuresAndZones(nightF) {
+          var vbBpS = getViewBounds(220);
           if (Array.isArray(blueprintZones)) {
             for (var i = 0; i < blueprintZones.length; i++) {
               var bz = blueprintZones[i];
               if (!bz) continue;
+              if (!isRectInView(bz.x, bz.y, bz.w, bz.h, 120, vbBpS)) continue;
               if (bz.status === 'completed') {
                 if (bz.buildKind === 'house') {
                   ctx.save();
@@ -33278,270 +33399,362 @@
           ctx.translate(view.offX + shakeX, view.offY + shakeY);
           ctx.scale(view.scale, view.scale);
 
-          // 1. Massive reference-silhouette island map (12 regions, river borders, lakes, dense jungle & ocean!)
-          ctx.drawImage(worldMapCanvas, 0, 0, WORLD_W, WORLD_H);
-          if (winterSnowCover > 0.02) {
+          // 1. Cached floating island map (skip summer overdraw when fully snow-covered!)
+          var snowCl = clamp(winterSnowCover, 0, 1);
+          if (snowCl < 0.995) {
+            ctx.drawImage(worldMapCanvas, 0, 0, WORLD_W, WORLD_H);
+          }
+          if (snowCl > 0.02) {
             ctx.save();
-            ctx.globalAlpha = clamp(winterSnowCover, 0, 1);
+            ctx.globalAlpha = snowCl;
             ctx.drawImage(ensureWinterMacroMap(), 0, 0, WORLD_W, WORLD_H);
             ctx.restore();
           }
 
-          // 1a. Zoom-level LOD: keep max zoom-out crisp & uncluttered, revealing full details when zooming in
-          var isMacroLOD = view.scale < 0.22;
-          if (!isMacroLOD) {
-            ctx.drawImage(groundCanvas, VSX, VSY);
-          }
+          // 1a. Smooth Zoom-Level LOD factors & shared viewport culling bounds
+          var vb = getViewBounds(180);
+          var isMacroLOD = view.scale < 0.18;
+          var detailFade = clamp((view.scale - 0.18) / 0.14, 0, 1);
+          var microFade = clamp((view.scale - 0.34) / 0.14, 0, 1);
 
-          // 1b. Progressive winter snow/frost drift layer across starting village clearing
-          if (!isMacroLOD && winterSnowCover > 0.015) {
+          if (!isMacroLOD && detailFade > 0.01) {
             ctx.save();
-            ctx.fillStyle = 'rgba(226, 242, 255, ' + (0.28 * winterSnowCover).toFixed(3) + ')';
-            ctx.fillRect(VSX, VSY, VILLAGE_W, VILLAGE_H);
-            ctx.fillStyle = 'rgba(244, 250, 255, ' + (0.56 * winterSnowCover).toFixed(3) + ')';
-            for (var sdi = 0; sdi < 46; sdi++) {
-              var sdx = VSX + ((sdi * 379 + 140) % (VILLAGE_W - 140)) + 70;
-              var sdy = VSY + ((sdi * 257 + 110) % (VILLAGE_H - 120)) + 60;
-              var sdrx = 42 + (sdi % 5) * 18;
-              var sdry = 22 + (sdi % 4) * 10;
-              ctx.beginPath();
-              ctx.ellipse(sdx, sdy, sdrx, sdry, (sdi % 7) * 0.2, 0, Math.PI * 2);
-              ctx.fill();
-            }
-            ctx.restore();
-          }
-
-          // 2. Pond & Winding Interior River + Bridges
-          if (!isMacroLOD) {
-            drawPond(nightF);
-            drawLiveRiverAndBridges(nightF);
-          }
-
-          // 3. Blood stains & ejected brass shell casings (hidden at far zoom-out LOD)
-          if (!isMacroLOD) {
-            for (var bs = 0; bs < bloodStains.length; bs++) {
-              var st = bloodStains[bs];
-              ctx.fillStyle = 'rgba(84, 24, 20, ' + st.alpha.toFixed(3) + ')';
-              ctx.beginPath();
-              ctx.ellipse(st.x, st.y, st.r, st.r * 0.72, bs, 0, Math.PI * 2);
-              ctx.fill();
-            }
-
-            for (var sh = 0; sh < shells.length; sh++) {
-              var shell = shells[sh];
-              ctx.save();
-              ctx.translate(shell.x, shell.y);
-              ctx.rotate(shell.rot);
-              ctx.fillStyle = 'rgba(218, 178, 86, ' + clamp(shell.life, 0, 1).toFixed(2) + ')';
-              ctx.fillRect(-2.5, -1, 5, 2);
-              ctx.restore();
-            }
-
-            // 4. Gently swaying grass tufts
-            for (var gi = 0; gi < grassTufts.length; gi++) {
-              var gt = grassTufts[gi];
-              var sway = Math.sin(time * 1.8 + gt.phase) * 1.8;
-              ctx.strokeStyle = gt.tint;
-              ctx.lineWidth = 1.4;
-              ctx.beginPath();
-              for (var b = 0; b < gt.blades; b++) {
-                var bx = gt.x + (b - 1) * 3;
-                ctx.moveTo(bx, gt.y);
-                ctx.lineTo(bx + sway + (b - 1) * 1.4, gt.y - gt.h);
+            ctx.globalAlpha = detailFade;
+            if (isRectInView(VSX, VSY, VILLAGE_W, VILLAGE_H, 60, vb)) {
+              ctx.drawImage(groundCanvas, VSX, VSY);
+              // 1b. Cached seasonal snow/frost drift layer (zero per-frame ellipse loops)
+              if (snowCl > 0.015) {
+                ctx.save();
+                ctx.globalAlpha = detailFade * snowCl;
+                ctx.drawImage(ensureVillageSnowLayer(), VSX, VSY, VILLAGE_W, VILLAGE_H);
+                ctx.restore();
               }
-              ctx.stroke();
             }
-          }
 
-          // 5. Village surroundings (paths, perimeter fence), drainage canals & 4 Fenced Farm Plots (zoom-in LOD only)
-          if (!isMacroLOD) {
-          drawVillageSurroundingsGround();
-          drawCanalsAndPuddles();
-          if (typeof drawBlueprintGroundLayer === 'function') drawBlueprintGroundLayer(nightF);
-          for (var pi = 0; pi < plots.length; pi++) {
-            var hl = !!(nearInt && nearInt.plot && nearInt.plot.id === plots[pi].id);
-            drawPlot(plots[pi], hl);
-            if (winterSnowCover > 0.02 && isFarmPlot(plots[pi])) {
+            // 2. Pond & Winding Interior River + Waterfall Exits + Bridges
+            if (isPointInView(POND.cx, POND.cy, Math.max(POND.rx, POND.ry) + 120, vb) || (outerPonds && outerPonds.length > 0)) {
+              safeDrawEntity('pond', function () { drawPond(nightF); });
+            }
+            safeDrawEntity('river', function () { drawLiveRiverAndBridges(nightF); });
+
+            // 3. Roads, village surroundings, drainage canals, blueprint ground layer & fenced plots
+            safeDrawEntity('surroundings', function () { drawVillageSurroundingsGround(); });
+            safeDrawEntity('canals', function () { drawCanalsAndPuddles(); });
+            if (typeof drawBlueprintGroundLayer === 'function') {
+              safeDrawEntity('bp_ground', function () { drawBlueprintGroundLayer(nightF); });
+            }
+            for (var pi = 0; pi < plots.length; pi++) {
+              var plt = plots[pi];
+              if (!plt || !isRectInView(plt.x, plt.y, plt.w, plt.h, 36, vb)) continue;
+              (function (pRef) {
+                safeDrawEntity('plot', function () {
+                  var hl = !!(nearInt && nearInt.plot && nearInt.plot.id === pRef.id);
+                  drawPlot(pRef, hl);
+                  if (snowCl > 0.02 && isFarmPlot(pRef)) {
+                    ctx.fillStyle = 'rgba(232, 246, 255, ' + (0.42 * snowCl).toFixed(3) + ')';
+                    roundRectPath(ctx, pRef.x + 3, pRef.y + 3, Math.max(8, pRef.w - 6), Math.max(8, pRef.h - 6), 4);
+                    ctx.fill();
+                  }
+                });
+              })(plt);
+            }
+
+            // 4. Micro ground decals (blood stains, shell casings, swaying grass tufts) with smooth LOD & culling
+            if (microFade > 0.01) {
               ctx.save();
-              ctx.fillStyle = 'rgba(232, 246, 255, ' + (0.42 * winterSnowCover).toFixed(3) + ')';
-              roundRectPath(ctx, plots[pi].x + 3, plots[pi].y + 3, Math.max(8, plots[pi].w - 6), Math.max(8, plots[pi].h - 6), 4);
-              ctx.fill();
+              ctx.globalAlpha = detailFade * microFade;
+              for (var bs = 0; bs < bloodStains.length; bs++) {
+                var st = bloodStains[bs];
+                if (!st || !isPointInView(st.x, st.y, (st.r || 12) + 8, vb)) continue;
+                ctx.fillStyle = 'rgba(84, 24, 20, ' + clamp(st.alpha || 0.3, 0, 1).toFixed(3) + ')';
+                ctx.beginPath();
+                ctx.ellipse(st.x, st.y, st.r, st.r * 0.72, bs, 0, Math.PI * 2);
+                ctx.fill();
+              }
+
+              for (var sh = 0; sh < shells.length; sh++) {
+                var shell = shells[sh];
+                if (!shell || !isPointInView(shell.x, shell.y, 8, vb)) continue;
+                ctx.save();
+                ctx.translate(shell.x, shell.y);
+                ctx.rotate(shell.rot || 0);
+                ctx.fillStyle = 'rgba(218, 178, 86, ' + clamp(shell.life || 0, 0, 1).toFixed(2) + ')';
+                ctx.fillRect(-2.5, -1, 5, 2);
+                ctx.restore();
+              }
+
+              for (var gi = 0; gi < grassTufts.length; gi++) {
+                var gt = grassTufts[gi];
+                if (!gt || !isPointInView(gt.x, gt.y, 18, vb)) continue;
+                var sway = Math.sin(time * 1.8 + gt.phase) * 1.8;
+                ctx.strokeStyle = gt.tint;
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                for (var b = 0; b < gt.blades; b++) {
+                  var bx = gt.x + (b - 1) * 3;
+                  ctx.moveTo(bx, gt.y);
+                  ctx.lineTo(bx + sway + (b - 1) * 1.4, gt.y - gt.h);
+                }
+                ctx.stroke();
+              }
               ctx.restore();
             }
-          }
 
-          // 6. Pickups (coin pouches & hunted meat)
-          for (var ki = 0; ki < pickups.length; ki++) {
-            var pk = pickups[ki];
-            var py = pk.y + Math.sin(pk.bob) * 2.5;
-            ctx.fillStyle = 'rgba(0,0,0,0.28)';
-            ctx.beginPath();
-            ctx.ellipse(pk.x, pk.y + 6, 7, 4, 0, 0, Math.PI * 2);
-            ctx.fill();
-            if (pk.kind === 'meat') {
-              ctx.fillStyle = '#c45842';
+            // 5. Pickups (culled)
+            for (var ki = 0; ki < pickups.length; ki++) {
+              var pk = pickups[ki];
+              if (!pk || !isPointInView(pk.x, pk.y, 20, vb)) continue;
+              var py = pk.y + Math.sin(pk.bob || 0) * 2.5;
+              ctx.fillStyle = 'rgba(0,0,0,0.28)';
               ctx.beginPath();
-              ctx.ellipse(pk.x, py, 7.5, 5.5, -0.3, 0, Math.PI * 2);
+              ctx.ellipse(pk.x, pk.y + 6, 7, 4, 0, 0, Math.PI * 2);
               ctx.fill();
-              ctx.fillStyle = '#f2dfd4';
-              ctx.beginPath();
-              ctx.arc(pk.x - 1, py, 2.3, 0, Math.PI * 2);
-              ctx.fill();
-            } else if (pk.kind === 'cloth') {
-              ctx.fillStyle = '#efe2c0';
-              roundRectPath(ctx, pk.x - 6.5, py - 5, 13, 10, 3);
-              ctx.fill();
-              ctx.strokeStyle = '#8b6f4a';
-              ctx.lineWidth = 1.2;
-              ctx.stroke();
-            } else {
-              ctx.fillStyle = '#d9a441';
-              ctx.beginPath();
-              ctx.arc(pk.x, py, 6.2, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.strokeStyle = '#f8e5a6';
-              ctx.lineWidth = 1.2;
-              ctx.stroke();
-            }
-          }
-
-          // 7. Bushes & Horse Pen Fence
-          for (var bu = 0; bu < bushes.length; bu++) {
-            var bh = bushes[bu];
-            ctx.fillStyle = 'rgba(0,0,0,0.24)';
-            ctx.beginPath();
-            ctx.ellipse(bh.x + 3, bh.y + 4, bh.r, bh.r * 0.78, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#384e2a';
-            ctx.beginPath();
-            ctx.arc(bh.x, bh.y, bh.r, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#4e6b38';
-            ctx.beginPath();
-            ctx.arc(bh.x - bh.r * 0.24, bh.y - bh.r * 0.22, bh.r * 0.58, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          drawHorsePen();
-
-          // 8. Market Stall, Wooden House, Lease Board, Village Buildings & Base Defense Turrets
-          drawMarketStall();
-          drawHouse(nightF);
-          drawOffice(nightF);
-          drawLeaseBoard(!!(nearInt && nearInt.kind === 'lease_board'));
-          drawHospital();
-          drawLoom();
-          drawWarehouse();
-          for (var cpd = 0; cpd < chiefPlots.length; cpd++) {
-            var cpHl = !!(nearInt && nearInt.kind === 'chief_plot' && nearInt.plotId === chiefPlots[cpd].id);
-            drawChiefPlot(chiefPlots[cpd], cpHl);
-          }
-          drawCaravan();
-          drawVillageWatchtowers();
-          drawVillageLanternPoles();
-          for (var tsDraw = 0; tsDraw < turretSlots.length; tsDraw++) {
-            var tSlot = turretSlots[tsDraw];
-            var tHl = !!(nearInt && nearInt.kind === 'turret_slot' && nearInt.slotId === tSlot.id);
-            drawTurretSlot(tSlot, tHl);
-          }
-          if (typeof drawBlueprintStructuresAndZones === 'function') drawBlueprintStructuresAndZones(nightF);
-
-          // 8b. Wild Animals (Deer & Boar)
-          for (var ai = 0; ai < animals.length; ai++) drawAnimal(animals[ai]);
-
-          // 8c. Hired Workers (Farmer & Guard), Village Settlers & Contract Workers
-          for (var wi = 0; wi < workers.length; wi++) drawWorker(workers[wi]);
-          for (var std = 0; std < settlers.length; std++) drawSettler(settlers[std]);
-          for (var cwi = 0; cwi < contractWorkers.length; cwi++) drawContractWorker(contractWorkers[cwi]);
-
-          // 9. Zombies, Horse & Player
-          for (var zi = 0; zi < zombies.length; zi++) drawZombie(zombies[zi]);
-          if (!horse.mounted) {
-            drawHorse(horse.x, horse.y, horse.angle, horse.walkPhase, false);
-            drawPlayer();
-          } else {
-            drawHorse(player.x, player.y, horse.angle, horse.walkPhase, true);
-            drawPlayer();
-          }
-
-          // 9b. Fire Gun flame cone particles (additive warm blaze)
-          if (flameParticles.length > 0) {
-            ctx.save();
-            ctx.globalCompositeOperation = 'lighter';
-            for (var fpi = 0; fpi < flameParticles.length; fpi++) {
-              var fpDraw = flameParticles[fpi];
-              var fT = clamp(fpDraw.life / fpDraw.maxLife, 0, 1);
-              var fg = ctx.createRadialGradient(fpDraw.x, fpDraw.y, 1, fpDraw.x, fpDraw.y, fpDraw.r);
-              if (fT > 0.55) {
-                fg.addColorStop(0, 'rgba(255, 244, 178, ' + (fT * 0.92).toFixed(3) + ')');
-                fg.addColorStop(0.55, 'rgba(246, 152, 42, ' + (fT * 0.65).toFixed(3) + ')');
+              if (pk.kind === 'meat') {
+                ctx.fillStyle = '#c45842';
+                ctx.beginPath();
+                ctx.ellipse(pk.x, py, 7.5, 5.5, -0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#f2dfd4';
+                ctx.beginPath();
+                ctx.arc(pk.x - 1, py, 2.3, 0, Math.PI * 2);
+                ctx.fill();
+              } else if (pk.kind === 'cloth') {
+                ctx.fillStyle = '#efe2c0';
+                roundRectPath(ctx, pk.x - 6.5, py - 5, 13, 10, 3);
+                ctx.fill();
+                ctx.strokeStyle = '#8b6f4a';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
               } else {
-                fg.addColorStop(0, 'rgba(242, 118, 30, ' + (fT * 0.78).toFixed(3) + ')');
-                fg.addColorStop(0.6, 'rgba(182, 48, 22, ' + (fT * 0.45).toFixed(3) + ')');
+                ctx.fillStyle = '#d9a441';
+                ctx.beginPath();
+                ctx.arc(pk.x, py, 6.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#f8e5a6';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
               }
-              fg.addColorStop(1, 'rgba(140, 28, 12, 0)');
-              ctx.fillStyle = fg;
+            }
+
+            // 6. Strict Y-sorted dynamic entity & structure queue (culled + guarded per entity!)
+            var rq = [];
+            var rqSeq = 0;
+            function pushRQ(sortY, tag, drawFn) {
+              rq.push({ y: isFiniteNum(sortY) ? sortY : 0, seq: rqSeq++, tag: tag, fn: drawFn });
+            }
+
+            // Bushes
+            for (var bu = 0; bu < bushes.length; bu++) {
+              var bh = bushes[bu];
+              if (!bh || !isPointInView(bh.x, bh.y, (bh.r || 14) + 12, vb)) continue;
+              (function (bhRef) {
+                pushRQ(bhRef.y + (bhRef.r || 10) * 0.4, 'bush', function () {
+                  ctx.fillStyle = 'rgba(0,0,0,0.24)';
+                  ctx.beginPath();
+                  ctx.ellipse(bhRef.x + 3, bhRef.y + 4, bhRef.r, bhRef.r * 0.78, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = '#384e2a';
+                  ctx.beginPath();
+                  ctx.arc(bhRef.x, bhRef.y, bhRef.r, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = '#4e6b38';
+                  ctx.beginPath();
+                  ctx.arc(bhRef.x - bhRef.r * 0.24, bhRef.y - bhRef.r * 0.22, bhRef.r * 0.58, 0, Math.PI * 2);
+                  ctx.fill();
+                });
+              })(bh);
+            }
+
+            // Static & village structures
+            if (isRectInView(HORSE_PEN.x, HORSE_PEN.y, HORSE_PEN.w, HORSE_PEN.h, 40, vb)) {
+              pushRQ(HORSE_PEN.y + HORSE_PEN.h, 'horse_pen', drawHorsePen);
+            }
+            if (isRectInView(STALL.x, STALL.y, STALL.w, STALL.h, 60, vb)) {
+              pushRQ(STALL.y + STALL.h, 'stall', drawMarketStall);
+            }
+            if (isRectInView(HOUSE.x, HOUSE.y, HOUSE.w, HOUSE.h + 44, 60, vb)) {
+              pushRQ(HOUSE.y + HOUSE.h, 'house', function () { drawHouse(nightF); });
+            }
+            if (isRectInView(OFFICE.x, OFFICE.y, OFFICE.w, OFFICE.h, 60, vb)) {
+              pushRQ(OFFICE.y + OFFICE.h, 'office', function () { drawOffice(nightF); });
+            }
+            if (isPointInView(LEASE_BOARD.x, LEASE_BOARD.y, 48, vb)) {
+              pushRQ(LEASE_BOARD.y + 10, 'lease_board', function () {
+                drawLeaseBoard(!!(nearInt && nearInt.kind === 'lease_board'));
+              });
+            }
+            if (isRectInView(HOSPITAL.x, HOSPITAL.y, HOSPITAL.w, HOSPITAL.h, 60, vb)) {
+              pushRQ(HOSPITAL.y + HOSPITAL.h, 'hospital', drawHospital);
+            }
+            if (isRectInView(LOOM.x, LOOM.y, LOOM.w, LOOM.h, 50, vb)) {
+              pushRQ(LOOM.y + LOOM.h, 'loom', drawLoom);
+            }
+            if (isRectInView(WAREHOUSE.x, WAREHOUSE.y, WAREHOUSE.w, WAREHOUSE.h, 60, vb)) {
+              pushRQ(WAREHOUSE.y + WAREHOUSE.h, 'warehouse', drawWarehouse);
+            }
+            for (var cpd = 0; cpd < chiefPlots.length; cpd++) {
+              var cpItem = chiefPlots[cpd];
+              if (!cpItem || !isRectInView(cpItem.x, cpItem.y, cpItem.w, cpItem.h, 50, vb)) continue;
+              (function (cpRef) {
+                var cpHl = !!(nearInt && nearInt.kind === 'chief_plot' && nearInt.plotId === cpRef.id);
+                pushRQ(cpRef.y + cpRef.h, 'chief_plot', function () { drawChiefPlot(cpRef, cpHl); });
+              })(cpItem);
+            }
+            if (caravan && caravan.active && isPointInView(caravan.x, caravan.y, 120, vb)) {
+              pushRQ(caravan.y + 28, 'caravan', drawCaravan);
+            }
+            if (isRectInView(VSX, VSY, VILLAGE_W, VILLAGE_H, 180, vb)) {
+              pushRQ(VSY + VILLAGE_H - 120, 'watchtowers', drawVillageWatchtowers);
+              pushRQ(VSY + VILLAGE_H - 119, 'lanterns', drawVillageLanternPoles);
+            }
+            for (var tsDraw = 0; tsDraw < turretSlots.length; tsDraw++) {
+              var tSlot = turretSlots[tsDraw];
+              if (!tSlot || !isPointInView(tSlot.x, tSlot.y, 64, vb)) continue;
+              (function (tsRef) {
+                var tHl = !!(nearInt && nearInt.kind === 'turret_slot' && nearInt.slotId === tsRef.id);
+                pushRQ(tsRef.y + 18, 'turret_slot', function () { drawTurretSlot(tsRef, tHl); });
+              })(tSlot);
+            }
+
+            // Dynamic actors: animals, workers, settlers, contract workers, zombies, horse & player
+            for (var ai = 0; ai < animals.length; ai++) {
+              var an = animals[ai];
+              if (!an || !isPointInView(an.x, an.y, 44, vb)) continue;
+              (function (anRef) { pushRQ(anRef.y + (anRef.r || 12) * 0.5, 'animal', function () { drawAnimal(anRef); }); })(an);
+            }
+            for (var wi = 0; wi < workers.length; wi++) {
+              var wk = workers[wi];
+              if (!wk || !isPointInView(wk.x, wk.y, 44, vb)) continue;
+              (function (wkRef) { pushRQ(wkRef.y + 12, 'worker', function () { drawWorker(wkRef); }); })(wk);
+            }
+            for (var std = 0; std < settlers.length; std++) {
+              var stItem = settlers[std];
+              if (!stItem || !isPointInView(stItem.x, stItem.y, 44, vb)) continue;
+              (function (stRef) { pushRQ(stRef.y + 12, 'settler', function () { drawSettler(stRef); }); })(stItem);
+            }
+            for (var cwi = 0; cwi < contractWorkers.length; cwi++) {
+              var cw = contractWorkers[cwi];
+              if (!cw || !isPointInView(cw.x, cw.y, 44, vb)) continue;
+              (function (cwRef) { pushRQ(cwRef.y + 12, 'contractor', function () { drawContractWorker(cwRef); }); })(cw);
+            }
+            for (var zi = 0; zi < zombies.length; zi++) {
+              var zb = zombies[zi];
+              if (!zb || !isPointInView(zb.x, zb.y, 48, vb)) continue;
+              (function (zbRef) { pushRQ(zbRef.y + 12, 'zombie', function () { drawZombie(zbRef); }); })(zb);
+            }
+            if (!horse.mounted) {
+              if (isPointInView(horse.x, horse.y, 56, vb)) {
+                pushRQ(horse.y + 14, 'horse', function () { drawHorse(horse.x, horse.y, horse.angle, horse.walkPhase, false); });
+              }
+              pushRQ(player.y + 12, 'player', drawPlayer);
+            } else {
+              pushRQ(player.y + 11, 'horse', function () { drawHorse(player.x, player.y, horse.angle, horse.walkPhase, true); });
+              pushRQ(player.y + 12, 'player', drawPlayer);
+            }
+
+            // Perimeter Village Trees inside Y-sort queue
+            for (var ti = 0; ti < trees.length; ti++) {
+              var tr = trees[ti];
+              if (!tr || !isPointInView(tr.x, tr.y, (tr.r || 32) + 40, vb)) continue;
+              (function (trRef) {
+                pushRQ(trRef.y + (trRef.r || 24) * 0.45, 'tree', function () { drawTree(trRef); });
+              })(tr);
+            }
+
+            // Stable deterministic Y-sort then draw with per-entity safety guard
+            rq.sort(function (a, b) {
+              if (a.y !== b.y) return a.y - b.y;
+              return a.seq - b.seq;
+            });
+            for (var rqi = 0; rqi < rq.length; rqi++) {
+              safeDrawEntity(rq[rqi].tag, rq[rqi].fn);
+            }
+
+            // Custom blueprint structures, Auto Guns, and active dashed blueprint overlays (kept crisp & unclipped)
+            if (typeof drawBlueprintStructuresAndZones === 'function') {
+              safeDrawEntity('blueprints', function () { drawBlueprintStructuresAndZones(nightF); });
+            }
+
+            // 7. Additive Fire Gun flame cone particles (culled)
+            if (flameParticles.length > 0) {
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              for (var fpi = 0; fpi < flameParticles.length; fpi++) {
+                var fpDraw = flameParticles[fpi];
+                if (!fpDraw || !isPointInView(fpDraw.x, fpDraw.y, (fpDraw.r || 12) + 8, vb)) continue;
+                var fT = clamp(fpDraw.life / Math.max(0.01, fpDraw.maxLife), 0, 1);
+                var fg = ctx.createRadialGradient(fpDraw.x, fpDraw.y, 1, fpDraw.x, fpDraw.y, Math.max(2, fpDraw.r));
+                if (fT > 0.55) {
+                  fg.addColorStop(0, 'rgba(255, 244, 178, ' + (fT * 0.92).toFixed(3) + ')');
+                  fg.addColorStop(0.55, 'rgba(246, 152, 42, ' + (fT * 0.65).toFixed(3) + ')');
+                } else {
+                  fg.addColorStop(0, 'rgba(242, 118, 30, ' + (fT * 0.78).toFixed(3) + ')');
+                  fg.addColorStop(0.6, 'rgba(182, 48, 22, ' + (fT * 0.45).toFixed(3) + ')');
+                }
+                fg.addColorStop(1, 'rgba(140, 28, 12, 0)');
+                ctx.fillStyle = fg;
+                ctx.beginPath();
+                ctx.arc(fpDraw.x, fpDraw.y, Math.max(1, fpDraw.r), 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.restore();
+            }
+
+            // 8. Tracer bullets, hit rings & particles (culled)
+            for (var bi = 0; bi < bullets.length; bi++) {
+              var bl = bullets[bi];
+              if (!bl || !isPointInView(bl.x, bl.y, 48, vb)) continue;
+              if (bl.tracer || bl.fromTurret) {
+                ctx.strokeStyle = 'rgba(255, 198, 72, 0.42)';
+                ctx.lineWidth = 4.6;
+                ctx.beginPath();
+                ctx.moveTo(bl.prevX, bl.prevY);
+                ctx.lineTo(bl.x, bl.y);
+                ctx.stroke();
+                ctx.strokeStyle = 'rgba(255, 246, 190, 0.98)';
+                ctx.lineWidth = 2.0;
+                ctx.beginPath();
+                ctx.moveTo(bl.prevX, bl.prevY);
+                ctx.lineTo(bl.x, bl.y);
+                ctx.stroke();
+              } else {
+                ctx.strokeStyle = 'rgba(255, 228, 152, 0.92)';
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.moveTo(bl.prevX, bl.prevY);
+                ctx.lineTo(bl.x, bl.y);
+                ctx.stroke();
+              }
+            }
+            for (var hri = 0; hri < hitRings.length; hri++) {
+              var hr = hitRings[hri];
+              if (!hr || !isPointInView(hr.x, hr.y, (hr.r || 12) + 8, vb)) continue;
+              ctx.strokeStyle = hr.color;
+              ctx.globalAlpha = detailFade * clamp(hr.life / Math.max(0.01, hr.maxLife), 0, 1);
+              ctx.lineWidth = 2;
               ctx.beginPath();
-              ctx.arc(fpDraw.x, fpDraw.y, fpDraw.r, 0, Math.PI * 2);
+              ctx.arc(hr.x, hr.y, Math.max(0.5, hr.r), 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.globalAlpha = detailFade;
+            for (var pti = 0; pti < particles.length; pti++) {
+              var pt = particles[pti];
+              if (!pt || !isPointInView(pt.x, pt.y, (pt.r || 6) + 6, vb)) continue;
+              ctx.globalAlpha = detailFade * clamp(pt.life / Math.max(0.01, pt.maxLife), 0, 1);
+              ctx.fillStyle = pt.color;
+              ctx.beginPath();
+              ctx.arc(pt.x, pt.y, Math.max(0.5, pt.r), 0, Math.PI * 2);
               ctx.fill();
             }
             ctx.restore();
-          }
-
-          // 10. Tracer bullets & hit rings
-          for (var bi = 0; bi < bullets.length; bi++) {
-            var bl = bullets[bi];
-            if (bl.tracer || bl.fromTurret) {
-              ctx.strokeStyle = 'rgba(255, 198, 72, 0.42)';
-              ctx.lineWidth = 4.6;
-              ctx.beginPath();
-              ctx.moveTo(bl.prevX, bl.prevY);
-              ctx.lineTo(bl.x, bl.y);
-              ctx.stroke();
-              ctx.strokeStyle = 'rgba(255, 246, 190, 0.98)';
-              ctx.lineWidth = 2.0;
-              ctx.beginPath();
-              ctx.moveTo(bl.prevX, bl.prevY);
-              ctx.lineTo(bl.x, bl.y);
-              ctx.stroke();
-            } else {
-              ctx.strokeStyle = 'rgba(255, 228, 152, 0.92)';
-              ctx.lineWidth = 2.4;
-              ctx.beginPath();
-              ctx.moveTo(bl.prevX, bl.prevY);
-              ctx.lineTo(bl.x, bl.y);
-              ctx.stroke();
-            }
-          }
-          for (var hri = 0; hri < hitRings.length; hri++) {
-            var hr = hitRings[hri];
-            ctx.strokeStyle = hr.color;
-            ctx.globalAlpha = clamp(hr.life / hr.maxLife, 0, 1);
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(hr.x, hr.y, hr.r, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-          ctx.globalAlpha = 1;
-
-          // 11. Particles
-          for (var pti = 0; pti < particles.length; pti++) {
-            var pt = particles[pti];
-            ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
-            ctx.fillStyle = pt.color;
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.globalAlpha = 1;
-
-          // 12. Perimeter Village Trees + Viewport-Culled Dense Jungle Canopy + Live Mountain Ring
-          for (var ti = 0; ti < trees.length; ti++) drawTree(trees[ti]);
           } // end !isMacroLOD
-          drawLiveJungleCanopy(nightF);
-          drawLiveMountainRing(nightF);
-          drawRegionLabelsAndFog(nightF);
 
-          // 13. Subtle golden hour warmth during dusk/dawn (masked cleanly to the floating island silhouette)
+          // 9. Viewport-culled dense jungle canopy, outer mountain ring & macro region labels/fog
+          safeDrawEntity('jungle_canopy', function () { drawLiveJungleCanopy(nightF); });
+          safeDrawEntity('mountain_ring', function () { drawLiveMountainRing(nightF); });
+          safeDrawEntity('region_labels', function () { drawRegionLabelsAndFog(nightF); });
+
+          // 10. Subtle golden hour warmth during dusk/dawn (masked cleanly to the floating island silhouette)
           if (!isNight && phaseTime / DAY_DURATION > 0.72) {
             var golden = clamp(((phaseTime / DAY_DURATION) - 0.72) / 0.28, 0, 1);
             ctx.save();
@@ -33552,15 +33765,16 @@
             ctx.restore();
           }
 
-          // 14. Night Lighting Overlay with Warm Lantern Glows
-          drawLightingOverlay(nightF);
-          drawWeatherOverlay(nightF);
+          // 11. Night Lighting Overlay (fixed flashlight alignment + culled warm blooms) & Weather
+          safeDrawEntity('lighting', function () { drawLightingOverlay(nightF); });
+          safeDrawEntity('weather', function () { drawWeatherOverlay(nightF); });
 
-          // 15. Fireflies glowing softly at dusk & night (zoom-in LOD only)
+          // 12. Fireflies glowing softly at dusk & night (culled, zoom-in LOD only)
           if (!isMacroLOD && nightF > 0.22) {
             for (var fi = 0; fi < fireflies.length; fi++) {
               var ff = fireflies[fi];
-              var fAlpha = (0.35 + 0.65 * Math.abs(Math.sin(time * 2.2 + ff.phase))) * Math.min(1, nightF * 1.15);
+              if (!ff || !isPointInView(ff.x, ff.y, 12, vb)) continue;
+              var fAlpha = detailFade * (0.35 + 0.65 * Math.abs(Math.sin(time * 2.2 + ff.phase))) * Math.min(1, nightF * 1.15);
               ctx.fillStyle = 'rgba(242, 224, 128, ' + fAlpha.toFixed(3) + ')';
               ctx.beginPath();
               ctx.arc(ff.x, ff.y, 2.2, 0, Math.PI * 2);
@@ -33568,16 +33782,16 @@
             }
           }
 
-          // 15b. Fishing rod, line & bobber
-          drawFishing();
+          // 12b. Fishing rod, line & bobber
+          safeDrawEntity('fishing', drawFishing);
 
-          // 16. World-space contextual prompt near interactable
+          // 13. World-space contextual prompt near interactable (safe width-based clamp!)
           if (state === 'PLAYING' && nearInt) {
-            var promptX = clamp(nearInt.x, 120, WORLD_W - 120);
-            var promptY = clamp(nearInt.y - 36, 48, WORLD_H - 40);
             ctx.font = '600 12px "Noto Sans Bengali", "Nirmala UI", sans-serif';
             var labelText = (touchActive ? '' : '[E] ') + nearInt.label;
             var tw = ctx.measureText(labelText).width + 18;
+            var promptX = clamp(nearInt.x, tw * 0.5 + 16, Math.max(tw * 0.5 + 16, WORLD_W - tw * 0.5 - 16));
+            var promptY = clamp(nearInt.y - 36, 48, WORLD_H - 40);
             ctx.fillStyle = 'rgba(18, 21, 16, 0.88)';
             roundRectPath(ctx, promptX - tw / 2, promptY - 12, tw, 24, 4);
             ctx.fill();
@@ -33592,23 +33806,24 @@
             ctx.textBaseline = 'alphabetic';
           }
 
-          // 17. Floating combat/harvest texts (zoom-in LOD only)
+          // 14. Floating combat/harvest texts (culled, zoom-in LOD only)
           if (!isMacroLOD) {
-          ctx.font = 'bold 14px "Noto Sans Bengali", "Nirmala UI", sans-serif';
-          ctx.textAlign = 'center';
-          for (var fti = 0; fti < floatingTexts.length; fti++) {
-            var ft = floatingTexts[fti];
-            ctx.globalAlpha = clamp(ft.life / ft.maxLife, 0, 1);
-            ctx.fillStyle = 'rgba(0,0,0,0.6)';
-            ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
-            ctx.fillStyle = ft.color;
-            ctx.fillText(ft.text, ft.x, ft.y);
-          }
-          ctx.globalAlpha = 1;
-          ctx.textAlign = 'left';
+            ctx.font = 'bold 14px "Noto Sans Bengali", "Nirmala UI", sans-serif';
+            ctx.textAlign = 'center';
+            for (var fti = 0; fti < floatingTexts.length; fti++) {
+              var ft = floatingTexts[fti];
+              if (!ft || !isPointInView(ft.x, ft.y, 120, vb)) continue;
+              ctx.globalAlpha = detailFade * clamp(ft.life / Math.max(0.01, ft.maxLife), 0, 1);
+              ctx.fillStyle = 'rgba(0,0,0,0.6)';
+              ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+              ctx.fillStyle = ft.color;
+              ctx.fillText(ft.text, ft.x, ft.y);
+            }
+            ctx.globalAlpha = 1;
+            ctx.textAlign = 'left';
           }
 
-          // 17b. Foreign target location pin & interactive placement preview reticle
+          // 14b. Foreign target location pin & interactive placement preview reticle
           if (state === 'PLAYING' && scene === 'OUTDOOR' && foreignTargetCoordsDraft) {
             ctx.save();
             ctx.strokeStyle = 'rgba(154, 240, 184, 0.88)';
@@ -33647,7 +33862,7 @@
             ctx.restore();
           }
 
-          // 18. Desktop crosshair reticle inside world space
+          // 15. Desktop crosshair reticle inside world space
           if (state === 'PLAYING' && !touchActive && mouse.active) {
             ctx.strokeStyle = 'rgba(248, 238, 214, 0.78)';
             ctx.lineWidth = 1.5;
@@ -33685,7 +33900,7 @@
           }
 
           // Minimap overlay
-          drawMinimap();
+          safeDrawEntity('minimap', drawMinimap);
         }
 
         // ---- MAIN LOOP WRAPPED IN RESILIENT TRY/CATCH ----
@@ -33695,8 +33910,8 @@
           if (fatalError) return;
           try {
             var rawDt = (now - lastTime) / 1000;
-            var dt = isFiniteNum(rawDt) ? Math.min(0.05, Math.max(0.001, rawDt)) : 0.016;
             lastTime = now;
+            var dt = (!isFiniteNum(rawDt) || rawDt > 0.25) ? 0.016 : Math.min(0.05, Math.max(0.001, rawDt));
             update(dt);
             try {
               draw();
